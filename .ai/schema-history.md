@@ -1479,3 +1479,14 @@ v107 — the export makes sure Daz shows a 3D viewport first (`dthEnsureViewport
       set is moved aside. Full account: gotchas-daz.md. The hair half is by
       analogy: a hair export without a viewport was not measured. Regenerated
       scripts only - no migration.
+v108 — new VISIBLE root script `Prepare_For_Transfer.dsa`: zeroes the G8/G8.1
+      morph dials that also exist on G9 (the DazToHue G8→G9 transfer guide's
+      list) on the selected figure. Self-contained (no runtime includes); the
+      morph list is EDITABLE (Settings → Daz scripts,
+      `settings.prepareTransferMorphs`) and baked at install time via the
+      `__DTH_TRANSFER_MORPHS__` token — the JSON-encoded list joins the
+      `.dth-runtime-installed` stamp, so saving an edited list re-installs
+      without a version bump. No generated character script changed; the bump
+      exists because the runtime-hash guard ties any runtime-file change to
+      one (and it is what installs the new file on libraries whose marker
+      predates the stamp-format change).
