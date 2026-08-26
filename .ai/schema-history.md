@@ -1469,3 +1469,14 @@ v106 — Kill_Animation restores RAW values (issue #1020). DthKillAnimation
       Fits are now snapshotted (getFollowTarget) before the walk and re-applied
       (setFollowTarget) after; an item still loose is named in `failed`.
       setFollowTarget re-fit LIVE-VERIFIED 2026-12-05 (Schwups scene: all wearables stayed fitted).
+v107 — new VISIBLE root script `Prepare_For_Transfer.dsa`: zeroes the G8/G8.1
+      morph dials that also exist on G9 (the DazToHue G8→G9 transfer guide's
+      list) on the selected figure. Self-contained (no runtime includes); the
+      morph list is EDITABLE (Settings → Daz scripts,
+      `settings.prepareTransferMorphs`) and baked at install time via the
+      `__DTH_TRANSFER_MORPHS__` token — the JSON-encoded list joins the
+      `.dth-runtime-installed` stamp, so saving an edited list re-installs
+      without a version bump. No generated character script changed; the bump
+      exists because the runtime-hash guard ties any runtime-file change to
+      one (and it is what installs the new file on libraries whose marker
+      predates the stamp-format change).
