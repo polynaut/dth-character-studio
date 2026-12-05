@@ -59,7 +59,7 @@ describe('PreserveFields per-scene override', () => {
     fireEvent.click(screen.getByText('select-beach'))
     expect(screen.queryByTitle(RESET)).toBeNull()
 
-    const input = screen.getByDisplayValue('Left Eye') as HTMLInputElement
+    const input = screen.getByDisplayValue<HTMLInputElement>('Left Eye')
     fireEvent.change(input, { target: { value: 'Right Eye' } })
 
     expect(screen.queryByTitle(RESET)).not.toBeNull()
@@ -75,7 +75,7 @@ describe('PreserveFields per-scene override', () => {
   it('the override survives switching away from and back to the scene', () => {
     render(<Harness initial={makeCharacter()} />)
     fireEvent.click(screen.getByText('select-beach'))
-    const input = screen.getByDisplayValue('Left Eye') as HTMLInputElement
+    const input = screen.getByDisplayValue<HTMLInputElement>('Left Eye')
     fireEvent.change(input, { target: { value: 'Right Eye' } })
 
     fireEvent.click(screen.getByText('select-primary'))
@@ -105,7 +105,7 @@ describe('PreserveFields per-scene override', () => {
     expect(isMuted(screen.getByDisplayValue('Left Eye'))).toBe(true)
 
     // Overridden → the mute drops (the green border takes over).
-    const input = screen.getByDisplayValue('Left Eye') as HTMLInputElement
+    const input = screen.getByDisplayValue<HTMLInputElement>('Left Eye')
     fireEvent.change(input, { target: { value: 'Right Eye' } })
     expect(isMuted(screen.getByDisplayValue('Right Eye'))).toBe(false)
   })
@@ -129,7 +129,7 @@ describe('PreserveFields per-scene override', () => {
     })
     render(<Harness initial={initial} />)
     fireEvent.click(screen.getByText('select-beach'))
-    const input = screen.getByDisplayValue('Left Eye') as HTMLInputElement
+    const input = screen.getByDisplayValue<HTMLInputElement>('Left Eye')
     fireEvent.change(input, { target: { value: 'Right Eye' } })
     expect(screen.queryByTitle(RESET)).not.toBeNull()
   })
@@ -146,7 +146,7 @@ describe('PreserveFields per-scene override', () => {
     render(<Harness initial={initial} />)
     fireEvent.click(screen.getByText('select-beach'))
 
-    const neck = screen.getByDisplayValue('Neck') as HTMLInputElement
+    const neck = screen.getByDisplayValue<HTMLInputElement>('Neck')
     fireEvent.change(neck, { target: { value: 'Head' } })
 
     // Edit persisted (both node inputs now "Head") — not reverted to "Neck".

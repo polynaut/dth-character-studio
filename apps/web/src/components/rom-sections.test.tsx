@@ -753,7 +753,7 @@ describe('scene override mode', () => {
     // The enable toggle is disabled (it follows the primary scene's geograft on
     // every scene); clicking it stores nothing (backstop).
     const header = screen.getByText('Genitalia').closest('div') as HTMLElement
-    const toggle = within(header).getByRole('switch') as HTMLButtonElement
+    const toggle = within(header).getByRole<HTMLButtonElement>('switch')
     expect(toggle.disabled).toBe(true)
     // The enable rules live in the "i" popup on the section title now (the
     // disabled Switch carries no tooltip).
@@ -828,7 +828,7 @@ describe('scene override mode', () => {
       />,
     )
     const header = screen.getByText('Genitalia').closest('div') as HTMLElement
-    const toggle = within(header).getByRole('switch') as HTMLButtonElement
+    const toggle = within(header).getByRole<HTMLButtonElement>('switch')
     expect(toggle.disabled).toBe(true)
     // The "i" popup on the section title explains where the state comes from.
     expect(within(header).getByLabelText('Genitalia — more information')).toBeTruthy()

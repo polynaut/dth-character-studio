@@ -421,6 +421,10 @@ export function HoudiniUtilsPanel({
   // not inherited.
   useEffect(() => {
     if (!open) return
+    // The flagged setState is the async load's own bookkeeping — the rule flags
+    // ANY setState reachable through the called function, even after an await (#960).
+    // `targetsKey` is the re-read TRIGGER (see above).
+    // oxlint-disable-next-line react/set-state-in-effect, react/exhaustive-effect-dependencies
     void loadCachedTargets()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, targetsKey])
@@ -446,6 +450,8 @@ export function HoudiniUtilsPanel({
   // Reset everything when the drawer closes, so the next open starts clean.
   useEffect(() => {
     if (open) return
+    // Close-reset: the next open must start clean, whatever closed the drawer.
+    // oxlint-disable-next-line react/set-state-in-effect
     setSelectedTargets(new Set())
     setSelectedSource('')
     setSourceHip('')
@@ -471,7 +477,11 @@ export function HoudiniUtilsPanel({
   // only ever for the ONE file the user picked.
   // Slot names belong to a node, so a new source starts with none picked.
   useEffect(() => {
+    // Slot names belong to a node: a new source resets the pick (see above).
+    // oxlint-disable-next-line react/set-state-in-effect
     setPickedMaterials(new Set())
+  // `selectedSource` is the reset TRIGGER — nothing in the body reads it.
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies
   }, [selectedSource])
 
   /** The shortcut row under the picker — read on open, and again after each
@@ -481,6 +491,9 @@ export function HoudiniUtilsPanel({
     setSourceRecents(await fetchHoudiniSourceRecents().catch(() => []))
   }, [])
   useEffect(() => {
+    // The flagged setState is the async load's own bookkeeping — the rule flags
+    // ANY setState reachable through the called function, even after an await (#960).
+    // oxlint-disable-next-line react/set-state-in-effect
     if (open) void loadSourceRecents()
   }, [open, loadSourceRecents])
 
@@ -525,13 +538,15 @@ export function HoudiniUtilsPanel({
   )
 
   useEffect(() => {
+    // A new source clears the picked node before its (async) scan starts.
+    // oxlint-disable-next-line react/set-state-in-effect
     setSelectedSource('')
     if (!open || !activeSourceHip) {
       setSourceScan(EMPTY_SCAN)
       return
     }
     void runScan([activeSourceHip], setSourceScan)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [open, activeSourceHip])
 
   async function onBrowse() {
@@ -557,6 +572,10 @@ export function HoudiniUtilsPanel({
   }
 
   // The selected source node, resolved back to its scan entry.
+  // Kept memoized: `sourceNode` is a dep of the memos below, so a fresh object
+  // per render would re-run them. The compiler cannot prove the scan's nested
+  // loop preserves it — the deps are exactly the two inputs it reads.
+  // oxlint-disable-next-line react/preserve-manual-memoization
   const sourceNode = useMemo(() => {
     for (const project of sourceScan.projects) {
       for (const node of project.nodes) {
@@ -811,6 +830,9 @@ export function HoudiniUtilsPanel({
   const [textureOwners, setTextureOwners] = useState<ReadonlyArray<DimOwner>>([])
   useEffect(() => {
     if (unfindableTextures.length === 0) {
+      // Nothing to ask about clears the previous async answer; the keyed probe below
+      // is the external system this effect synchronizes with.
+      // oxlint-disable-next-line react/set-state-in-effect
       setTextureOwners([])
       return
     }

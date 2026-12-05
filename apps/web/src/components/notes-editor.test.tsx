@@ -132,7 +132,7 @@ describe('NotesEditor', () => {
     )
     render(<NotesEditor projectId="X:/proj" />)
     fireEvent.click(await screen.findByLabelText('Edit notes'))
-    const area = (await screen.findByRole('textbox')) as HTMLTextAreaElement
+    const area = await screen.findByRole<HTMLTextAreaElement>('textbox')
     await waitFor(() => expect(area.value).toContain('Raised in the wastes.'))
 
     // Drop a file (the copy is now in flight), then keep typing.
@@ -162,7 +162,7 @@ describe('NotesEditor', () => {
       .mockImplementationOnce(() => new Promise((resolve) => (finishB = resolve)))
     render(<NotesEditor projectId="X:/proj" />)
     fireEvent.click(await screen.findByLabelText('Edit notes'))
-    const area = (await screen.findByRole('textbox')) as HTMLTextAreaElement
+    const area = await screen.findByRole<HTMLTextAreaElement>('textbox')
     await waitFor(() => expect(area.value).toContain('Raised in the wastes.'))
 
     act(() => dropHandler!(['C:/shots/a.png']))

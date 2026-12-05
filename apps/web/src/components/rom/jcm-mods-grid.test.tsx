@@ -109,9 +109,9 @@ describe('RawNumberCell (through the rendered grid)', () => {
     const onChange = vi.fn()
     render(<JcmModsGrid mods={[oneRule()]} onChange={onChange} />)
     fireEvent.click(screen.getByText('Modify JCM frames'))
-    const angleFrom = screen.getByTitle(
+    const angleFrom = screen.getByTitle<HTMLInputElement>(
       'Bone angle (degrees) where the morph starts ramping',
-    ) as HTMLInputElement
+    )
     expect(angleFrom.value).toBe('10')
 
     fireEvent.change(angleFrom, { target: { value: '' } })

@@ -224,6 +224,8 @@ export function DthExportPanel({
   useEffect(() => {
     if (unrealProjects.length === 0) return
     let active = true
+    // Tracked through `scannedSetsKey` (see above) — the array is rebuilt every render.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
     void fetchUnrealSendPlan({ data: { projectId, id: character.id, extraSets: scannedSets } })
       .then((plan) => {
         if (active) setSendPlan(plan)
@@ -263,7 +265,7 @@ export function DthExportPanel({
     }
     // Mount-only, like the probes around it: an editor started while the
     // panel sits open is exactly as invisible to a re-run as to this one.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])
 
   useEffect(() => {
@@ -292,7 +294,7 @@ export function DthExportPanel({
     // Mount-only, for the scene probe's reason (below): a refetch mid-pick
     // would rebuild `hipMissing` under the user's selection. NOT because the
     // drawer is modal — it isn't, see there.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])
 
   useEffect(() => {
@@ -357,7 +359,7 @@ export function DthExportPanel({
       active = false
     }
     // Mount-only, like the probes above.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])
 
   useEffect(() => {
@@ -609,16 +611,20 @@ export function DthExportPanel({
    */
   useEffect(() => {
     if (!unrealSendable || sendPlan === null) {
+      // Resetting the selection to the newly derivable default IS this effect's
+      // job (see the doc above); deriving it in render would also wipe hand ticks.
+      // oxlint-disable-next-line react/set-state-in-effect
       setCheckedUnreal(EMPTY_SELECTION)
       return
     }
     setCheckedUnreal(
       sendSets === null && houdiniMode !== 'skip'
         ? EMPTY_SELECTION
+        // Read, not tracked — see the comment on this effect's deps below.
+        // oxlint-disable-next-line react/exhaustive-effect-dependencies
         : new Set(unrealProjects.filter(holdsSendSet)),
     )
-    // `unrealProjects` is the prop array, stable per render of the parent.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // `unrealProjects` is the prop array, stable per render of the parent;
     // `sendSets`/`holdsSendSet` are derived from the state this effect already
     // depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -675,6 +681,8 @@ export function DthExportPanel({
               exportExists: true,
               // Not a probe result — read straight off the definition, so a
               // failed probe changes nothing about which scenes hair-only lists.
+              // Mount-only ON PURPOSE — see the comment on this effect's deps below.
+              // oxlint-disable-next-line react/exhaustive-effect-dependencies
               hairExport: sceneHairExportEnabled(character, scenePath),
             })),
         )

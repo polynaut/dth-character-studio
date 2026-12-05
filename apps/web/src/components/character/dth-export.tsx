@@ -231,7 +231,7 @@ export function DthExportAction({
     onPipeline?.(pipeline)
     // The setter from useState is identity-stable; re-arming on the callback
     // would churn for inline lambdas.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [pipeline])
 
   /** File stem for a task-card label. */
@@ -667,7 +667,7 @@ export function DthExportAction({
     //
     // The dialog opening is the right moment because it is the one that always
     // precedes a run, and `hipSetsRef` is consumed when that run is armed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [open])
   /** Set once the send has run — the Unreal cards' `done`. (The targets ref is
    *  emptied by the send itself, so it cannot answer this.) */
@@ -1080,8 +1080,12 @@ export function DthExportAction({
           unrealSets: unrealSetsRef.current,
         },
       })
-      setHoudini({ state: 'starting', startedAtMs: Date.now() })
-      publishPipeline(progressRef.current, { state: 'starting', startedAtMs: Date.now() })
+      // startHoudiniQueue is an async continuation of the run, never render;
+      // ONE stamp so the button and the pipeline panel agree on the start.
+      // oxlint-disable-next-line react/purity
+      const startedAtMs = Date.now()
+      setHoudini({ state: 'starting', startedAtMs })
+      publishPipeline(progressRef.current, { state: 'starting', startedAtMs })
       // NO hand-over toast: the pipeline panel already shows the baton pass
       // (mid-run toasts read as outcomes) — the one report comes at the END.
     } catch (err) {
@@ -1737,7 +1741,7 @@ export function DthExportAction({
     return () => {
       active = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])
 
   // The Unreal leg found again the same way (reported 2026-08-19: a reload —
@@ -1784,7 +1788,7 @@ export function DthExportAction({
     return () => {
       active = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])
 
   // Every refresh funnels through ONE coalesced call: fetchExportRunProgress's
@@ -1837,7 +1841,7 @@ export function DthExportAction({
     )
     return () => window.clearInterval(id)
     // The refreshers only capture character.id, constant for a mounted editor.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [watching, fastPoll])
   // While the Runner works the batch, the whole app carries the OS progress
   // cursor — "it's working" is visible wherever the mouse is.
@@ -1904,6 +1908,9 @@ export function DthExportAction({
         // 456.py reports the stop only when it reaches a node boundary — so
         // this window's own click is what the button goes by. A reloaded
         // window shows "Working" again, which is the truth it can see.
+        // This window's own interrupt click, set in the same handler as
+        // `interrupting` — the state change re-renders, so this is never stale.
+        // oxlint-disable-next-line react/refs
         interrupting={interrupting || interruptedRef.current}
         onInterrupt={() => void onInterrupt()}
       />
@@ -1925,6 +1932,9 @@ export function DthExportAction({
         // the editor-launch outcome, the import) — the button's tooltip says
         // the same thing rather than a second wording of it.
         status={pipeline?.status || 'Unreal; waiting for the editor to pick the job up'}
+        // Read at render on purpose: set in the same handler that arms `unrealRun`,
+        // so the render showing this button already carries it (#953).
+        // oxlint-disable-next-line react/refs
         since={unrealStartedAtRef.current > 0 ? unrealStartedAtRef.current : undefined}
       />
     )
@@ -1974,6 +1984,9 @@ export function DthExportAction({
             // new run appears, instead of hanging over a live progress bar
             // until Daz writes a fresh log.
             onRunStarted?.(scenesRetiredByRun(run.mode, run.scenes))
+            // A ref write inside a callback prop the panel calls on an event — never
+            // during render; the compiler cannot tell a callback prop from render code.
+            // oxlint-disable-next-line react/immutability
             runReportRef.current = null
             resetUnrealLeg()
             // A new run is never born interrupted — and the handoff itself
@@ -1984,6 +1997,9 @@ export function DthExportAction({
             // The header's task cards: the run's selection in run order —
             // the Daz scenes, then the Houdini projects (rom-only continues
             // into nothing, so its houdini list is already empty here).
+            // A ref write inside a callback prop the panel calls on an event — never
+            // during render; the compiler cannot tell a callback prop from render code.
+            // oxlint-disable-next-line react/immutability
             dazLaunchedRef.current = run.dazLaunched
             // Held for the end of the WHOLE process; the Daz run record carries
             // a copy so a reload during the batch doesn't lose it.
@@ -2024,6 +2040,9 @@ export function DthExportAction({
           // the same machinery the after-batch continuation drives.
           onHoudiniQueue={(projects, scenes, unrealTargets, unrealSets, located) => {
             dismissFinishToasts()
+            // A ref write inside a callback prop the panel calls on an event — never
+            // during render; the compiler cannot tell a callback prop from render code.
+            // oxlint-disable-next-line react/immutability
             runReportRef.current = null
             resetUnrealLeg()
             interruptedRef.current = false

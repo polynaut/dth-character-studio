@@ -424,7 +424,7 @@ function CharacterPage({ onImportRemount }: { onImportRemount: () => void }) {
       clearTimeout(timer)
     }
     // character/catalog are captured fresh each render; presetSignature gates re-runs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [presetSignature, catalog])
 
   // The character's folder chip and where the generated scripts land — both
