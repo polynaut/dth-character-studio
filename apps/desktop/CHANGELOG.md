@@ -1,5 +1,15 @@
 # @dth/desktop
 
+## 0.92.8
+
+### Patch Changes
+
+- [#1048](https://github.com/polynaut/dth-character-studio/pull/1048) [`1d33b2b`](https://github.com/polynaut/dth-character-studio/commit/1d33b2b913db8cb2d9a0663602cf798418182b1d) Thanks [@polynaut](https://github.com/polynaut)! - Dependency refresh: the Tauri dialog, shell, single-instance and updater plugins (with the native file dialogs they use), zip 9.9, flate2 and cookie in the desktop shell; the Tauri JS API, lucide icons and Tailwind in the interface.
+
+- [#1042](https://github.com/polynaut/dth-character-studio/pull/1042) [`3cd797e`](https://github.com/polynaut/dth-character-studio/commit/3cd797ebaf15470d33fb3eaf283bd69da25caa76) Thanks [@polynaut](https://github.com/polynaut)! - The app menu has a **Main → Settings** entry (Ctrl+,), so Settings is one click away from anywhere in the app.
+
+- [#1045](https://github.com/polynaut/dth-character-studio/pull/1045) [`d5f954b`](https://github.com/polynaut/dth-character-studio/commit/d5f954bc8720c2def461dbeb1d09b83a92de3f4b) Thanks [@polynaut](https://github.com/polynaut)! - Refresh assets never overwrites a backup any more: every project it saves gets a new dated copy in its `backup/` folder (the newest five are kept), so the Tools sweep no longer warns about backups at risk or asks to "let it" replace them. Undo this run still restores the copy.
+
 ## 0.92.7
 
 ### Patch Changes
