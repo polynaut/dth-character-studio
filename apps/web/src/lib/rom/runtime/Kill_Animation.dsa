@@ -71,6 +71,11 @@ include(dir_self.filePath(".DthKillAnimation.dsa"));
 			+ (oReport.restored == 1 ? "y" : "ies")
 			+ " had to be put back to the frame-0 value.";
 	}
+	if (oReport.refitted > 0) {
+		sMsg += "\n" + oReport.refitted + " fitted item"
+			+ (oReport.refitted == 1 ? " was" : "s were")
+			+ " re-fitted to their figure.";
+	}
 	// A property that would not let go of its keys is the one thing that leaves
 	// this scene still animated, so it is named rather than counted away.
 	if (oReport.failed.length > 0) {

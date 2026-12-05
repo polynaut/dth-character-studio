@@ -55,7 +55,7 @@ const RUNTIME_ASSETS = [
 // Bump this together with RUNTIME_VERSION whenever a runtime file legitimately
 // changes (this run prints the new value in the failure message).
 const EXPECTED_RUNTIME_HASH =
-  '00f94011d1e2ea5b049034c9220e1137f4cc9a75aa6c34293a3393809f317e30'
+  '47db824f263073d28d37b62827a0a182267a75f700a592237e687859b5f97e53'
 
 function runtimeHash(): string {
   const dir = join(dirname(fileURLToPath(import.meta.url)), 'runtime')
@@ -1023,6 +1023,179 @@ describe('kill animation (DthKillAnimation.dsa)', () => {
     expect(kill.dthKillAnimSummary({ cleared: 812, keys: 9431, frames: 617 })).toBe(
       'Removed 9431 keys from 812 properties (617 frames of animation).',
     )
+  })
+})
+
+/**
+ * Kill_Animation's restore writes RAW values (issue #1020). A fake property
+ * models ERC: `getValue` = raw + the controller's share, `setValue` writes
+ * raw — the Daz semantics #1014 measured on Vi. Restoring the evaluated value
+ * would leave the share applied twice. This drives the real DthKillAnimation
+ * against a fake Scene; what it cannot settle is that Daz's own property
+ * behaves like the fake — that needs a live run.
+ */
+describe('kill animation restores raw values (DthKillAnimation.dsa)', () => {
+  const STEP = 4800
+  const SHARE = 0.3
+
+  interface FakeProp {
+    keys: Array<{ t: number; v: number }>
+    base: number
+    driven: boolean
+    hasRaw: boolean
+  }
+
+  function fakeProp(state: FakeProp) {
+    const raw = () => (state.keys.length > 0 ? state.keys[0].v : state.base)
+    const prop: Record<string, unknown> = {
+      getNumKeys: () => state.keys.length,
+      getKeyTime: (i: number) => state.keys[i].t,
+      deleteAllKeys: () => {
+        state.keys = []
+      },
+      getValue: () => raw() + (state.driven ? SHARE : 0),
+      setValue: (v: number) => {
+        state.base = v
+      },
+      getNumControllers: () => (state.driven ? 1 : 0),
+      getPath: () => 'fake',
+    }
+    if (state.hasRaw) prop.getRawValue = () => raw()
+    return prop
+  }
+
+  function run(states: Array<FakeProp>) {
+    const dir = join(dirname(fileURLToPath(import.meta.url)), 'runtime')
+    const src = readFileSync(join(dir, 'DthKillAnimation.dsa'), 'utf8')
+    const node = {
+      getPropertyList: () => states.map(fakeProp),
+      getNodeChildren: () => [],
+      getObject: () => null,
+    }
+    const scene = {
+      getTimeStep: () => STEP,
+      setTime: () => {},
+      getNodeList: () => [node],
+      setAnimRange: () => {},
+      setPlayRange: () => {},
+      getAnimRange: () => ({ end: 30 * STEP }),
+    }
+    return runInNewContext(`${src}\n;DthKillAnimation({})`, {
+      print: () => {},
+      Scene: scene,
+      DzTimeRange: function DzTimeRange() {},
+    }) as { restored: number }
+  }
+
+  it('puts the RAW frame-0 value back on an ERC-driven morph, not raw + share', () => {
+    const s: FakeProp = { keys: [{ t: 0, v: 1 }], base: 0, driven: true, hasRaw: true }
+    expect(run([s]).restored).toBe(1)
+    expect(s.base).toBe(1)
+  })
+
+  it('without getRawValue, leaves a DRIVEN property to its controller', () => {
+    const s: FakeProp = { keys: [{ t: 0, v: 1 }], base: 0, driven: true, hasRaw: false }
+    expect(run([s]).restored).toBe(0)
+    expect(s.base).toBe(0)
+  })
+
+  it('without getRawValue, still restores an undriven property (evaluated == raw)', () => {
+    const s: FakeProp = { keys: [{ t: 0, v: 1 }], base: 0, driven: false, hasRaw: false }
+    expect(run([s]).restored).toBe(1)
+    expect(s.base).toBe(1)
+  })
+
+  it('writes nothing when the raw value did not move', () => {
+    const s: FakeProp = { keys: [{ t: 0, v: 0.5 }], base: 0.5, driven: true, hasRaw: true }
+    expect(run([s]).restored).toBe(0)
+  })
+})
+
+/**
+ * Kill_Animation keeps clothes fitted. Measured live 2026-12-05: a run left
+ * every wearable loose — "Fit to" is a keyable node-valued property, and
+ * deleting its key unfits the item; the numeric restore cannot put a NODE back.
+ * The fake models exactly that: the item's Fit-to key going takes its fit with
+ * it. Live-verified 2026-12-05 that `setFollowTarget` re-fits in Daz.
+ *
+ */
+describe('kill animation re-fits fitted items (DthKillAnimation.dsa)', () => {
+  const STEP = 4800
+
+  function run(opts: { refitWorks: boolean; dryRun?: boolean }) {
+    const dir = join(dirname(fileURLToPath(import.meta.url)), 'runtime')
+    const src = readFileSync(join(dir, 'DthKillAnimation.dsa'), 'utf8')
+    const figure = {
+      getPropertyList: () => [],
+      getNodeChildren: () => [],
+      getObject: () => null,
+      getFollowTarget: () => null,
+      getLabel: () => 'Genesis 8.1 Female',
+    }
+    const item = {
+      target: figure as unknown,
+      fitKeys: 1,
+      getLabel: () => 'Yoga Top',
+      getNodeChildren: () => [],
+      getObject: () => null,
+      getFollowTarget() {
+        return this.target
+      },
+      setFollowTarget(t: unknown) {
+        if (opts.refitWorks) this.target = t
+      },
+      getPropertyList() {
+        // The "Fit to" property: one key at frame 0; losing it unfits the item.
+        return [
+          {
+            getNumKeys: () => item.fitKeys,
+            getKeyTime: () => 0,
+            deleteAllKeys: () => {
+              item.fitKeys = 0
+              item.target = null
+            },
+            getValue: () => {
+              throw new Error('node property: no time-indexed getValue')
+            },
+            getPath: () => 'Yoga Top/Fit to',
+          },
+        ]
+      },
+    }
+    const scene = {
+      getTimeStep: () => STEP,
+      setTime: () => {},
+      getNodeList: () => [figure, item],
+      setAnimRange: () => {},
+      setPlayRange: () => {},
+      getAnimRange: () => ({ end: 30 * STEP }),
+    }
+    const report = runInNewContext(
+      `${src}
+;DthKillAnimation({ dryRun: ${opts.dryRun ? 'true' : 'false'} })`,
+      { print: () => {}, Scene: scene, DzTimeRange: function DzTimeRange() {} },
+    ) as { refitted: number; failed: Array<string> }
+    return { report, item, figure }
+  }
+
+  it('re-fits an item whose Fit-to key the run deleted', () => {
+    const { report, item, figure } = run({ refitWorks: true })
+    expect(item.fitKeys).toBe(0)
+    expect(item.target).toBe(figure)
+    expect(report.refitted).toBe(1)
+    expect(report.failed).toEqual([])
+  })
+
+  it('names an item that stays loose instead of counting it away', () => {
+    const { report } = run({ refitWorks: false })
+    expect(report.refitted).toBe(0)
+    expect(report.failed).toEqual(['Fit to: Yoga Top'])
+  })
+
+  it('a dry run touches no fit', () => {
+    const { report, item, figure } = run({ refitWorks: true, dryRun: true })
+    expect(item.target).toBe(figure)
+    expect(report.refitted).toBe(0)
   })
 })
 
