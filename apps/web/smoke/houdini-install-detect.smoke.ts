@@ -130,3 +130,30 @@ test('a machine with no Houdini says so and keeps the manual fields', async ({ p
   await expect(page.getByRole('heading', { name: 'Generate Houdini Projects' })).toBeVisible()
   await expect(page.getByLabel('Houdini installation folder (optional)')).toBeVisible()
 })
+
+test('an update that replaced the active build offers a one-click switch to it', async ({
+  page,
+}) => {
+  // The activated key still names 22.0.0.300, which an update uninstalled —
+  // the registry now has 22.0.368 instead (same release, same prefs folder).
+  const seed = houdiniSeed()
+  const OLD = 'C:/Program Files/Side Effects Software/Houdini 22.0.300'
+  seed.files[SETTINGS] = JSON.stringify({
+    ...JSON.parse(seed.files[SETTINGS] ?? '{}'),
+    houdiniInstallKey: '22.0.0.300',
+    houdiniInstallFolder: OLD,
+    houdiniDocsFolder: `${DOCS}/houdini22.0`,
+  })
+  await openHoudiniSettings(page, seed)
+
+  await expect(page.getByText(/isn.t on this machine any more/)).toBeVisible()
+  // Offered, never applied behind the user's back.
+  expect((await savedSettings(page)).houdiniInstallKey).toBe('22.0.0.300')
+  await page.getByRole('button', { name: 'Switch to Houdini 22.0.368' }).click()
+
+  await expect.poll(async () => (await savedSettings(page)).houdiniInstallKey).toBe('22.0.0.368')
+  const saved = await savedSettings(page)
+  expect(saved.houdiniInstallFolder).toBe(H22)
+  expect(saved.houdiniDocsFolder).toBe(`${DOCS}/houdini22.0`)
+  await expect(page.getByText(/isn.t on this machine any more/)).toHaveCount(0)
+})
