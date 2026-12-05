@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MutableRefObject, ReactNode, Ref } from 'react'
-import { FolderInput, Link2, Plus, Waves } from 'lucide-react'
+import { FolderInput, Link2, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { DirPathChip, displayDirOf } from '#/components/dir-path-chip.tsx'
@@ -10,6 +10,7 @@ import { PathCode, tallPathChipClass } from '#/components/path-code.tsx'
 import { Portrait } from '#/components/portrait.tsx'
 import { Button, InfoPopup, Input, Label, LinkedAssetCard, Modal, RemoveAssetDialog, useModifierHeld, useRefetchOnFocus } from '@dth/ui'
 import { GuideLink } from '#/components/guide-link.tsx'
+import { HairIcon } from '#/components/hair-icon.tsx'
 import { PrimaryBadge } from '#/components/primary-badge.tsx'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import type { SceneDockActions } from '#/components/character/scene-footer.tsx'
@@ -149,39 +150,38 @@ function SceneCard({
         />
       }
       extra={
-        // Stacked rows under the title: the path chip always second, the badge
-        // row third — the PRIMARY label first on the primary card, then the
-        // hair glyph (lit = the DTH Export flow exports this scene's hair
-        // items, dimmed = it doesn't; the Scene utils switch decides). The chip is
-        // interactive (copy / Alt-reveal / edit-to-move) — the card's extra
-        // block sits ABOVE the cover button (LinkedAssetCard), so its clicks
-        // are its own and never select/open the card. The chip's 1px offset is
-        // paint-only (relative top) so the badge row below doesn't move with it.
-        <span className="flex flex-col items-start gap-2">
-          {pathChip && <span className="relative top-[1px]">{pathChip}</span>}
-          <span className="flex items-center gap-1.5">
-            {primary && (
-              <PrimaryBadge
-                dense
-                title="The character's primary scene — it can't be unlinked; the folder button replaces it with another scene, while it is the only one linked"
-              />
-            )}
-            <span
-              title={
-                hairExportOn
-                  ? 'Hair items of this scene export with DTH Export — switch it in Scene utils'
-                  : 'Hair export is off for this scene — switch it in Scene utils'
-              }
-              aria-label={
-                hairExportOn ? 'Hair export on for this scene' : 'Hair export off for this scene'
-              }
-              role="img"
-              className={
-                hairExportOn ? 'text-violet-500 dark:text-violet-300' : 'text-muted-foreground/40'
-              }
-            >
-              <Waves className="size-4" aria-hidden />
-            </span>
+        // The path chip under the title. Interactive (copy / Alt-reveal /
+        // edit-to-move) — the card's extra block sits ABOVE the cover button
+        // (LinkedAssetCard), so its clicks are its own and never select/open
+        // the card. The 1px offset is paint-only (relative top).
+        pathChip ? <span className="relative top-[1px]">{pathChip}</span> : undefined
+      }
+      footer={
+        // The badge row, pinned to the card bottom so it shares the corner
+        // icons' line however tall the row of cards stretches: the PRIMARY
+        // label on the primary card, then the small grey hair badge (lit = the
+        // DTH Export flow exports this scene's hair items; dimmed = it doesn't —
+        // the Scene utils switch decides).
+        <span className="flex items-center gap-1.5">
+          {primary && (
+            <PrimaryBadge
+              dense
+              title="The character's primary scene — it can't be unlinked; the folder button replaces it with another scene, while it is the only one linked"
+            />
+          )}
+          <span
+            title={
+              hairExportOn
+                ? 'Hair items of this scene export with DTH Export — switch it in Scene utils'
+                : 'Hair export is off for this scene — switch it in Scene utils'
+            }
+            aria-label={
+              hairExportOn ? 'Hair export on for this scene' : 'Hair export off for this scene'
+            }
+            role="img"
+            className={hairExportOn ? 'hair-badge' : 'hair-badge hair-badge--off'}
+          >
+            <HairIcon aria-hidden />
           </span>
         </span>
       }

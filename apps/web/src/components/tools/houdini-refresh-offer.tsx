@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Loader2, TriangleAlert, Undo2 } from 'lucide-react'
+import { Loader2, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, Modal, Switch } from '@dth/ui'
+import { Button, InfoPopup, Modal } from '@dth/ui'
 import {
   noteHoudiniRefreshUndone,
   refreshTargetPaths,
@@ -11,7 +11,6 @@ import {
 } from '#/lib/rom/api.ts'
 
 import type {
-  ExistingBackup,
   HoudiniRefreshPlan,
   MaterialUtilReport,
   RefreshCandidate,
@@ -53,13 +52,6 @@ function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`
 }
 
-/** " (8/20/2026)" for a backup's mtime; '' when it could not be stat'd. */
-function backupDate(modifiedAt: string): string {
-  if (!modifiedAt) return ''
-  const at = new Date(modifiedAt)
-  return Number.isNaN(at.getTime()) ? '' : ` (${at.toLocaleDateString()})`
-}
-
 /** The caveats, in full, one click from the decision. */
 function OfferInfo() {
   return (
@@ -77,12 +69,11 @@ function OfferInfo() {
           reports itself modified afterwards.
         </p>
         <p>
-          A project is copied into its <code>backup/</code> folder before it is saved — and only
-          then, because a project the tool leaves unchanged is not saved at all. Each saved project
-          keeps an <strong>Undo this run</strong> button in the report, which also stops the studio
-          counting that project as refreshed. It is <strong>one rolling copy per project</strong>,
-          so a save overwrites the copy already there. If one of those is how you would put a
-          project back on an older DazToHue release, copy it somewhere else first.
+          Every project this saves gets a <strong>new</strong> copy in its <code>backup/</code>{' '}
+          folder first (<code>…_dthbak_refresh_&lt;date-time&gt;</code>) — an older copy is never
+          overwritten; the newest five per project are kept. Each saved project keeps an{' '}
+          <strong>Undo this run</strong> button in the report, which also stops the studio counting
+          that project as refreshed.
         </p>
         <p>
           <strong>Close the projects in Houdini first</strong> — Houdini writes the whole scene on
@@ -95,38 +86,18 @@ function OfferInfo() {
 }
 
 /**
- * One offered project: the file, who links it, whether its backup is at risk,
- * and when the studio last ran this on it.
+ * One offered project: the file, who links it, and when the studio last ran
+ * this on it.
  *
  * The list's column header is what makes a bare "never" honest — it reads "last
  * refreshed by the studio", which is the absence of a verdict rather than one.
- * The backup marker says AT RISK, not "will be replaced": `_backup` only copies
- * for a project the tool leaves modified, and nothing here can know in advance
- * which those are.
  */
-function CandidateRow({
-  candidate,
-  riskedBackup,
-}: {
-  candidate: RefreshCandidate
-  /** The existing copy this project's save would overwrite, if there is one. */
-  riskedBackup: ExistingBackup | undefined
-}) {
+function CandidateRow({ candidate }: { candidate: RefreshCandidate }) {
   return (
     <li title={candidate.hipPath} className="flex items-baseline gap-2">
       <code className="shrink-0 text-foreground">{fileName(candidate.hipPath)}</code>
       {candidate.characters.length > 0 && (
         <span className="truncate">{candidate.characters.join(', ')}</span>
-      )}
-      {riskedBackup && (
-        <span
-          className="shrink-0 text-destructive"
-          // The date is not worth a line on the dialog, but it is worth a hover:
-          // "is this the copy I kept?" is the whole question.
-          title={`${fileName(riskedBackup.backupPath)}${backupDate(riskedBackup.modifiedAt)} — overwritten if this run saves the project`}
-        >
-          backup at risk
-        </span>
       )}
       <span className="ml-auto shrink-0">
         {candidate.bucket === 'stale' ? candidate.lastVersion : 'never'}
@@ -229,14 +200,6 @@ export function HoudiniRefreshOffer({
 }) {
   const [running, setRunning] = useState<'' | 'dry' | 'run'>('')
   const [report, setReport] = useState<MaterialUtilReport | null>(null)
-  /** The user accepted losing the backups already on disk (the destructive
-   *  line below). Gates the run, nothing else. */
-  const [replaceAccepted, setReplaceAccepted] = useState(false)
-  /** A real run has been through, so the copies beside the projects it saved
-   *  are now THIS run's — the report's Undo depends on them. From here on the
-   *  warning is gone: the loss it named has already happened, and the copies it
-   *  would now be aimed at are the ones the user may still want to use. */
-  const [replaced, setReplaced] = useState(false)
   const busy = running !== ''
 
   // Stale first, then never-run: the ones the studio can say something about
@@ -246,11 +209,6 @@ export function HoudiniRefreshOffer({
     .sort((a, b) => Number(b.bucket === 'stale') - Number(a.bucket === 'stale'))
   const skipped = plan.candidates.length - targets.length
   const hipPaths = refreshTargetPaths(plan.candidates)
-  const doomedBackups = replaced ? [] : plan.existingBackups
-  const riskedByHip = new Map(doomedBackups.map((b) => [b.hipPath, b]))
-  /** A real run is held until the overwrite is acknowledged. The dry run is
-   *  not: it never saves, so it never reaches `_backup` and destroys nothing. */
-  const blockedByBackups = doomedBackups.length > 0 && !replaceAccepted
 
   async function run(dryRun: boolean) {
     setRunning(dryRun ? 'dry' : 'run')
@@ -261,7 +219,6 @@ export function HoudiniRefreshOffer({
       })
       setReport(result)
       if (dryRun) return
-      setReplaced(true)
       const failed = result.refresh.filter((r) => !r.ok)
       if (failed.length > 0) {
         toast.error(
@@ -313,48 +270,10 @@ export function HoudiniRefreshOffer({
         </p>
         <ul className="max-h-40 space-y-0.5 overflow-y-auto">
           {targets.map((candidate) => (
-            <CandidateRow
-              key={candidate.hipPath}
-              candidate={candidate}
-              riskedBackup={riskedByHip.get(candidate.hipPath)}
-            />
+            <CandidateRow key={candidate.hipPath} candidate={candidate} />
           ))}
         </ul>
       </div>
-
-      {/* The one thing here that can lose something, and the only thing on this
-          dialog holding a control.
-          ONE short sentence, and "may" is doing the honest work: the consent is
-          to the OVERWRITE, and only a project the tool leaves modified is saved
-          — so which of these actually go cannot be known here. That distinction
-          is real and belongs in OfferInfo, NOT in the sentence somebody reads
-          while reaching for the switch. It was on this line once, as "one
-          rolling copy per project, overwritten for whichever projects this run
-          saves", which is accurate and unreadable. A precise sentence nobody
-          parses protects nobody. */}
-      {doomedBackups.length > 0 && (
-        <div className="flex items-center gap-2.5 rounded-md border-2 border-destructive/60 bg-destructive/10 p-3 text-sm">
-          <TriangleAlert className="size-4 shrink-0 text-destructive" />
-          <span id="replace-houdini-backups-risk">
-            Running may replace {plural(doomedBackups.length, 'existing backup')}.
-          </span>
-          {/* The risk is a STATEMENT and the switch is the consent, so they are
-              two elements rather than one: a switch whose only label is
-              "Running may replace 2 existing backups" announces the loss and
-              never says what turning it on means. `aria-describedby` puts the
-              sentence back on the control for a screen reader. */}
-          <label htmlFor="replace-houdini-backups" className="ml-auto">
-            Let it
-          </label>
-          <Switch
-            id="replace-houdini-backups"
-            aria-describedby="replace-houdini-backups-risk"
-            checked={replaceAccepted}
-            disabled={busy}
-            onCheckedChange={setReplaceAccepted}
-          />
-        </div>
-      )}
 
       {report && <SweepReport report={report} />}
 
@@ -365,15 +284,7 @@ export function HoudiniRefreshOffer({
         <Button variant="outline" disabled={busy} onClick={() => void run(true)}>
           {running === 'dry' ? <Loader2 className="animate-spin" /> : null} Dry run
         </Button>
-        <Button
-          disabled={busy || blockedByBackups}
-          title={
-            blockedByBackups
-              ? 'An existing backup could be overwritten — accept that above to run'
-              : undefined
-          }
-          onClick={() => void run(false)}
-        >
+        <Button disabled={busy} onClick={() => void run(false)}>
           {running === 'run' ? <Loader2 className="animate-spin" /> : null} Refresh{' '}
           {plural(targets.length, 'project')}
         </Button>

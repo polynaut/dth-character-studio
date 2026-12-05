@@ -69,6 +69,7 @@ import os
 import re
 import shutil
 import sys
+import time
 import traceback
 
 import hou
@@ -2888,7 +2889,7 @@ def op_refresh(request):
             changed = bool(hou.hipFile.hasUnsavedChanges())
             result["changed"] = changed
             if changed and not dry_run:
-                result["backupPath"] = _backup(path)
+                result["backupPath"] = _refresh_backup(path)
                 hou.hipFile.save(path)
         except Exception as exc:
             result["ok"] = False
@@ -2925,6 +2926,57 @@ def _backup(path):
         return target.replace("\\", "/")
     except Exception:
         return ""
+
+
+REFRESH_BACKUPS_KEPT = 5
+
+
+def _refresh_backup(path):
+    """A NEW copy per Refresh Assets save, never the rolling `_backup` one.
+
+    A refresh is how a project moves to a new DazToHue release, and the copy
+    from before it is how the user would put it back, often days later and
+    after other drawer runs have long since overwritten the rolling `_dthbak`.
+    So each refresh writes its own
+    `<name>_dthbak_refresh_<YYYYMMDD-HHMMSS-micro><ext>`
+    and nothing ever overwrites one: there is nothing to warn about, and nothing
+    to ask.
+
+    Bounded all the same (a `.hiplc` is ~8-25 MB): after writing, only the
+    newest REFRESH_BACKUPS_KEPT refresh copies of this project stay. The stamp
+    sorts lexically, so "newest" is a plain name sort. The drawer's session
+    cleanup never collects these.
+    """
+    folder = os.path.join(os.path.dirname(path), "backup")
+    name, ext = os.path.splitext(os.path.basename(path))
+    prefix = "%s_dthbak_refresh_" % name
+    # Fixed-width down to the microsecond, so name order IS time order (the
+    # prune below depends on it) and two saves can never share a name.
+    while True:
+        now = time.time()
+        stamp = "%s-%06d" % (time.strftime("%Y%m%d-%H%M%S", time.localtime(now)), int(now % 1 * 1e6))
+        target = os.path.join(folder, "%s%s%s" % (prefix, stamp, ext))
+        if not os.path.exists(target):
+            break
+        time.sleep(0.001)
+    try:
+        if not os.path.isdir(folder):
+            os.makedirs(folder)
+        shutil.copy2(path, target)
+    except Exception:
+        return ""
+    try:
+        mine = sorted(
+            f for f in os.listdir(folder) if f.startswith(prefix) and f.endswith(ext)
+        )
+        for old in mine[:-REFRESH_BACKUPS_KEPT]:
+            try:
+                os.remove(os.path.join(folder, old))
+            except Exception:
+                pass  # held open by Houdini: the next refresh retries it
+    except Exception:
+        pass
+    return target.replace("\\", "/")
 
 
 def op_transfer(request):
