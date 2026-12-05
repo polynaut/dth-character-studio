@@ -154,7 +154,7 @@ fn unique_window_label(app: &tauri::AppHandle, prefix: &str) -> String {
     unreachable!()
 }
 
-/// The native app menu (Main → New Project / Refresh assets / Exit; Help → About
+/// The native app menu (Main → New Project / Refresh assets / Settings / Exit; Help → About
 /// / Check for Updates). Built once per window: the config "main" window gets it
 /// via `Builder::menu`, and every runtime window (project windows, extra Home
 /// windows) sets its own here — otherwise only the first window shows a menu bar.
@@ -166,10 +166,14 @@ pub(crate) fn build_app_menu<R: tauri::Runtime>(
     use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
     let new_project = MenuItemBuilder::with_id("new_project", "New Project").build(handle)?;
     let refresh = MenuItemBuilder::with_id("refresh_assets", "Refresh assets").build(handle)?;
+    let settings = MenuItemBuilder::with_id("settings", "Settings")
+        .accelerator("CmdOrCtrl+,")
+        .build(handle)?;
     let exit = PredefinedMenuItem::quit(handle, Some("Exit"))?;
     let main = SubmenuBuilder::new(handle, "Main")
         .item(&new_project)
         .item(&refresh)
+        .item(&settings)
         .separator()
         .item(&exit)
         .build()?;
