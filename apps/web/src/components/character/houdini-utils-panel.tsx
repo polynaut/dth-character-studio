@@ -1741,7 +1741,12 @@ export function HoudiniUtilsPanel({
             <span className="mr-auto text-xs text-muted-foreground">
               {targetScan.loading
                 ? 'Reading the project…'
-                : fixesAvailable === 0
+                : // A scan that never READ the project (hython missing, scene
+                  // unreadable) has no verdict — "every check passes" there
+                  // would be a claim about checks that never ran.
+                  targetScan.error || refreshTargets.length === 0
+                  ? 'The checks could not run — see the error above.'
+                  : fixesAvailable === 0
                   ? 'Nothing to fix — every check already passes.'
                   : `${fixesAvailable} of 3 checks need fixing`}
             </span>

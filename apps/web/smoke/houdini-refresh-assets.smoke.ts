@@ -135,6 +135,22 @@ test('a project that reported no change is not re-saved', async ({ page }) => {
   expect(files).not.toContain(BACKUP)
 })
 
+test('a project hython could not read gets no "every check passes" verdict', async ({ page }) => {
+  // Houdini configured, but its hython is gone (an update replaced that build):
+  // the scan fails, so there are no checks — and the footer must not claim any.
+  const seed = healthySeed()
+  delete seed.files[`${HOUDINI_INSTALL}/bin/hython.exe`]
+  await page.addInitScript(installTauriMock, seed)
+  await page.goto('/')
+  await page.getByRole('link', { name: /Kira/ }).click()
+  await page.getByText(/custom ROM frames/).waitFor()
+  await page.getByRole('button', { name: /^Utils/ }).click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer.getByText(/hython was not found/)).toBeVisible()
+  await expect(drawer.getByText('The checks could not run — see the error above.')).toBeVisible()
+  await expect(drawer.getByText('Nothing to fix — every check already passes.')).toHaveCount(0)
+})
+
 test('a run here is recorded exactly like a Tools sweep, so the sweep skips the project', async ({
   page,
 }) => {
