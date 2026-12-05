@@ -1051,7 +1051,9 @@ export function HoudiniUtilsPanel({
       })
       setActionReport({ kind: 'refresh', report: result })
       if (!dryRun) {
-        noteBackups(result)
+        // No noteBackups: a refresh copy is a timestamped one that is never
+        // overwritten and never offered for deletion on close — it is how a
+        // project goes back to the previous DazToHue release, days later.
         const failed = result.refresh.filter((r) => !r.ok)
         if (failed.length > 0) {
           utilsToast.error(`${failed.length} of ${result.refresh.length} projects failed — see below.`)

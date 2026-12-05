@@ -2,13 +2,13 @@
 // walks one project's character library at a time, and a failure there must be
 // attributable to the project it came from rather than raced with the others.
 /* oxlint-disable no-await-in-loop */
-import { exists, readTextFile, stat } from '@tauri-apps/plugin-fs'
+import { exists, readTextFile } from '@tauri-apps/plugin-fs'
 import { isTauri } from '@tauri-apps/api/core'
 import { z } from 'zod'
 
 import * as storage from '../storage'
 import { charsRoot, fetchPoseAssetsCurrent, sweepTargets } from './core'
-import { houdiniUtilsReady, refreshHoudiniAssets, studioBackupPath } from './houdini-material.ts'
+import { houdiniUtilsReady, refreshHoudiniAssets } from './houdini-material.ts'
 import {
   HOUDINI_REFRESH_FILE,
   classifyRefreshTargets,
@@ -21,7 +21,6 @@ import {
   pruneRefreshStore,
   recordRefreshRun,
   refreshStoreKey,
-  refreshTargetPaths,
 } from '../houdini-refresh-store.ts'
 
 import type { MaterialUtilReport } from './native-types.ts'
@@ -170,29 +169,6 @@ async function resolveActiveDthVersion(): Promise<string> {
 }
 
 
-/**
- * A studio backup that ALREADY sits beside a project this sweep would run.
- *
- * `_backup` keeps one rolling copy per project, so saving a project overwrites
- * whatever is there — which is exactly the copy somebody kept in order to put
- * that project back on an older DazToHue release. Naming them before the run is
- * what turns a silent overwrite into a decision.
- *
- * "Would run on" is as far as the warning can honestly reach. Whether a copy is
- * actually replaced depends on something no plan can know in advance: `_backup`
- * runs only for a project the tool leaves modified (`op_refresh` saves nothing
- * otherwise), so an offered project may finish with its old copy untouched. The
- * warning therefore covers every project at risk and claims nothing about which
- * of them the run will reach.
- */
-export interface ExistingBackup {
-  hipPath: string
-  backupPath: string
-  /** ISO mtime of the copy; '' when it could not be stat'd. The one thing that
-   *  makes "is this the one I kept?" answerable without leaving the dialog. */
-  modifiedAt: string
-}
-
 export interface HoudiniRefreshPlan {
   /** '' when the sweep can run here; otherwise why it cannot, in hython's own
    *  words (no desktop app, no Houdini install, no matching docs folder). A
@@ -209,10 +185,6 @@ export interface HoudiniRefreshPlan {
   releaseChanged: boolean
   /** The whole linked set was readable this run (the pruning gate). */
   complete: boolean
-  /** Backups a real run would REPLACE — see {@link ExistingBackup}. Scoped to
-   *  the projects the sweep would actually run on, because a copy beside a
-   *  project that is being skipped is in no danger. */
-  existingBackups: Array<ExistingBackup>
 }
 
 /** Whether a plan is worth putting in front of the user: it can run, the
@@ -223,40 +195,6 @@ export function shouldOfferRefresh(plan: HoudiniRefreshPlan): boolean {
     plan.releaseChanged &&
     plan.candidates.some((c) => c.bucket !== 'current')
   )
-}
-
-/**
- * The studio backups already sitting beside `hipPaths` — the copies a real run
- * would REPLACE.
- *
- * Probed here rather than discovered afterwards, because afterwards is too
- * late: `_backup` overwrites in the same breath as it copies, so by the time a
- * report exists the older copy is already gone. Best-effort per path — a
- * backup folder that cannot be read simply is not warned about, which is the
- * safe direction (nothing is destroyed that the run was not going to destroy
- * anyway).
- */
-async function existingBackupsFor(
-  hipPaths: ReadonlyArray<string>,
-): Promise<Array<ExistingBackup>> {
-  const found = await Promise.all(
-    hipPaths.map(async (hipPath) => {
-      const backupPath = studioBackupPath(hipPath)
-      try {
-        if (!(await exists(backupPath))) return null
-      } catch {
-        return null
-      }
-      let modifiedAt = ''
-      try {
-        modifiedAt = (await stat(backupPath)).mtime?.toISOString() ?? ''
-      } catch {
-        // unstattable — the copy is still named, just not dated
-      }
-      return { hipPath, backupPath, modifiedAt }
-    }),
-  )
-  return found.filter((entry): entry is ExistingBackup => entry !== null)
 }
 
 /**
@@ -275,7 +213,6 @@ export async function planHoudiniAssetRefresh(): Promise<HoudiniRefreshPlan> {
     candidates: [],
     releaseChanged: false,
     complete: false,
-    existingBackups: [],
   }
   if (!isTauri()) {
     return { ...empty, blocked: 'Refreshing DazToHue assets needs the desktop app (it runs hython).' }
@@ -293,10 +230,6 @@ export async function planHoudiniAssetRefresh(): Promise<HoudiniRefreshPlan> {
       candidates,
       releaseChanged: dthReleaseChanged(candidates, store, activeDthVersion),
       complete,
-      // Only for what the sweep would actually RUN on: a copy beside a project
-      // that is being skipped is in no danger, and warning about it would teach
-      // the eye to skip the warning that matters.
-      existingBackups: await existingBackupsFor(refreshTargetPaths(candidates)),
     }
   } catch (e) {
     return { ...empty, blocked: e instanceof Error ? e.message : String(e) }

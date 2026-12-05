@@ -507,7 +507,8 @@ now walks the shared fixture and demands one row per `backupPath` in it, so the
 next omission is a red test.
 
 Second, **the backup is ROLLING per file** — `<dir>/backup/<name>_dthbak<ext>`,
-overwritten in place — so two write-ops run back-to-back over the SAME project
+overwritten in place (every write-op EXCEPT `refresh`, which keeps timestamped
+`_dthbak_refresh_…` copies — see domain-exporter.md) — so two write-ops run back-to-back over the SAME project
 leave only the second one's copy. Both pairings in the app do this: the rename's
 `defaults` → `retarget` and `character-zip`'s `defaults` → `repath`. The
 practical rule when reporting: only the LAST writer can name a backup path

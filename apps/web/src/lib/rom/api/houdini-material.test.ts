@@ -4,7 +4,6 @@ import {
   discardHoudiniBackups,
   isSameNode,
   isStudioBackup,
-  studioBackupPath,
   transferHoudiniMaterials,
 } from './houdini-material.ts'
 
@@ -41,38 +40,17 @@ describe('isSameNode', () => {
   })
 })
 
-describe('studioBackupPath', () => {
-  // Mirrors `_backup` in material_utils.py. It has to, exactly: this is what
-  // the refresh sweep warns about BEFORE the run, so a drift either warns about
-  // a file the run never touches or — the bad direction — stays quiet about one
-  // it destroys.
-  it('derives the copy `_backup` will write', () => {
-    expect(studioBackupPath('D:/chars/Ita/houdini/Ita.hiplc')).toBe(
-      'D:/chars/Ita/houdini/backup/Ita_dthbak.hiplc',
-    )
-    expect(studioBackupPath('D:\\chars\\Ita\\houdini\\Ita.hip')).toBe(
-      'D:/chars/Ita/houdini/backup/Ita_dthbak.hip',
-    )
+describe('isStudioBackup', () => {
+  it('accepts the rolling copy and the timestamped Refresh Assets copies', () => {
+    expect(isStudioBackup('D:/c/Ita/houdini/backup/Ita_dthbak.hiplc')).toBe(true)
+    expect(isStudioBackup('D:/c/Ita/houdini/backup/Ita_dthbak_refresh_20261205-141246-123456.hiplc')).toBe(true)
+    expect(isStudioBackup('D:/c/Ita/houdini/backup/Ita_dthbak_refresh_20261205-141246-000001.hip')).toBe(true)
   })
 
-  it('round-trips through the delete gate — what it derives is deletable', () => {
-    // The pair has to agree, or the sweep would ask to delete files
-    // `discardHoudiniBackups` then silently refuses.
-    expect(isStudioBackup(studioBackupPath('D:/chars/Ita/houdini/Ita.hiplc'))).toBe(true)
-    expect(isStudioBackup(studioBackupPath('D:/chars/Ita/houdini/Ita.hip'))).toBe(true)
-  })
-
-  it('splits the extension the way os.path.splitext does', () => {
-    // A dotted name keeps everything up to the LAST dot.
-    expect(studioBackupPath('D:/p/Kira_v2.1.hip')).toBe('D:/p/backup/Kira_v2.1_dthbak.hip')
-    // No extension at all — no dot to invent.
-    expect(studioBackupPath('D:/p/Kira')).toBe('D:/p/backup/Kira_dthbak')
-    // A LEADING dot is part of the name, not an extension (as in Python).
-    expect(studioBackupPath('D:/p/.hip')).toBe('D:/p/backup/.hip_dthbak')
-  })
-
-  it('tolerates the whitespace a stored path can carry', () => {
-    expect(studioBackupPath('  D:/p/Kira.hip  ')).toBe('D:/p/backup/Kira_dthbak.hip')
+  it("refuses Houdini's own backups and anything merely similar", () => {
+    expect(isStudioBackup('D:/c/Ita/houdini/backup/Ita_bak1.hiplc')).toBe(false)
+    expect(isStudioBackup('D:/c/Ita/houdini/Ita.hiplc')).toBe(false)
+    expect(isStudioBackup('D:/c/Ita/houdini/backup/Ita_dthbak_refresh_latest.hiplc')).toBe(false)
   })
 })
 
