@@ -33,7 +33,7 @@ import { FolderField, InstallReportList } from '#/components/install-controls.ts
 import { DazInstallSection } from '#/components/settings/daz-install-section.tsx'
 import { defaultDazApp, deriveDazPaths } from '#/lib/daz-install.ts'
 import { HoudiniInstallSection } from '#/components/settings/houdini-install-section.tsx'
-import { defaultHoudiniInstall, deriveHoudiniPaths } from '#/lib/houdini-install.ts'
+import { defaultHoudiniInstall, deriveHoudiniPaths, houdiniReplacementFor } from '#/lib/houdini-install.ts'
 import { HousekeepingSection } from '#/components/settings/housekeeping-section.tsx'
 import { NetworkDrivesSection } from '#/components/settings/network-drives-section.tsx'
 import { ReleasePicker } from '#/components/settings/release-pickers.tsx'
@@ -1049,6 +1049,9 @@ function SettingsPage() {
                 houdiniScan ? (defaultHoudiniInstall(houdiniScan.installs)?.version ?? '') : ''
               }
               onRescan={() => void rescanHoudiniInstalls()}
+              replacement={
+                houdiniScan ? houdiniReplacementFor(houdiniScan, settings.houdiniInstallKey) : null
+              }
               onActivate={(version) => void onActivateHoudini(version)}
               onSetManually={() => void onSetHoudiniPathsManually()}
             />

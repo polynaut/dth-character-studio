@@ -157,3 +157,34 @@ export function deriveHoudiniPaths(
   if (!install) return null
   return { houdiniInstallFolder: install.path, houdiniDocsFolder: install.docsFolder }
 }
+
+/**
+ * The install to OFFER when the activated one is gone — a Houdini update
+ * replaced the build (22.0.466 → 22.0.508), leaving the stored version pointing
+ * at a folder that no longer exists, and every hython run failing.
+ *
+ * Only the same major.minor qualifies: that build shares the activated one's
+ * `houdini<major>.<minor>` documents folder, so the DazToHue assets already
+ * installed there keep working and nothing else moves. A different release
+ * would be a real choice — another prefs folder, possibly another DTH release —
+ * so it is left to the cards rather than offered as "the same, but newer".
+ *
+ * "Gone" is either no registry entry any more, or one whose folder is not on
+ * disk (a stale entry). Newest build first, preferring one with its documents
+ * folder present — the same ordering {@link defaultHoudiniInstall} uses.
+ */
+export function houdiniReplacementFor(
+  scan: HoudiniInstallScan,
+  activeKey: string,
+): HoudiniInstallFound | null {
+  if (!activeKey) return null
+  const active = scan.installs.find((install) => install.version === activeKey)
+  if (active?.exists) return null
+  // The four-part key is `<major>.<minor>.<patch>.<build>` — its first two
+  // parts are the release the replacement must share.
+  const release = activeKey.split('.').slice(0, 2).join('.')
+  const sameRelease = scan.installs.filter(
+    (install) => install.exists && install.release === release && install.version !== activeKey,
+  )
+  return defaultHoudiniInstall(sameRelease)
+}

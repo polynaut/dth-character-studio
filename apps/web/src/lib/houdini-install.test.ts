@@ -4,6 +4,7 @@ import {
   buildHoudiniScan,
   defaultHoudiniInstall,
   deriveHoudiniPaths,
+  houdiniReplacementFor,
 } from './houdini-install.ts'
 
 // The fixtures are this machine's real layout (measured 2026-08-07): two
@@ -133,5 +134,40 @@ describe('deriveHoudiniPaths', () => {
 
   it('derives nothing for a version this machine no longer has', () => {
     expect(deriveHoudiniPaths(scan, '19.5.0.1')).toBeNull()
+  })
+})
+
+describe('houdiniReplacementFor', () => {
+  // The case that earned it (2026-12-05): a Houdini update replaced 22.0.466
+  // with 22.0.508, the activated key still named the old build, hython vanished.
+  const UPDATED = [
+    { version: '20.5.0.864', path: 'C:/Program Files/Side Effects Software/Houdini 20.5.864' },
+    { version: '22.0.0.508', path: 'C:/Program Files/Side Effects Software/Houdini 22.0.508' },
+  ]
+  const scan = buildHoudiniScan(UPDATED, DOCS, new Set(UPDATED.map((i) => i.path)))
+
+  it('offers the newer build of the same release when the active one is uninstalled', () => {
+    expect(houdiniReplacementFor(scan, '22.0.0.466')?.version).toBe('22.0.0.508')
+  })
+
+  it('treats a registry entry whose folder is gone as gone', () => {
+    const stale = buildHoudiniScan(
+      [...UPDATED, { version: '22.0.0.466', path: 'C:/Program Files/Side Effects Software/Houdini 22.0.466' }],
+      DOCS,
+      new Set(UPDATED.map((i) => i.path)),
+    )
+    expect(houdiniReplacementFor(stale, '22.0.0.466')?.version).toBe('22.0.0.508')
+  })
+
+  it('offers nothing while the active install is still there', () => {
+    expect(houdiniReplacementFor(scan, '22.0.0.508')).toBeNull()
+  })
+
+  it('never offers another release — that is a choice, not a replacement', () => {
+    expect(houdiniReplacementFor(scan, '21.0.0.792')).toBeNull()
+  })
+
+  it('offers nothing for manual paths', () => {
+    expect(houdiniReplacementFor(scan, '')).toBeNull()
   })
 })
