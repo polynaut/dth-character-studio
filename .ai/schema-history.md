@@ -1463,3 +1463,9 @@ v106 — Kill_Animation restores RAW values (issue #1020). DthKillAnimation
       Inferred from the code + the #1014 measurement, NOT reproduced in Daz;
       runtime.test.ts drives the real function against a fake ERC property.
       Regenerated scripts only - no migration.
+      ALSO in v106: fitted items stay fitted. Live run 2026-12-05 left every
+      wearable loose (re-fitting by hand put a key back on frame 0): "Fit to"
+      is a keyable NODE-valued property the numeric restore cannot put back.
+      Fits are now snapshotted (getFollowTarget) before the walk and re-applied
+      (setFollowTarget) after; an item still loose is named in `failed`.
+      setFollowTarget as the re-fit call is NOT yet live-verified.

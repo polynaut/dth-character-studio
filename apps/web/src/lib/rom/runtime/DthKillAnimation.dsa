@@ -198,6 +198,54 @@ function dthKillAnimRaw(oProp, t){
 }
 
 /**
+ * Every FITTED item in the scene and the figure it is fitted to, captured
+ * BEFORE any key is deleted.
+ *
+ * Measured live (2026-12-05, Remo's Schwups scene): after a run every wearable
+ * - top, gloves, hair, holster - hung loose in the figure's rest pose, and
+ * re-fitting one by hand put a key back on frame 0 of that item. "Fit to" is a
+ * keyable node-valued property; once its key goes it falls back to "None", and
+ * the per-property restore below cannot put a NODE back (it only restores
+ * numbers it could read at time 0). So fits are snapshotted here and re-applied
+ * after the walk (dthKillAnimRefit). INFERENCE, not measured: that the fit loss
+ * comes from that key; the snapshot+refit holds either way.
+ */
+function dthKillAnimFits(aNodes){
+	var aOut = [];
+	for (var i = 0; i < aNodes.length; i++) {
+		var oNode = aNodes[i];
+		var oTarget = dthKillAnimSafe(function(){
+			return typeof oNode.getFollowTarget == "function" ? oNode.getFollowTarget() : null;
+		}, null);
+		if (oTarget) aOut.push({ node: oNode, target: oTarget });
+	}
+	return aOut;
+}
+
+/**
+ * Re-fit every item whose fit the walk took away. Returns
+ * { refitted, failed: [labels] } - an item still unfitted afterwards is NAMED,
+ * never counted away: a loose top is the opposite of "only the timeline goes".
+ */
+function dthKillAnimRefit(aFits){
+	var oOut = { refitted: 0, failed: [] };
+	for (var i = 0; i < aFits.length; i++) {
+		var oNode = aFits[i].node;
+		var oTarget = aFits[i].target;
+		var oNow = dthKillAnimSafe(function(){ return oNode.getFollowTarget(); }, null);
+		if (oNow === oTarget) continue;
+		dthKillAnimSafe(function(){ oNode.setFollowTarget(oTarget); return true; }, false);
+		if (dthKillAnimSafe(function(){ return oNode.getFollowTarget(); }, null) === oTarget) {
+			oOut.refitted++;
+		} else {
+			oOut.failed.push("Fit to: "
+				+ dthKillAnimSafe(function(){ return String(oNode.getLabel()); }, "(unnamed)"));
+		}
+	}
+	return oOut;
+}
+
+/**
  * Strip the animation off the open scene and reset the timeline.
  *
  * `options.frames` is the timeline to leave behind (default 30, a fresh Daz
@@ -205,7 +253,7 @@ function dthKillAnimRaw(oProp, t){
  * nothing - the way to see how much animation a scene carries before agreeing
  * to lose it.
  *
- * Returns { nodes, props, cleared, keys, frames, failed: [names], restored,
+ * Returns { nodes, props, cleared, keys, frames, failed: [names], restored, refitted,
  *           rangeFrames, dryRun }.
  */
 function DthKillAnimation(options){
@@ -213,7 +261,7 @@ function DthKillAnimation(options){
 	var iFrames = typeof oOpt["frames"] == "number" ? oOpt["frames"] : DTH_KILL_ANIM_DEFAULT_FRAMES;
 	var bDry = !!oOpt["dryRun"];
 	var oReport = { nodes: 0, props: 0, cleared: 0, keys: 0, frames: 0,
-					failed: [], restored: 0, rangeFrames: iFrames, dryRun: bDry };
+					failed: [], restored: 0, refitted: 0, rangeFrames: iFrames, dryRun: bDry };
 
 	var timeStep = dthKillAnimSafe(function(){ return Number(Scene.getTimeStep().valueOf()); }, 0);
 	if (!timeStep || timeStep <= 0) {
@@ -228,6 +276,7 @@ function DthKillAnimation(options){
 	if (!bDry) dthKillAnimSafe(function(){ Scene.setTime(0); return true; }, false);
 
 	var aNodes = dthKillAnimNodes();
+	var aFits = bDry ? [] : dthKillAnimFits(aNodes);
 	oReport.nodes = aNodes.length;
 	var aAllTimes = [];
 
@@ -281,6 +330,12 @@ function DthKillAnimation(options){
 	}
 
 	oReport.frames = dthKillAnimFrameSpan(aAllTimes, timeStep);
+
+	if (!bDry) {
+		var oRefit = dthKillAnimRefit(aFits);
+		oReport.refitted = oRefit.refitted;
+		for (var f = 0; f < oRefit.failed.length; f++) oReport.failed.push(oRefit.failed[f]);
+	}
 
 	if (!bDry) {
 		// Both ranges: setAnimRange alone leaves the scrubber bounded by the old
