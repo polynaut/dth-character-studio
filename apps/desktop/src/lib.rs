@@ -142,6 +142,7 @@ pub fn run() {
                 // windows one "Check for Updates" click used to spawn an update
                 // check (and its prompt) in each of them.
                 "refresh_assets" => emit_menu_to_focused(app, "menu-refresh-assets"),
+                "settings" => emit_menu_to_focused(app, "menu-settings"),
                 "about" => emit_menu_to_focused(app, "menu-about"),
                 "check_updates" => emit_menu_to_focused(app, "menu-check-updates"),
                 _ => {}

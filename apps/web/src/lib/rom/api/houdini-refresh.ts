@@ -2,13 +2,13 @@
 // walks one project's character library at a time, and a failure there must be
 // attributable to the project it came from rather than raced with the others.
 /* oxlint-disable no-await-in-loop */
-import { exists, readTextFile, stat } from '@tauri-apps/plugin-fs'
+import { exists, readTextFile } from '@tauri-apps/plugin-fs'
 import { isTauri } from '@tauri-apps/api/core'
 import { z } from 'zod'
 
 import * as storage from '../storage'
 import { charsRoot, fetchPoseAssetsCurrent, sweepTargets } from './core'
-import { houdiniUtilsReady, refreshHoudiniAssets, studioBackupPath } from './houdini-material.ts'
+import { houdiniUtilsReady, refreshHoudiniAssets } from './houdini-material.ts'
 import {
   HOUDINI_REFRESH_FILE,
   classifyRefreshTargets,
@@ -19,9 +19,8 @@ import {
   noteReleaseSeen,
   parseRefreshStore,
   pruneRefreshStore,
+  recordRefreshRun,
   refreshStoreKey,
-  refreshTargetPaths,
-  stampRefreshed,
 } from '../houdini-refresh-store.ts'
 
 import type { MaterialUtilReport } from './native-types.ts'
@@ -163,28 +162,12 @@ export async function linkedHoudiniProjects(): Promise<{
 
 // --- the plan ---------------------------------------------------------------
 
-/**
- * A studio backup that ALREADY sits beside a project this sweep would run.
- *
- * `_backup` keeps one rolling copy per project, so saving a project overwrites
- * whatever is there — which is exactly the copy somebody kept in order to put
- * that project back on an older DazToHue release. Naming them before the run is
- * what turns a silent overwrite into a decision.
- *
- * "Would run on" is as far as the warning can honestly reach. Whether a copy is
- * actually replaced depends on something no plan can know in advance: `_backup`
- * runs only for a project the tool leaves modified (`op_refresh` saves nothing
- * otherwise), so an offered project may finish with its old copy untouched. The
- * warning therefore covers every project at risk and claims nothing about which
- * of them the run will reach.
- */
-export interface ExistingBackup {
-  hipPath: string
-  backupPath: string
-  /** ISO mtime of the copy; '' when it could not be stat'd. The one thing that
-   *  makes "is this the one I kept?" answerable without leaving the dialog. */
-  modifiedAt: string
+/** The DTH release active now; '' when none is configured or resolvable. */
+async function resolveActiveDthVersion(): Promise<string> {
+  const catalog = await fetchPoseAssetsCurrent()
+  return catalog.error ? '' : catalog.version
 }
+
 
 export interface HoudiniRefreshPlan {
   /** '' when the sweep can run here; otherwise why it cannot, in hython's own
@@ -202,10 +185,6 @@ export interface HoudiniRefreshPlan {
   releaseChanged: boolean
   /** The whole linked set was readable this run (the pruning gate). */
   complete: boolean
-  /** Backups a real run would REPLACE — see {@link ExistingBackup}. Scoped to
-   *  the projects the sweep would actually run on, because a copy beside a
-   *  project that is being skipped is in no danger. */
-  existingBackups: Array<ExistingBackup>
 }
 
 /** Whether a plan is worth putting in front of the user: it can run, the
@@ -216,40 +195,6 @@ export function shouldOfferRefresh(plan: HoudiniRefreshPlan): boolean {
     plan.releaseChanged &&
     plan.candidates.some((c) => c.bucket !== 'current')
   )
-}
-
-/**
- * The studio backups already sitting beside `hipPaths` — the copies a real run
- * would REPLACE.
- *
- * Probed here rather than discovered afterwards, because afterwards is too
- * late: `_backup` overwrites in the same breath as it copies, so by the time a
- * report exists the older copy is already gone. Best-effort per path — a
- * backup folder that cannot be read simply is not warned about, which is the
- * safe direction (nothing is destroyed that the run was not going to destroy
- * anyway).
- */
-async function existingBackupsFor(
-  hipPaths: ReadonlyArray<string>,
-): Promise<Array<ExistingBackup>> {
-  const found = await Promise.all(
-    hipPaths.map(async (hipPath) => {
-      const backupPath = studioBackupPath(hipPath)
-      try {
-        if (!(await exists(backupPath))) return null
-      } catch {
-        return null
-      }
-      let modifiedAt = ''
-      try {
-        modifiedAt = (await stat(backupPath)).mtime?.toISOString() ?? ''
-      } catch {
-        // unstattable — the copy is still named, just not dated
-      }
-      return { hipPath, backupPath, modifiedAt }
-    }),
-  )
-  return found.filter((entry): entry is ExistingBackup => entry !== null)
 }
 
 /**
@@ -268,15 +213,13 @@ export async function planHoudiniAssetRefresh(): Promise<HoudiniRefreshPlan> {
     candidates: [],
     releaseChanged: false,
     complete: false,
-    existingBackups: [],
   }
   if (!isTauri()) {
     return { ...empty, blocked: 'Refreshing DazToHue assets needs the desktop app (it runs hython).' }
   }
   try {
     const blocked = await houdiniUtilsReady()
-    const catalog = await fetchPoseAssetsCurrent()
-    const activeDthVersion = catalog.error ? '' : catalog.version
+    const activeDthVersion = await resolveActiveDthVersion()
     const store = await readStore()
     const { projects, complete } = await linkedHoudiniProjects()
     const candidates = classifyRefreshTargets(projects, store, activeDthVersion)
@@ -287,10 +230,6 @@ export async function planHoudiniAssetRefresh(): Promise<HoudiniRefreshPlan> {
       candidates,
       releaseChanged: dthReleaseChanged(candidates, store, activeDthVersion),
       complete,
-      // Only for what the sweep would actually RUN on: a copy beside a project
-      // that is being skipped is in no danger, and warning about it would teach
-      // the eye to skip the warning that matters.
-      existingBackups: await existingBackupsFor(refreshTargetPaths(candidates)),
     }
   } catch (e) {
     return { ...empty, blocked: e instanceof Error ? e.message : String(e) }
@@ -322,17 +261,21 @@ export async function noteDthReleaseSeen(plan: HoudiniRefreshPlan): Promise<void
 const runInput = z.object({
   hipPaths: z.array(z.string().min(1)).min(1),
   /** The release the run is being stamped with — the plan's active version.
-   *  Never '': an unresolvable release cannot produce an offer in the first
-   *  place, and a blank stamp would file entries that read back as `unknown`. */
-  dthVersion: z.string().min(1),
+   *  Omitted by callers without a plan (the Utils drawer): the active release
+   *  is then resolved here, and a run under an unresolvable one stamps nothing,
+   *  because a blank stamp would file entries that read back as `unknown`. */
+  dthVersion: z.string().min(1).optional(),
   /** true = load each project and run the tool, but never save (and never
    *  stamp: a dry run leaves the file on its old definitions). */
   dryRun: z.boolean(),
 })
 
 /**
- * Run DazToHue's Refresh Assets across the offered projects, then record what
- * actually happened.
+ * Run DazToHue's Refresh Assets on `hipPaths`, then record what actually
+ * happened. **Every Refresh Assets the studio runs goes through here** — the
+ * Tools sweep and a single project's Utils drawer alike — so a project the
+ * drawer refreshed is stamped exactly like a swept one, and the next sweep
+ * skips it instead of offering it again.
  *
  * What gets stamped is deliberately narrow — only projects whose entry came
  * back `ok`, and only on a real run:
@@ -362,14 +305,16 @@ const runInput = z.object({
  * destroying makes the loss coincide exactly with the replacement: a project is
  * only ever left without a copy if it was never going to lose one.
  *
- * **The release is marked seen only on a CLEAN sweep.** If any project failed,
- * `lastSeenDthVersion` is left where it was, so the next Refresh-assets run
- * still detects the change and re-offers exactly the projects that did not get
- * done (the ones that did are stamped, and skipped). A sweep that advanced it
- * on a partial result would report the release handled and strand the rest
- * until some future release change — the failure mode worth designing out,
- * because the common cause of a failure here (DazToHue not installed for this
- * Houdini version) is one the user fixes and then expects to retry.
+ * **The release is marked seen only once every linked project is on it**
+ * (`recordRefreshRun`). If any project failed — or the run only covered one
+ * project, as the drawer's does — `lastSeenDthVersion` is left where it was, so
+ * the next Refresh-assets run still detects the change and re-offers exactly
+ * the projects that did not get done (the ones that did are stamped, and
+ * skipped). Advancing it on a partial result would report the release handled
+ * and strand the rest until some future release change — the failure mode worth
+ * designing out, because the common cause of a failure here (DazToHue not
+ * installed for this Houdini version) is one the user fixes and then expects to
+ * retry.
  */
 export async function runHoudiniAssetRefresh({
   data,
@@ -381,16 +326,19 @@ export async function runHoudiniAssetRefresh({
     data: { hipPaths: input.hipPaths, dryRun: input.dryRun },
   })
   if (!input.dryRun) {
-    const refreshed = report.refresh.filter((entry) => entry.ok).map((entry) => entry.hipPath)
-    // Measured against what was ASKED FOR, never against what came back: a
-    // report that is short of the requested projects is a partial sweep, and
-    // comparing it to itself would call that clean and mark the release handled
-    // for projects the tool never reached.
-    const clean = refreshed.length === input.hipPaths.length
-    await queueStoreWrite((store) => {
-      const stamped = stampRefreshed(store, refreshed, input.dthVersion, new Date().toISOString())
-      return clean ? noteReleaseSeen(stamped, input.dthVersion) : stamped
-    })
+    try {
+      const version = input.dthVersion ?? (await resolveActiveDthVersion())
+      const refreshed = report.refresh.filter((entry) => entry.ok).map((entry) => entry.hipPath)
+      // Judged against the WHOLE linked set, never against what came back: a
+      // report short of a project leaves that project unstamped, so it stays
+      // outstanding and the release is not marked handled on its behalf.
+      const { projects } = await linkedHoudiniProjects()
+      const at = new Date().toISOString()
+      await queueStoreWrite((store) => recordRefreshRun(store, refreshed, projects, version, at))
+    } catch {
+      // The refresh itself happened and its report is the answer; a record
+      // that cannot be written costs one extra offer, never the result.
+    }
   }
   return report
 }

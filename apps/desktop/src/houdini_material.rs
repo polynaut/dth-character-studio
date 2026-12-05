@@ -690,7 +690,9 @@ pub fn restore_houdini_backup(request: RestoreBackupRequest) -> Result<(), Strin
     let is_studio_backup = backup
         .file_stem()
         .and_then(|stem| stem.to_str())
-        .is_some_and(|stem| stem.ends_with("_dthbak"));
+        // The rolling `<name>_dthbak`, or a Refresh Assets copy
+        // `<name>_dthbak_refresh_<stamp>` (`_refresh_backup` in material_utils.py).
+        .is_some_and(|stem| stem.ends_with("_dthbak") || stem.contains("_dthbak_refresh_"));
     if !is_studio_backup {
         return Err(format!(
             "Not a backup this studio wrote, so nothing was restored:\n{}",
@@ -735,6 +737,23 @@ mod tests {
         // The backup stays: it is rolling, and a restore is not a reason to
         // spend the one copy the next failure would need.
         assert!(backup.is_file());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn restores_a_timestamped_refresh_assets_copy() {
+        // `_refresh_backup` names each refresh copy `<name>_dthbak_refresh_<stamp>`
+        // so none is ever overwritten; Undo this run must still be able to use it.
+        let dir = unique_temp_dir("restore_refresh_backup");
+        std::fs::create_dir_all(dir.join("backup")).unwrap();
+        let hip = dir.join("Ita.hiplc");
+        let backup = dir.join("backup/Ita_dthbak_refresh_20261205-141246-123456.hiplc");
+        std::fs::write(&hip, b"refreshed").unwrap();
+        std::fs::write(&backup, b"before the refresh").unwrap();
+
+        restore_houdini_backup(request(&hip, &backup)).unwrap();
+
+        assert_eq!(std::fs::read(&hip).unwrap(), b"before the refresh");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

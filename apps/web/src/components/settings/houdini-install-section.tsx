@@ -6,7 +6,11 @@ import { PathCode } from '#/components/path-code.tsx'
 import { displayPath } from '#/lib/path.ts'
 import houdiniLogo from '#/assets/houdini-logo.svg'
 
-import type { DerivedHoudiniPaths, HoudiniInstallScan } from '#/lib/houdini-install.ts'
+import type {
+  DerivedHoudiniPaths,
+  HoudiniInstallFound,
+  HoudiniInstallScan,
+} from '#/lib/houdini-install.ts'
 
 /**
  * The Houdini installation, picked once instead of typed twice.
@@ -35,6 +39,7 @@ export function HoudiniInstallSection({
   onRescan,
   onActivate,
   onSetManually,
+  replacement = null,
 }: {
   scan: HoudiniInstallScan | null
   loading: boolean
@@ -46,9 +51,14 @@ export function HoudiniInstallSection({
   onRescan: () => void
   onActivate: (version: string) => void
   onSetManually: () => void
+  /** A newer build of the activated Houdini's release, offered when the
+   *  activated one is gone (`houdiniReplacementFor`); null when there is none. */
+  replacement?: HoudiniInstallFound | null
 }) {
   const installs = scan?.installs ?? []
-  const activeMissing = activeKey !== '' && !installs.some((i) => i.version === activeKey)
+  // Gone = no registry entry any more, OR an entry whose folder is not on disk.
+  const activeMissing =
+    activeKey !== '' && !installs.some((i) => i.version === activeKey && i.exists)
   /** Prefs folders no installed version claims — a leftover worth naming, since
    *  it is usually the trace of an uninstalled Houdini. */
   const orphanDocs = (scan?.docsFolders ?? []).filter(
@@ -128,6 +138,21 @@ export function HoudiniInstallSection({
           <span>
             The Houdini these paths came from isn&apos;t on this machine any more. They still
             point at what it had — activate one above, or set them manually.
+            {replacement && (
+              <>
+                {' '}
+                It looks like an update replaced it: <strong>{replacement.name}</strong> is the
+                same release and uses the same documents folder.
+                <Button
+                  size="sm"
+                  className="mt-2 flex"
+                  disabled={busyKey !== ''}
+                  onClick={() => onActivate(replacement.version)}
+                >
+                  Switch to {replacement.name}
+                </Button>
+              </>
+            )}
           </span>
         </p>
       )}

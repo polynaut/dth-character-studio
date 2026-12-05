@@ -33,7 +33,7 @@ import { FolderField, InstallReportList } from '#/components/install-controls.ts
 import { DazInstallSection } from '#/components/settings/daz-install-section.tsx'
 import { defaultDazApp, deriveDazPaths } from '#/lib/daz-install.ts'
 import { HoudiniInstallSection } from '#/components/settings/houdini-install-section.tsx'
-import { defaultHoudiniInstall, deriveHoudiniPaths } from '#/lib/houdini-install.ts'
+import { defaultHoudiniInstall, deriveHoudiniPaths, houdiniReplacementFor } from '#/lib/houdini-install.ts'
 import { HousekeepingSection } from '#/components/settings/housekeeping-section.tsx'
 import { NetworkDrivesSection } from '#/components/settings/network-drives-section.tsx'
 import { ReleasePicker } from '#/components/settings/release-pickers.tsx'
@@ -228,7 +228,14 @@ function SettingsPage() {
   // own buttons: the Daz report under the "My DAZ 3D Library" install, the
   // Houdini report at the bottom (shared by the primary + any extra folders).
   const [dazReport, setDazReport] = useState<InstallReport | null>(null)
-  const [houdiniReport, setHoudiniReport] = useState<InstallReport | null>(null)
+  // One report for every Houdini target, tagged with WHICH row ran it (-1 = the
+  // primary documents folder, otherwise the additional folder's index) so it
+  // renders under that row's buttons, like the Daz half's.
+  const [houdiniReport, setHoudiniReport] = useState<{ report: InstallReport; at: number } | null>(
+    null,
+  )
+  const houdiniReportAt = (at: number) => (report: InstallReport | null) =>
+    setHoudiniReport(report ? { report, at } : null)
   // The app's internal data folder (settings.json, recents.json, network-drives.json,
   // …), resolved once for display in the App Data tab.
   const [appDataFolder, setAppDataFolder] = useState('')
@@ -1042,6 +1049,9 @@ function SettingsPage() {
                 houdiniScan ? (defaultHoudiniInstall(houdiniScan.installs)?.version ?? '') : ''
               }
               onRescan={() => void rescanHoudiniInstalls()}
+              replacement={
+                houdiniScan ? houdiniReplacementFor(houdiniScan, settings.houdiniInstallKey) : null
+              }
               onActivate={(version) => void onActivateHoudini(version)}
               onSetManually={() => void onSetHoudiniPathsManually()}
             />
@@ -1239,7 +1249,7 @@ function SettingsPage() {
                           (args) => installDthRelease({ data: { ...args.data, target: 'houdini' } }),
                           true,
                           setReleaseInstalling,
-                          setHoudiniReport,
+                          houdiniReportAt(-1),
                         )
                       }
                       disabled={!canInstallHoudini || releaseInstalling}
@@ -1252,7 +1262,7 @@ function SettingsPage() {
                           (args) => installDthRelease({ data: { ...args.data, target: 'houdini' } }),
                           false,
                           setReleaseInstalling,
-                          setHoudiniReport,
+                          houdiniReportAt(-1),
                         )
                       }
                       disabled={!canInstallHoudini || releaseInstalling}
@@ -1260,6 +1270,12 @@ function SettingsPage() {
                       <Download /> {releaseInstalling ? 'Installing…' : 'Install'}
                     </Button>
                   </div>
+                  {houdiniReport?.at === -1 && (
+                    <InstallReportList
+                      report={houdiniReport.report}
+                      onClose={() => setHoudiniReport(null)}
+                    />
+                  )}
                 </TargetRow>
               </div>
 
@@ -1304,7 +1320,7 @@ function SettingsPage() {
                               }),
                             true,
                             setReleaseInstalling,
-                            setHoudiniReport,
+                            houdiniReportAt(i),
                           )
                         }
                         disabled={!releaseReady || !folder.trim() || releaseInstalling}
@@ -1320,7 +1336,7 @@ function SettingsPage() {
                               }),
                             false,
                             setReleaseInstalling,
-                            setHoudiniReport,
+                            houdiniReportAt(i),
                           )
                         }
                         disabled={!releaseReady || !folder.trim() || releaseInstalling}
@@ -1343,6 +1359,12 @@ function SettingsPage() {
                         Remove
                       </Button>
                     </div>
+                    {houdiniReport?.at === i && (
+                      <InstallReportList
+                        report={houdiniReport.report}
+                        onClose={() => setHoudiniReport(null)}
+                      />
+                    )}
                   </TargetRow>
                 </div>
               ))}
@@ -1369,9 +1391,6 @@ function SettingsPage() {
                 </Button>
               )}
 
-              {houdiniReport && (
-                <InstallReportList report={houdiniReport} onClose={() => setHoudiniReport(null)} />
-              )}
             </div>
           </section>
 

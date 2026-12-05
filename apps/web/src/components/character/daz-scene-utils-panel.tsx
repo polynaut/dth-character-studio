@@ -367,6 +367,13 @@ export function DazSceneUtilsPanel({
                   ? `${hairCount} hair item${hairCount === 1 ? '' : 's'} listed for this scene.`
                   : 'No hair items are listed for this scene yet — there is nothing to export until some are (see the Hair list).'}
               </p>
+              {hairCount > 0 && (
+                <ul className="mt-1.5 list-inside list-disc space-y-0.5 text-sm">
+                  {sceneRecord?.hair.map((item, i) => (
+                    <li key={`${item.nodeLabel}-${i}`}>{item.nodeLabel}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           </TabsContent>
         </Tabs>

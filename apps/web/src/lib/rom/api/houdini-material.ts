@@ -1241,39 +1241,16 @@ export async function restoreHoudiniBackup({ data }: { data: unknown }): Promise
  * Whether a path is one of the studio's own Houdini backups.
  *
  * The gate on every delete below. `_backup` (material_utils.py) writes exactly
- * `<dir>/backup/<name>_dthbak<ext>`, so anything else reaching the discard —
+ * `<dir>/backup/<name>_dthbak<ext>` (and `_refresh_backup` its timestamped
+ * `…_dthbak_refresh_…` copies), so anything else reaching the discard —
  * from a stale report, a hand-edited value, a future change to the Python —
  * is refused rather than deleted. Houdini's OWN backups live in the same
  * folder and are named `<name>_bak1.hip`; they must never be touched.
  */
 export function isStudioBackup(path: string): boolean {
-  return /_dthbak\.[^./\\]+$/i.test(path.trim())
-}
-
-/**
- * Where `_backup` (material_utils.py) WILL write this project's copy —
- * `<dir>/backup/<name>_dthbak<ext>`, forward slashes.
- *
- * The other half of the pair above: `isStudioBackup` validates a path a report
- * handed back, this one derives the path a run has not taken yet. It exists
- * because the copy is ROLLING — a run overwrites whatever is already there — so
- * anything that wants to WARN before destroying an older copy has to be able to
- * name it without starting hython. Mirrors the Python exactly; the two are
- * pinned together by `houdini-material.test.ts`, because a drift here would
- * warn about a file the run then does not touch (or, worse, stay quiet about
- * one it does).
- */
-export function studioBackupPath(hipPath: string): string {
-  const normalized = hipPath.trim().replace(/\\/g, '/')
-  const slash = normalized.lastIndexOf('/')
-  const dir = slash < 0 ? '' : normalized.slice(0, slash)
-  const base = normalized.slice(slash + 1)
-  const dot = base.lastIndexOf('.')
-  // `os.path.splitext` treats a leading dot as part of the NAME, not an
-  // extension (".hip" → name ".hip", ext ""), and so does this.
-  const name = dot <= 0 ? base : base.slice(0, dot)
-  const ext = dot <= 0 ? '' : base.slice(dot)
-  return `${dir}/backup/${name}_dthbak${ext}`
+  // The rolling `<name>_dthbak<ext>`, or a Refresh Assets copy
+  // `<name>_dthbak_refresh_<YYYYMMDD-HHMMSS-micro><ext>` (`_refresh_backup`).
+  return /_dthbak(_refresh_\d{8}-\d{6}-\d{6})?\.[^./\\]+$/i.test(path.trim())
 }
 
 const discardInput = z.object({
