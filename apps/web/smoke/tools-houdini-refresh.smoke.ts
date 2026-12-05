@@ -198,61 +198,54 @@ function fileAt(page: Page, path: string) {
   )
 }
 
-test('an existing backup is named, and the run is held until that is accepted', async ({
+/** Every Refresh Assets copy beside the demo project, by path. */
+function refreshCopies(page: Page): Promise<Array<string>> {
+  return page.evaluate(
+    (dir) =>
+      [...((window as any).__tauriMock.files as Map<string, string>).keys()].filter((p) =>
+        p.startsWith(`${dir}/Kira_dthbak_refresh_`),
+      ),
+    BACKUP.replace(/\/[^/]*$/, ''),
+  )
+}
+
+test('a real run keeps every older backup — a new copy per refresh, nothing to warn about', async ({
   page,
 }) => {
+  // Remo's rule (2026-12-05): a refresh always backs up and never loses a copy,
+  // so the dialog has nothing to warn about and nothing to ask.
   const seed = seedFor('2.3.0')
-  seed.files[BACKUP] = 'an-older-backup'
+  const OLDER = `${BACKUP.replace(/\/[^/]*$/, '')}/Kira_dthbak_refresh_20260801-090000-000000.hip`
+  seed.files[BACKUP] = 'an-older-rolling-backup'
+  seed.files[OLDER] = 'an-older-refresh-backup'
   const offer = await runStudioRefresh(page, seed)
 
-  await expect(offer.getByText('Running may replace 1 existing backup.')).toBeVisible()
-  // Marked on the project's own row, not listed a second time underneath. AT
-  // RISK, not "will be replaced": only a project the tool leaves modified is
-  // saved, and nothing here can know in advance which those are.
-  await expect(offer.getByText('backup at risk', { exact: true })).toBeVisible()
-
-  // Held: the destructive step has to be accepted before the run can start.
-  const run = offer.getByRole('button', { name: /^Refresh 1 project$/ })
-  await expect(run).toBeDisabled()
-
-  await offer.getByRole('switch').click()
-  await expect(run).toBeEnabled()
-  await run.click()
-
+  await expect(offer.getByText(/may replace/)).toHaveCount(0)
+  await expect(offer.getByText('backup at risk', { exact: true })).toHaveCount(0)
+  await expect(offer.getByRole('switch')).toHaveCount(0)
+  await offer.getByRole('button', { name: /^Refresh 1 project$/ }).click()
   await expect(page.getByText('1 project refreshed and saved.')).toBeVisible()
 
-  // The project WAS saved, so `_backup` replaced the copy with its own — which
-  // is what the report's Undo restores to.
-  expect(await fileAt(page, BACKUP)).not.toBe('an-older-backup')
+  // Nothing older was touched, and the run added its own copy beside them.
+  expect(await fileAt(page, BACKUP)).toBe('an-older-rolling-backup')
+  expect(await fileAt(page, OLDER)).toBe('an-older-refresh-backup')
+  expect((await refreshCopies(page)).length).toBe(2)
 })
 
-test('a project the tool leaves unchanged keeps the backup that was already there', async ({
-  page,
-}) => {
-  // The rule a pre-emptive delete would get wrong. `_backup` copies only for a
-  // project the tool leaves modified (op_refresh saves nothing otherwise), so
-  // deleting the accepted copies up front would destroy this one and put
-  // nothing back — a project the run never touched, left with no way home.
+test('a project the tool leaves unchanged gets no new copy', async ({ page }) => {
   const seed = seedFor('2.3.0')
-  seed.files[BACKUP] = 'an-older-backup'
   seed.materialRefresh = { [P.houdini]: { changed: false } }
   const offer = await runStudioRefresh(page, seed)
-
-  await offer.getByRole('switch').click()
   await offer.getByRole('button', { name: /^Refresh 1 project$/ }).click()
 
   await expect(
     page.getByText('Refreshed — no project reported a change, so nothing was re-saved.'),
   ).toBeVisible()
-  expect(await fileAt(page, BACKUP)).toBe('an-older-backup')
+  expect(await refreshCopies(page)).toEqual([])
 })
 
-test('a run that fails destroys no backup at all', async ({ page }) => {
-  // The worst case of the same rule: the shelf tool is missing for this Houdini
-  // (the common failure), so nothing is refreshed and nothing is backed up. The
-  // copies the user kept have to survive that untouched.
+test('a run that fails writes no copy', async ({ page }) => {
   const seed = seedFor('2.3.0')
-  seed.files[BACKUP] = 'an-older-backup'
   seed.materialRefresh = {
     [P.houdini]: {
       ok: false,
@@ -261,15 +254,15 @@ test('a run that fails destroys no backup at all', async ({ page }) => {
     },
   }
   const offer = await runStudioRefresh(page, seed)
-
-  await offer.getByRole('switch').click()
   await offer.getByRole('button', { name: /^Refresh 1 project$/ }).click()
 
   await expect(page.getByText('1 of 1 projects failed — see the report.')).toBeVisible()
-  expect(await fileAt(page, BACKUP)).toBe('an-older-backup')
+  expect(await refreshCopies(page)).toEqual([])
 })
 
-test('undoing a run stops the studio counting the project as refreshed', async ({ page }) => {
+test('undoing a run restores the copy it took, and stops counting the project as refreshed', async ({
+  page,
+}) => {
   const offer = await runStudioRefresh(page, seedFor('2.3.0'))
   await offer.getByRole('button', { name: /^Refresh 1 project$/ }).click()
   await expect(page.getByText('1 project refreshed and saved.')).toBeVisible()
@@ -277,27 +270,18 @@ test('undoing a run stops the studio counting the project as refreshed', async (
     .poll(async () => (await readStore(page))?.projects[P.houdini.toLowerCase()]?.dthVersion)
     .toBe(ACTIVE_DTH)
 
+  // The timestamped copy passes the restore gate (isStudioBackup + the Rust check).
   await offer.getByRole('button', { name: /Undo this run/ }).click()
   await expect(offer.getByText('Restored to the state before this run.')).toBeVisible()
-
-  // The file is back on the previous release's definitions, so the record must
-  // stop claiming otherwise — else the project reads as already done and is
-  // never offered again.
   await expect.poll(async () => (await readStore(page))?.projects).toEqual({})
 })
 
-test('a dry run destroys no backup, and needs no acceptance to say so', async ({ page }) => {
-  const seed = seedFor('2.3.0')
-  seed.files[BACKUP] = 'an-older-backup'
-  const offer = await runStudioRefresh(page, seed)
-
-  // A dry run never saves, so it never reaches `_backup` — it is not gated.
-  const dry = offer.getByRole('button', { name: 'Dry run' })
-  await expect(dry).toBeEnabled()
-  await dry.click()
+test('a dry run writes no copy', async ({ page }) => {
+  const offer = await runStudioRefresh(page, seedFor('2.3.0'))
+  await offer.getByRole('button', { name: 'Dry run' }).click()
 
   await expect(offer.getByText('Dry run — no project file was saved')).toBeVisible()
-  expect(await fileAt(page, BACKUP)).toBe('an-older-backup')
+  expect(await refreshCopies(page)).toEqual([])
 })
 
 /**
@@ -323,11 +307,4 @@ test('the caveats are one click away, and on screen when they get there', async 
   const last = page.getByText(/Close the projects in Houdini first/)
   await last.scrollIntoViewIfNeeded()
   await expect(last).toBeInViewport({ ratio: 1 })
-})
-
-test('no existing backup, no warning — and nothing to accept', async ({ page }) => {
-  const offer = await runStudioRefresh(page, seedFor('2.3.0'))
-  await expect(offer.getByText(/may replace/)).toBeHidden()
-  await expect(offer.getByText('backup at risk', { exact: true })).toBeHidden()
-  await expect(offer.getByRole('button', { name: /^Refresh 1 project$/ })).toBeEnabled()
 })

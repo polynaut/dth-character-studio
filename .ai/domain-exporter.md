@@ -459,40 +459,23 @@ Part of the domain reference — `.ai/domain.md` is the index.
     run — judged against the whole linked set, never the report's own length —
     which is what lets a one-project drawer run stamp without retiring the
     offer for the rest of the library.
-  - **The rolling copy is replaced LOUDLY, not silently.** `_backup` keeps ONE
-    copy per project, so a sweep overwrites whatever is there — which is exactly
-    the copy somebody kept to get a project back onto an older release. So the
-    plan probes `studioBackupPath` (houdini-material.ts — the pure mirror of the
-    Python `_backup`, pinned to it by `houdini-material.test.ts`, and paired with
-    `isStudioBackup`: what one derives the other must accept) for every project
-    the sweep would RUN on, marks the affected rows in the project list ("backup
-    at risk", the file and its date on hover) and puts ONE destructive line with a
-    Switch under it — "Running may replace N existing backups.", where `may` is
-    doing the honest work. The sentence and the switch are two elements, not a
-    single `<label>`: the risk is a STATEMENT and the switch is the CONSENT ("Let
-    it", with the sentence attached as its `aria-describedby`), because a switch
-    whose only accessible name is "Running may replace 2 existing backups"
-    announces the loss and never says what turning it on means.
-    The distinction that only a SAVED project loses its
-    copy is real, but it belongs in `OfferInfo`, not in the sentence somebody
-    reads while reaching for the switch: it sat on that line once, as "one
-    rolling copy per project, overwritten for whichever projects this run saves",
-    which is accurate and unparseable. A precise sentence nobody reads protects
-    nobody. A real run is DISABLED until it is accepted; a dry run
-    is not gated, because it never reaches `_backup`. After a real run the warning
-    is gone: the copies beside the projects it saved are now that run's, and the
-    report's Undo depends on them.
-    **The consent does NOT become a pre-emptive delete** — the accepted copies are
-    left for `_backup` to overwrite. Deleting them before hython was tried and is
-    wrong, because `_backup` writes only for a project the tool leaves modified
-    (`op_refresh` saves nothing otherwise): the delete would take the copies beside
-    every project that reports no change, every project that fails, and ALL of them
-    when the run cannot start at all — with the missing shelf tool, the common
-    failure, that is "every kept backup destroyed, nothing refreshed". Letting the
-    overwrite destroy makes the loss coincide exactly with the replacement. The
-    warning therefore lists what is AT RISK, not what will go; no plan can know
-    which projects the third-party tool will leave modified. Three smoke specs pin
-    the three outcomes (saved / unchanged / failed).
+  - **A refresh never overwrites a backup — so there is nothing to warn about.**
+    `op_refresh` does NOT use the rolling `_backup`: it calls `_refresh_backup`,
+    which writes a NEW `backup/<name>_dthbak_refresh_<YYYYMMDD-HHMMSS-micro><ext>`
+    per saved project and then keeps the newest `REFRESH_BACKUPS_KEPT` (5) of that
+    project's refresh copies (the fixed-width stamp makes name order = time order;
+    the microseconds make two saves unable to share a name). Remo's rule
+    (2026-12-05): "always back up, never lose one". The refresh copy is how a
+    project goes back onto the previous DTH release, often days later — after
+    other drawer runs would long have overwritten a rolling copy. Consequences:
+    the sweep has NO at-risk marker, no destructive line, no consent switch (an
+    earlier design probed `studioBackupPath` and gated the run on a "Let it"
+    Switch — retired with the overwrite it guarded); the drawer does not hand
+    refresh copies to `noteBackups`, so its close prompt never offers to delete
+    them; Undo keeps working because `isStudioBackup` (TS) and
+    `restore_houdini_backup` (Rust, `contains("_dthbak_refresh_")`) both accept
+    the name. Only a SAVED project gets a copy (unchanged / failed / dry run
+    write none) — smoke pins all four plus "older copies untouched".
   - **The dialog is the decision; the caveats are one click away.** Everything
     this action cannot promise is true and worth saying — third-party code, no
     verdict on either side, a weaker dry run, a rolling backup — and it once
