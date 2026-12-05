@@ -195,6 +195,17 @@ function ArtDirectionFrameRow({
       </div>
       {open && (
         <div className="space-y-1 border-t px-2 py-2">
+          {/* Column titles, named like the pose table's morph sub-header. The
+              px-2 / w-20 pr-5 boxes mirror the cells' own inputs so each title
+              sits flush over its text; the trailing w-6 holds the trash column. */}
+          {entry.morphs.length > 0 && (
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <span className="w-44 border border-transparent px-2">Node</span>
+              <span className="flex-1 border border-transparent px-2">Parameter name</span>
+              <span className="block w-20 border border-transparent pr-5 text-right">Value</span>
+              <span className="w-6" />
+            </div>
+          )}
           {entry.morphs.map((morph, index) => (
             <div key={morph.id} className="flex items-center gap-2">
               <div className="w-44">
