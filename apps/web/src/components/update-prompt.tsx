@@ -79,6 +79,8 @@ function UpdatePromptDialog({ req, onClose }: { req: UpdatePromptRequest; onClos
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // `dismiss` reads only its argument + stable refs — see the deps comment below.
+      // oxlint-disable-next-line react/exhaustive-effect-dependencies
       if (e.key === 'Escape') dismiss(busy)
     }
     window.addEventListener('keydown', onKey)

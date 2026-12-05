@@ -564,10 +564,14 @@ export function DazSceneField({
           : 'Started Daz Studio — the ROM animation opens by itself once saved.',
       )
       // Freshness (mtime ≥ handoff), not existence: a regenerate OVERWRITES.
+      // The Generate-ROM click's async handler — never render.
+      // oxlint-disable-next-line react/purity
       const deadline = Date.now() + 30 * 60_000
       /* oxlint-disable no-await-in-loop -- a POLL, not an iteration: sleep, ask
          whether Daz has written the ROM animation yet, stop as soon as it has.
          Every await here is waiting for the PREVIOUS one to have happened. */
+      // The Generate-ROM click's async handler — never render.
+      // oxlint-disable-next-line react/purity
       while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 3000))
         // Unmounted (navigated away, character switched) — stop silently; Daz
@@ -666,6 +670,9 @@ export function DazSceneField({
   // seconds to fully quit).
   useEffect(() => {
     if (dazWarn === null) return
+    // Seeds the poll's answer the moment the dialog opens; the interval below is
+    // the external system (Daz's process state) this effect follows.
+    // oxlint-disable-next-line react/set-state-in-effect
     setDazStillRunning(true)
     let active = true
     const id = window.setInterval(() => {

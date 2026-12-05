@@ -214,7 +214,7 @@ describe('ImageDialog crop + persist flow', () => {
 /** The vertical framing offset (`character.imageOffsetY`) — staged like every
  *  other selection here and committed by the same single Apply. */
 describe('ImageDialog vertical offset', () => {
-  const offsetSlider = () => screen.getByRole('slider') as HTMLInputElement
+  const offsetSlider = () => screen.getByRole<HTMLInputElement>('slider')
 
   function commitPatch() {
     let produced: { image: string; imageScene: string; imageOffsetY: number } | null = null
@@ -306,7 +306,7 @@ describe('ImageDialog vertical offset', () => {
     // rendering regardless, so reading it back would pass over a missing clamp.
     const { onApply, read } = commitPatch()
     render(<ImageDialog {...baseProps} onApply={onApply} />)
-    const box = screen.getByTitle(/Percent of the picture/) as HTMLInputElement
+    const box = screen.getByTitle<HTMLInputElement>(/Percent of the picture/)
     fireEvent.change(box, { target: { value: '400' } })
     fireEvent.blur(box)
     apply()

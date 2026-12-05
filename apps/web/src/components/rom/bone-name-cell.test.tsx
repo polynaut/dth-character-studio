@@ -15,7 +15,7 @@ const BONES = indexBones([
 function renderCell(value = '') {
   const onCommit = vi.fn()
   render(<BoneNameCell value={value} bones={BONES} onCommit={onCommit} placeholder="bone" />)
-  return { onCommit, input: screen.getByRole('combobox') as HTMLInputElement }
+  return { onCommit, input: screen.getByRole<HTMLInputElement>('combobox') }
 }
 
 describe('BoneNameCell', () => {

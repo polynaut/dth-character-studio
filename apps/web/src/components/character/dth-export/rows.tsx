@@ -164,7 +164,7 @@ export function WaitForDazCloseModal({
       window.clearInterval(id)
     }
     // Mount-only: the callbacks are stable enough for this modal's lifetime.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])
   return (
     <Modal

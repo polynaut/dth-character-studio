@@ -64,6 +64,9 @@ export function useSceneAddValidation({
   const primary = character.scenePath
   const needsPrimary = mode === 'add' && primary !== ''
   useEffect(() => {
+    // A new scene path drops the previous scene's answers before the async
+    // re-check starts — the rest is the load's own bookkeeping (#960).
+    // oxlint-disable-next-line react/set-state-in-effect
     setScan(null)
     setPrimaryScan(null)
     setOwners(null)
@@ -73,6 +76,8 @@ export function useSceneAddValidation({
     void sceneWearables({ data: { scenePath } }).then((s) => {
       if (!cancelled) setScan(s)
     })
+    // `needsPrimary`/`primary` derive from the deps below; see there.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
     if (needsPrimary) {
       void sceneWearables({ data: { scenePath: primary } }).then((s) => {
         if (!cancelled) setPrimaryScan(s)

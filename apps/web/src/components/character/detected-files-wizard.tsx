@@ -70,7 +70,7 @@ export function DetectedFilesWizard({
   const empty = items.length === 0
   useEffect(() => {
     if (empty) onClose()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [empty])
 
   // A scene-less character has no primary — the first added scene becomes it.

@@ -61,12 +61,14 @@ function HomePage() {
   const { new: startNew } = Route.useSearch()
   useEffect(() => {
     if (!startNew) return
+    // One-shot reaction to the `?new=1` arrival param, which is stripped right after.
+    // oxlint-disable-next-line react/set-state-in-effect
     openCreatePanel()
     // One-shot: strip the param so a reload/back doesn't re-open the panel.
     void router.navigate({ to: '/', search: {}, replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [startNew])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   useEffect(() => onMenu('menu-new-project', () => openCreatePanel()), [])
 
   async function onChooseFolder() {

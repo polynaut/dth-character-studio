@@ -13,7 +13,7 @@ describe('NumberCell', () => {
   it('reverts a cleared cell on blur instead of committing 0', () => {
     const onCommit = vi.fn()
     render(<NumberCell value={0.5} onCommit={onCommit} />)
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(input.value).toBe('50') // 0–1 stored, shown as a percentage
 
     fireEvent.change(input, { target: { value: '' } })
@@ -31,7 +31,7 @@ describe('NumberCell', () => {
   it('still commits an explicitly typed 0', () => {
     const onCommit = vi.fn()
     render(<NumberCell value={0.5} onCommit={onCommit} />)
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.change(input, { target: { value: '0' } })
     fireEvent.blur(input)
     expect(onCommit).toHaveBeenCalledWith(0)

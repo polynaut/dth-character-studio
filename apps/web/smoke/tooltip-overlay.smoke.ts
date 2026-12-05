@@ -16,7 +16,7 @@ import { installTauriMock } from './tauri-mock.ts'
 /** The one tooltip host element's state. */
 const tip = (page: Page) =>
   page.evaluate(() => {
-    const el = document.querySelector('[role="tooltip"]') as HTMLElement | null
+    const el = document.querySelector<HTMLElement>('[role="tooltip"]')
     return { shown: el?.style.display === 'block', text: el?.textContent ?? '' }
   })
 

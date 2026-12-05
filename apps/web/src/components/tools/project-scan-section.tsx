@@ -194,7 +194,7 @@ export function ProjectScanSection({
     const id = window.setInterval(() => void refreshCoalesced(), runWatchArmed ? 15_000 : 2500)
     return () => window.clearInterval(id)
     // Re-armed on the booleans alone — refresh captures nothing that changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [live, runWatchArmed])
 
   async function onStart() {
