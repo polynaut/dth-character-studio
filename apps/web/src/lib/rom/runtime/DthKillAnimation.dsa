@@ -207,8 +207,8 @@ function dthKillAnimRaw(oProp, t){
  * keyable node-valued property; once its key goes it falls back to "None", and
  * the per-property restore below cannot put a NODE back (it only restores
  * numbers it could read at time 0). So fits are snapshotted here and re-applied
- * after the walk (dthKillAnimRefit). INFERENCE, not measured: that the fit loss
- * comes from that key; the snapshot+refit holds either way.
+ * after the walk (dthKillAnimRefit). Re-run LIVE-VERIFIED 2026-12-05: every item
+ * stayed fitted.
  */
 function dthKillAnimFits(aNodes){
 	var aOut = [];

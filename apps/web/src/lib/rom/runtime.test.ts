@@ -1116,8 +1116,8 @@ describe('kill animation restores raw values (DthKillAnimation.dsa)', () => {
  * every wearable loose — "Fit to" is a keyable node-valued property, and
  * deleting its key unfits the item; the numeric restore cannot put a NODE back.
  * The fake models exactly that: the item's Fit-to key going takes its fit with
- * it. What it cannot settle is that `setFollowTarget` is how Daz re-fits — that
- * needs a live run.
+ * it. Live-verified 2026-12-05 that `setFollowTarget` re-fits in Daz.
+ *
  */
 describe('kill animation re-fits fitted items (DthKillAnimation.dsa)', () => {
   const STEP = 4800

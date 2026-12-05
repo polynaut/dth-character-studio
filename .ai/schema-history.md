@@ -1468,4 +1468,4 @@ v106 — Kill_Animation restores RAW values (issue #1020). DthKillAnimation
       is a keyable NODE-valued property the numeric restore cannot put back.
       Fits are now snapshotted (getFollowTarget) before the walk and re-applied
       (setFollowTarget) after; an item still loose is named in `failed`.
-      setFollowTarget as the re-fit call is NOT yet live-verified.
+      setFollowTarget re-fit LIVE-VERIFIED 2026-12-05 (Schwups scene: all wearables stayed fitted).
