@@ -26,6 +26,7 @@ export function LinkedAssetCard({
   media,
   badge,
   extra,
+  footer,
   busy = false,
   busyLabel = 'Working…',
   altHeld,
@@ -67,6 +68,13 @@ export function LinkedAssetCard({
   badge?: ReactNode
   /** Extra content pinned to the card's bottom-left (e.g. a "primary" tag). */
   extra?: ReactNode
+  /** A row pinned to the BOTTOM of the text column, on the same line as the
+   *  bottom-right control cluster (open / utils / folder icons). Use it for
+   *  icons that must share that baseline: cards in a row stretch to the
+   *  tallest one (`h-full`), and the cluster is anchored to the bottom, so a
+   *  row that merely flows under the title lines up only at the card's
+   *  natural height. */
+  footer?: ReactNode
   /** Something slow is happening TO this asset (the Houdini card's background
    *  scan) — the accent bar becomes the indicator: moving diagonal stripes
    *  travel down the brand stripe (`.busy-bar-sweep`, host CSS — a white
@@ -192,6 +200,15 @@ export function LinkedAssetCard({
             edit-to-move path chip) receives its own clicks — nesting it inside
             a card <button> would be invalid HTML (see the corner buttons). */}
         {extra && <div className="relative z-10 mt-1 w-fit">{extra}</div>}
+        {/* mt-auto pins it to the column bottom whatever the card's stretched
+            height. pb-[1.4px] is MEASURED, not derived: at the column bottom a
+            dense-badge row (~19px) centred 1.41px below the 28px cluster
+            buttons' icons (bottom-2); the padding lifts it onto their line. */}
+        {footer && (
+          <div className="relative z-10 mt-auto flex w-fit items-center pt-2 pb-[1.4px]">
+            {footer}
+          </div>
+        )}
       </div>
     </>
   )
