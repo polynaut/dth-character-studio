@@ -69,7 +69,7 @@ describe('LinkedAssetCard busy', () => {
     // controls away for it would be a worse bug than showing no indicator.
     renderCard({ busy: true, barClass: 'bg-houdini-orange', onRemove: vi.fn(), onUtils: vi.fn() })
     for (const name of ['Open in Houdini', 'Remove', 'Utils']) {
-      const button = screen.getByRole('button', { name }) as HTMLButtonElement
+      const button = screen.getByRole<HTMLButtonElement>('button', { name })
       expect(button.disabled).toBe(false)
     }
   })

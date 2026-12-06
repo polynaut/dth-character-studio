@@ -38,6 +38,8 @@ export function UnrealPluginsSection({
   const load = useCallback(async () => {
     setLoading(true)
     try {
+      // `foldersKey` stands in for `folders` — see the comment on the deps below.
+      // oxlint-disable-next-line react/memo-dependencies
       setFound(await scanUnrealPlugins({ data: { folders } }))
     } catch {
       setFound(null)

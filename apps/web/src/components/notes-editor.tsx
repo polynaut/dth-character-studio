@@ -3,7 +3,7 @@
    sense the rule is about (nothing remounts a subtree that owns state). The rule
    stays an error everywhere else, where it catches the real bug. */
 /* oxlint-disable react/no-unstable-nested-components */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useInsertionEffect, useRef, useState } from 'react'
 import Markdown, { defaultUrlTransform } from 'react-markdown'
 import { Check, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
@@ -77,7 +77,11 @@ export function NotesEditor({
   const saveTimer = useRef(0)
   // The latest text, for unmount-flush without re-subscribing the effect.
   const textRef = useRef(text)
-  textRef.current = text
+  // Written in an insertion effect, not during render (react/refs): it runs
+  // before every other effect of the commit, so readers never see it stale.
+  useInsertionEffect(() => {
+    textRef.current = text
+  })
   // The notes file's mtime as loaded / last written — threaded through every
   // save so a concurrent edit from another window conflicts instead of being
   // silently overwritten.
@@ -98,6 +102,9 @@ export function NotesEditor({
 
   useEffect(() => {
     let active = true
+    // Clears the previous failure as a (re)load starts; the rest is the async
+    // load's own bookkeeping (#960).
+    // oxlint-disable-next-line react/set-state-in-effect
     setLoadError('')
     void fetchNotes({ data: { projectId, characterId } })
       .then(({ text: stored, mtime }) => {
@@ -114,6 +121,8 @@ export function NotesEditor({
     return () => {
       active = false
     }
+  // `loadNonce` is the Retry button's re-run TRIGGER — nothing in the body reads it.
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies
   }, [projectId, characterId, loadNonce])
 
   /** Load the disk version into the editor, discarding the local draft. */
@@ -229,7 +238,7 @@ export function NotesEditor({
         })
         .catch((e: unknown) => reportSaveError(e, false))
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [projectId, characterId])
 
   async function onDropMedia(paths: Array<string>) {

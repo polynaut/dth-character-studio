@@ -120,6 +120,8 @@ export function DazPluginsSection({
   const load = useCallback(async () => {
     setLoading(true)
     try {
+      // `foldersKey` stands in for `folders` — see the comment on the deps below.
+      // oxlint-disable-next-line react/memo-dependencies
       setState(await fetchDazPluginState({ data: { folders } }))
       setLoadError('')
     } catch (e) {

@@ -93,7 +93,7 @@ describe('UnrealUtilsPanel', () => {
     // studio's own two engine-independent entries. Nothing is installed in
     // this project, so every row is something it is missing.
     expect(screen.getByText('Unreal Engine 5.7')).toBeTruthy()
-    const boxes = screen.getAllByRole('checkbox') as Array<HTMLInputElement>
+    const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
     expect(boxes).toHaveLength(4)
     expect(boxes.every((box) => box.checked)).toBe(true)
     expect(screen.getByText('Plugins/DTHCharacterStudioRunner')).toBeTruthy()
@@ -171,7 +171,7 @@ describe('UnrealUtilsPanel', () => {
 
     expect(screen.getByText(/Engine version unknown/)).toBeTruthy()
     // ALL builds listed (both DazToUnreal builds + AnyTool + the studio's two)…
-    const boxes = screen.getAllByRole('checkbox') as Array<HTMLInputElement>
+    const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
     expect(boxes).toHaveLength(5)
     // …but only the engine-independent pair starts checked: DTH content and the
     // bridge carry no binaries, so an unknown engine cannot make them wrong.
@@ -191,7 +191,7 @@ describe('UnrealUtilsPanel', () => {
     const kawaii = screen.getByText('KawaiiPhysics').closest('label')!.querySelector('input')!
     expect(kawaii.checked).toBe(false)
     // DTH content and the bridge are engine-independent and stay ticked.
-    const boxes = screen.getAllByRole('checkbox') as Array<HTMLInputElement>
+    const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
     expect(boxes.filter((box) => box.checked)).toHaveLength(2)
   })
 
@@ -210,7 +210,7 @@ describe('UnrealUtilsPanel', () => {
     // ONE row, no warning on it, and pre-checked — it is the 5.7-matching build.
     expect(screen.getAllByText('KawaiiPhysics')).toHaveLength(1)
     expect(screen.queryByText(/built for another engine build/)).toBeNull()
-    const boxes = screen.getAllByRole('checkbox') as Array<HTMLInputElement>
+    const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
     expect(boxes).toHaveLength(3)
     expect(boxes.every((box) => box.checked)).toBe(true)
 
@@ -235,7 +235,7 @@ describe('UnrealUtilsPanel', () => {
     // bridge that succeeded are unchecked, so a second Install redoes just what
     // went wrong.
     await waitFor(() => {
-      const boxes = screen.getAllByRole('checkbox') as Array<HTMLInputElement>
+      const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
       expect(boxes.map((box) => box.checked)).toEqual([false, false, true, true])
     })
   })
@@ -272,7 +272,7 @@ describe('UnrealUtilsPanel', () => {
     render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={() => {}} onInstalled={() => {}} />)
     await waitFor(() => expect(screen.getByText('DTH content')).toBeTruthy())
 
-    const boxes = screen.getAllByRole('checkbox') as Array<HTMLInputElement>
+    const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
     expect(boxes.filter((box) => box.checked)).toHaveLength(0)
     // An empty checklist must not read as "the drawer couldn't work out what I
     // need" — it says which it is, and Install is off until something is ticked.

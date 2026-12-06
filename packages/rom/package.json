@@ -1,6 +1,6 @@
 {
   "name": "@dth/rom",
-  "version": "0.92.7",
+  "version": "0.92.8",
   "private": true,
   "type": "module",
   "description": "Pure DTH ROM generation core — one character definition in, Daz ROM scripts + Houdini PoseAsset CSV out. Framework-agnostic, no I/O.",
@@ -16,8 +16,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^25.9.9",
+    "@types/node": "^25.9.12",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }

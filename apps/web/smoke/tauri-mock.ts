@@ -809,7 +809,10 @@ export function installTauriMock(seed: TauriMockSeed): void {
         // save: one rolling copy per project, inside Houdini's own `backup/`
         // folder. Modelled (file and all) rather than reported as an empty
         // string, because the drawer's close prompt collects exactly these.
-        const backupFor = (hipPath: string): string => {
+        // Refresh Assets instead mirrors `_refresh_backup`: a NEW
+        // `<name>_dthbak_refresh_<stamp><ext>` per save, never overwriting one
+        // (the stamp is a counter here — only its uniqueness matters).
+        const backupFor = (hipPath: string, refresh = false): string => {
           if (request.dryRun) return ''
           const path = norm(hipPath)
           const dir = path.replace(/\/[^/]*$/, '')
@@ -817,7 +820,10 @@ export function installTauriMock(seed: TauriMockSeed): void {
           const dot = name.lastIndexOf('.')
           const stem = dot === -1 ? name : name.slice(0, dot)
           const ext = dot === -1 ? '' : name.slice(dot)
-          const backup = `${dir}/backup/${stem}_dthbak${ext}`
+          const stamp = `20261205-120000-${String(files.size % 1e6).padStart(6, '0')}`
+          const backup = refresh
+            ? `${dir}/backup/${stem}_dthbak_refresh_${stamp}${ext}`
+            : `${dir}/backup/${stem}_dthbak${ext}`
           files.set(backup, files.get(path) ?? 'hip-fixture')
           return backup
         }
@@ -972,7 +978,7 @@ export function installTauriMock(seed: TauriMockSeed): void {
                 availableTools: over.availableTools ?? [],
                 // Mirrors the Python: a backup is taken only when the scene
                 // actually reported changes and the run is for real.
-                backupPath: changed ? backupFor(t.hipPath) : '',
+                backupPath: changed ? backupFor(t.hipPath, true) : '',
               }
             }),
           }

@@ -1,5 +1,26 @@
 # @dth/web
 
+## 0.92.8
+
+### Patch Changes
+
+- [#1043](https://github.com/polynaut/dth-character-studio/pull/1043) [`23f49e7`](https://github.com/polynaut/dth-character-studio/commit/23f49e7ad6a3b5ca5255891f90cb2af1813ffc80) Thanks [@polynaut](https://github.com/polynaut)! - The Houdini project Utils drawer no longer says "Nothing to fix — every check already passes" when the checks never ran (for example, hython was not found). It now says the checks could not run.
+
+- [#1030](https://github.com/polynaut/dth-character-studio/pull/1030) [`fbb24a4`](https://github.com/polynaut/dth-character-studio/commit/fbb24a410651126e1e693936ca36ea4b5cc58b3b) Thanks [@polynaut](https://github.com/polynaut)! - Houdini Refresh assets is now recorded the same way wherever you run it: refreshing a project from its Utils drawer marks it as refreshed on the active DazToHue release, so the Tools → Refresh assets sweep skips it instead of offering it again.
+
+- [#1044](https://github.com/polynaut/dth-character-studio/pull/1044) [`c5604df`](https://github.com/polynaut/dth-character-studio/commit/c5604df3fc224264d4dccf3bc87727a0892aeda3) Thanks [@polynaut](https://github.com/polynaut)! - When a Houdini update replaces the activated build (for example 22.0.466 → 22.0.508), Settings now offers a one-click **Switch to Houdini 22.0.508**. It shares the same documents folder, so the installed DazToHue assets keep working.
+
+- [#1029](https://github.com/polynaut/dth-character-studio/pull/1029) [`7581534`](https://github.com/polynaut/dth-character-studio/commit/75815349d203c8984b53036603e907e768e75862) Thanks [@polynaut](https://github.com/polynaut)! - Kill_Animation now restores each property's raw frame-0 value, so a keyed morph that a character's master dial also drives (ERC) no longer gets the controller's share applied twice after the animation is stripped. It also re-fits clothing and other fitted items afterwards — removing the animation used to leave them loose.
+
+- [#1047](https://github.com/polynaut/dth-character-studio/pull/1047) [`a955cf1`](https://github.com/polynaut/dth-character-studio/commit/a955cf107bd3d59eade3e98c96487b0c49cdde34) Thanks [@polynaut](https://github.com/polynaut)! - Visual polish:
+  - Daz scene cards show hair export as a small grey badge with a new hair icon, lined up with the corner buttons.
+  - Daz scene utils list the hair items it found by name.
+  - Settings install reports now sit under their own buttons, separated from them by a line with some space above it.
+  - GEN art-direction rows have Node / Parameter name / Value column titles.
+- Updated dependencies [[`1d33b2b`](https://github.com/polynaut/dth-character-studio/commit/1d33b2b913db8cb2d9a0663602cf798418182b1d), [`7581534`](https://github.com/polynaut/dth-character-studio/commit/75815349d203c8984b53036603e907e768e75862), [`a955cf1`](https://github.com/polynaut/dth-character-studio/commit/a955cf107bd3d59eade3e98c96487b0c49cdde34)]:
+  - @dth/ui@0.92.8
+  - @dth/rom@0.92.8
+
 ## 0.92.7
 
 ### Patch Changes

@@ -816,6 +816,35 @@ a {
   height: 12px;
 }
 
+/* The hair-export badge beside PRIMARY on the scene cards: the same badge
+   shape (gradient fill, hairline border, inset highlight), icon-only, very
+   small, and grey instead of green. "Off" dims the whole badge. */
+.hair-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 4px;
+  color: #c4c4c8;
+  background: linear-gradient(
+    180deg,
+    rgba(160, 160, 168, 0.18) 0%,
+    rgba(110, 110, 118, 0.14) 100%
+  );
+  border: 1px solid rgba(190, 190, 198, 0.32);
+  border-radius: calc(var(--radius) - 2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 3px rgba(0, 0, 0, 0.2);
+  user-select: none;
+}
+.hair-badge--off {
+  opacity: 0.4;
+}
+.hair-badge svg {
+  width: 12px;
+  height: 12px;
+}
+
 /* The "Refresh assets" action pulses a soft (light) orange when a refresh is
    needed, to pull the eye to it. Breathes a light primary-orange tint of the
    outline button's fill + border, plus a faint glow, in and out. Reduced-motion

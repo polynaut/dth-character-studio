@@ -107,7 +107,7 @@ export function ReportClose({ onClose }: { onClose?: () => void }) {
 
 /** One report row (a non-header step): status icon + label/details, expandable
  *  to the per-asset file list when one is present. */
-function StepRow({ step }: { step: InstallStep }) {
+function StepRow({ step, slot = true }: { step: InstallStep; slot?: boolean }) {
   const row = (
     <>
       {step.status === 'ok' ? (
@@ -133,11 +133,13 @@ function StepRow({ step }: { step: InstallStep }) {
   )
   const files = step.filesList ?? []
   // A fixed-width leading slot (chevron when expandable, empty spacer
-  // otherwise) keeps every row's content aligned.
+  // otherwise) keeps every row's content aligned. A list with NO expandable row
+  // drops it (`slot`), so its status icons sit flush on the left edge of the
+  // buttons above instead of behind an empty column.
   if (files.length === 0) {
     return (
       <li className="flex items-start gap-2">
-        <span className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        {slot && <span className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
         {row}
       </li>
     )
@@ -179,12 +181,14 @@ export function InstallReportList({ report, onClose }: { report: InstallReport; 
     else if (groups.length > 0) groups[groups.length - 1].steps.push(step)
     else flat.push(step)
   }
+  const flatSlot = flat.some((step) => (step.filesList?.length ?? 0) > 0)
   return (
-    <div className="border-t pt-2">
+    // mt-3: the rule must not sit flush against the buttons it follows.
+    <div className="mt-3 border-t pt-2">
       <ReportClose onClose={onClose} />
       <ul className="space-y-1 text-sm">
         {flat.map((step, i) => (
-          <StepRow key={i} step={step} />
+          <StepRow key={i} step={step} slot={flatSlot} />
         ))}
         {groups.map((group, i) => (
           <li key={group.header.label + i} className="pt-3 first:pt-0">

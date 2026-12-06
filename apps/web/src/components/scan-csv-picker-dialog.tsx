@@ -122,8 +122,11 @@ export function ScanCsvPickerDialog({
   // A scene dropped on the Import button opens the dialog already pointed at it.
   // Mount only: re-running on every render would fight the user's own re-pick.
   useEffect(() => {
+    // The flagged setState is the async load's own bookkeeping — the rule flags
+    // ANY setState reachable through the called function, even after an await (#960).
+    // oxlint-disable-next-line react/set-state-in-effect
     if (initialScenePath) void applyScene(initialScenePath)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])
 
   /** `startSceneScan` already took the handoff back when a live Daz never
@@ -184,7 +187,7 @@ export function ScanCsvPickerDialog({
       active = false
       clearInterval(timer)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [run])
   // null = still loading (avoids flashing the empty-state hint).
   const [scans, setScans] = useState<Array<ScanFrameCsv> | null>(null)

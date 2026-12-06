@@ -179,7 +179,7 @@ export function DazSceneUtilsPanel({
     const id = window.setInterval(() => void refreshCoalesced(), runWatchArmed ? 15_000 : 2500)
     return () => window.clearInterval(id)
     // Re-armed on the booleans alone — refresh captures nothing that changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [live, runWatchArmed])
 
   async function onScan(kind: 'products' | 'morphs') {
@@ -367,6 +367,13 @@ export function DazSceneUtilsPanel({
                   ? `${hairCount} hair item${hairCount === 1 ? '' : 's'} listed for this scene.`
                   : 'No hair items are listed for this scene yet — there is nothing to export until some are (see the Hair list).'}
               </p>
+              {hairCount > 0 && (
+                <ul className="mt-1.5 list-inside list-disc space-y-0.5 text-sm">
+                  {sceneRecord?.hair.map((item, i) => (
+                    <li key={`${item.nodeLabel}-${i}`}>{item.nodeLabel}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           </TabsContent>
         </Tabs>

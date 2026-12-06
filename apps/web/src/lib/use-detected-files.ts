@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useInsertionEffect, useRef, useState } from 'react'
 
 import { fetchDetectedFiles, ignoreDetectedFiles } from '#/lib/rom/api.ts'
 import { useRefetchOnFocus } from '@dth/ui'
@@ -46,7 +46,11 @@ export function useDetectedFiles(projectId: string, character: Character) {
   // The latest linked lists for out-of-band refreshes (wizard actions) — the
   // focus hook already holds its own latest closure.
   const scanArgs = useRef({ projectId, id: character.id, linkedScenes, linkedHoudini })
-  scanArgs.current = { projectId, id: character.id, linkedScenes, linkedHoudini }
+  // Written in an insertion effect, not during render (react/refs) — it runs
+  // before every other effect of the commit, so a refresh never reads it stale.
+  useInsertionEffect(() => {
+    scanArgs.current = { projectId, id: character.id, linkedScenes, linkedHoudini }
+  })
 
   /** Drop everything this session already answered for. */
   const withoutAnswered = useCallback((result: DetectedFilesResult): DetectedFilesResult => {

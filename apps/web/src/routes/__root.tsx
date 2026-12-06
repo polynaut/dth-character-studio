@@ -109,12 +109,13 @@ function RootComponent() {
   }, [])
 
   // Native app-menu actions (built in Rust — see lib.rs). Main → Refresh assets /
-  // Exit; Help → About / Check for Updates. Exit quits natively; the rest emit an
+  // Settings / Exit; Help → About / Check for Updates. Exit quits natively; the rest emit an
   // event handled here. No-op in the plain web build (no Tauri).
   useEffect(() => {
     const unsub = [
       onMenu('menu-about', () => void navigate({ to: '/about' })),
       onMenu('menu-refresh-assets', () => void navigate({ to: '/tools', search: { tab: 'refresh' } })),
+      onMenu('menu-settings', () => void navigate({ to: '/settings' })),
       onMenu('menu-check-updates', () => void checkForUpdates({ manual: true })),
     ]
     return () => unsub.forEach((u) => u())
