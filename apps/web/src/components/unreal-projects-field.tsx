@@ -405,7 +405,7 @@ export function UnrealProjectsBar({ project }: { project: ProjectInfo }) {
             {(fade.left || fade.right) && (
               <div className="flex shrink-0 items-center gap-1">
                 <Pressable
-                  aria-label="Scroll projects left"
+                  aria-label="Scroll projects left" title="Scroll projects left"
                   disabled={!fade.left}
                   onClick={() => pageRail(-1)}
                   className="flex size-8 items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
@@ -413,7 +413,7 @@ export function UnrealProjectsBar({ project }: { project: ProjectInfo }) {
                   <ChevronLeft className="size-4" />
                 </Pressable>
                 <Pressable
-                  aria-label="Scroll projects right"
+                  aria-label="Scroll projects right" title="Scroll projects right"
                   disabled={!fade.right}
                   onClick={() => pageRail(1)}
                   className="flex size-8 items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"

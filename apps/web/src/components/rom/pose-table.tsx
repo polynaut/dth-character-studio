@@ -574,7 +574,7 @@ export function SortablePoseRow({
                     variant="ghost"
                     size="icon"
                     className="size-7 -translate-y-px text-muted-foreground hover:bg-foreground/15 hover:text-destructive dark:hover:bg-foreground/15"
-                    aria-label="Remove this morph"
+                    aria-label="Remove this morph" title="Remove this morph"
                     disabled={pose.morphs.length <= 1}
                     onClick={() => meta.removeMorphAt(row.index, morphIndex)}
                   >

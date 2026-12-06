@@ -93,7 +93,7 @@ export function Modal({
             <div className="flex items-center justify-between">
               <Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title>
               <Dialog.Close asChild>
-                <Button variant="ghost" size="icon" className="size-7" aria-label="Close">
+                <Button variant="ghost" size="icon" className="size-7" aria-label="Close" title="Close">
                   <X className="size-4" />
                 </Button>
               </Dialog.Close>

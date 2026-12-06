@@ -15,6 +15,7 @@ import {
   Button,
   InfoPopup,
   Input,
+  Notice,
   PathChip,
   useRefetchOnFocus,
 } from '@dth/ui'
@@ -452,32 +453,34 @@ export function DazPluginsSection({
       {report && <InstallReportList report={report} onClose={() => setReport(null)} />}
 
       {failedSteps.length > 0 && (
-        <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
-          {dazLocked && (
-            <p>
-              Daz Studio has one of these plugins loaded, and Windows locks a loaded DLL — close
-              every Daz Studio window and install again. Administrator rights do nothing for this
-              one.
-            </p>
-          )}
-          {needsAdmin && (
-            <p>
-              Writing into <span className="font-mono">Program Files</span> needs administrator
-              rights. The studio can borrow them for this copy alone: one Windows prompt, no
-              restart, and this window stays unelevated (so drag-and-drop and your mapped drives
-              keep working).
-            </p>
-          )}
-          {!dazLocked && !needsAdmin && <p>A copy failed — the reason is on its row above.</p>}
-          {needsAdmin && (
-            // Same `force` the main button would compute, so a failure while
-            // REINSTALLING up-to-date plugins retries those instead of finding
-            // nothing pending and reporting "already up to date".
-            <Button size="sm" disabled={busy} onClick={() => void run(false, pending === 0, true)}>
-              <ShieldCheck /> Install with administrator rights
-            </Button>
-          )}
-        </div>
+        <Notice tone="error">
+          <div className="space-y-2">
+            {dazLocked && (
+              <p>
+                Daz Studio has one of these plugins loaded, and Windows locks a loaded DLL — close
+                every Daz Studio window and install again. Administrator rights do nothing for this
+                one.
+              </p>
+            )}
+            {needsAdmin && (
+              <p>
+                Writing into <span className="font-mono">Program Files</span> needs administrator
+                rights. The studio can borrow them for this copy alone: one Windows prompt, no
+                restart, and this window stays unelevated (so drag-and-drop and your mapped drives
+                keep working).
+              </p>
+            )}
+            {!dazLocked && !needsAdmin && <p>A copy failed — the reason is on its row above.</p>}
+            {needsAdmin && (
+              // Same `force` the main button would compute, so a failure while
+              // REINSTALLING up-to-date plugins retries those instead of finding
+              // nothing pending and reporting "already up to date".
+              <Button size="sm" disabled={busy} onClick={() => void run(false, pending === 0, true)}>
+                <ShieldCheck /> Install with administrator rights
+              </Button>
+            )}
+          </div>
+        </Notice>
       )}
 
       <PostInstallElevationNotice report={report} />

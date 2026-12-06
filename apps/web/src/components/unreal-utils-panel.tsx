@@ -422,7 +422,7 @@ export function UnrealUtilsPanel({
       footer={
         loadState === 'ready' && (
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={onClose}>
+            <Button variant="outline" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
             <Button disabled={busy || checked.size === 0} onClick={() => void onInstall()}>

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { PackageOpen } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, Checkbox, Input, Modal, Switch } from '@dth/ui'
+import { Button, Checkbox, Input, Modal, Notice, Switch } from '@dth/ui'
 import { pickZipPath } from '#/lib/desktop.ts'
 import { filledSections, sectionContentSummary } from '#/lib/fill-sections.ts'
 import {
@@ -353,11 +353,11 @@ function ImportCharacterWizard({
             ROM sections from the zip — unchecked keep “{target.name}”’s config
           </p>
           {forceAll && (
-            <p className="mb-1 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs">
+            <Notice tone="warning" size="sm" className="mb-1">
               The zip is a {zip.genesis} {zip.gender} character, this one is {target.genesis}{' '}
               {target.gender} — ROM definitions don’t mix across generations or genders, so the
               zip’s full ROM is imported.
-            </p>
+            </Notice>
           )}
           <ul className="space-y-1">
             {offered.map((section) => {
@@ -409,7 +409,7 @@ function ImportCharacterWizard({
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" disabled={busy} onClick={onClose}>
+        <Button variant="outline" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
         {/* Fire and forget on purpose — `busy`/`error` are the dialog's channel. */}
@@ -460,7 +460,7 @@ function ImportCreateDialog({
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" disabled={busy} onClick={onClose}>
+        <Button variant="outline" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
         {/* Fire and forget on purpose — `busy`/`error` are the dialog's channel. */}

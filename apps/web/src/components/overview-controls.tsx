@@ -204,7 +204,7 @@ export function SelectionBar({
     <div
       aria-hidden={!open}
       className={cn(
-        'fixed bottom-6 left-1/2 z-40 -translate-x-1/2 transition-[transform,opacity] duration-(--duration-base) ease-out',
+        'fixed bottom-6 left-1/2 z-40 -translate-x-1/2 transition-[transform,opacity] duration-(--duration-base) ease-out motion-reduce:transition-none',
         open
           ? 'translate-y-0 opacity-100'
           : 'pointer-events-none translate-y-[calc(100%+7rem)] opacity-0',
@@ -232,7 +232,7 @@ export function SelectionBar({
           <X /> Clear
         </Button>
         <Button
-          variant="destructive"
+          variant="outline-destructive"
           size="sm"
           className="rounded-full"
           onClick={onDelete}

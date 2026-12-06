@@ -18,7 +18,7 @@ The audit (`pnpm audit:design-system`, or the site's Audit page) scans product c
 
 - Durations are tokens: `--duration-fast` (160ms, hover and colour changes), `--duration-base` (300ms, overlays, panels, things changing place), `--duration-slow` (500ms, progress settling). In a class, `duration-(--duration-base)`, not `duration-300`. A bare `transition-colors` at Tailwind's default is fine on controls.
 - Motion says something changed. Nothing animates for decoration.
-- A new animation respects `prefers-reduced-motion`, and the state it shows still reads without the movement. Today only `task-retire`, `refresh-pulse` and `busy-bar-sweep` do; the scroll-driven header, the side panel slide and the scene pill transition are a known gap for the rework.
+- A new animation respects `prefers-reduced-motion`, and the state it shows still reads without the movement. The side panel, the scene footer, its pill reordering and the selection pill switch their motion off under it. The character header's scroll-driven collapse does not: it follows the scroll position rather than running on its own, and its end state is the layout.
 
 ## Icons
 

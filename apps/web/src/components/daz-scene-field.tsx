@@ -1670,7 +1670,7 @@ export function DazSceneField({
             {replaceOldBlock}
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" disabled={busy} onClick={() => setPendingAdd('')}>
+              <Button variant="outline" disabled={busy} onClick={() => setPendingAdd('')}>
                 Cancel
               </Button>
               <Button

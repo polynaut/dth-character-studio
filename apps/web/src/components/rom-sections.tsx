@@ -8,7 +8,7 @@ import { browseStart, parentDir } from '#/lib/path.ts'
 import { importPosesFromCsv } from '#/lib/rom/api.ts'
 import { morphKey } from '#/lib/rom/run-log.ts'
 
-import { Button, cn, InfoPopup, Input, Modal, OverrideMark, Pressable, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from '@dth/ui'
+import { Button, cn, InfoPopup, Input, Modal, Notice, OverrideMark, Pressable, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from '@dth/ui'
 import { CsvImportDialog } from '#/components/csv-import-dialog.tsx'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import { ScanCsvPickerDialog } from '#/components/scan-csv-picker-dialog.tsx'
@@ -658,10 +658,10 @@ export const RomSections = memo(function RomSections({
     <FigureNodeContext.Provider value={figureNode}>
     <div className="space-y-2">
       {!presetFrames && (
-        <div className="rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-warning">
+        <Notice tone="warning">
           Couldn't measure the preset ROM frame lengths from the pose assets, so absolute frame
           numbers are unavailable. Make sure the DTH release is scanned in Settings and reachable.
-        </div>
+        </Notice>
       )}
       {ROM_SECTIONS.map((section) => {
         const config = sections[section]
@@ -1187,7 +1187,7 @@ export const RomSections = memo(function RomSections({
             Nothing is saved until you save the character.
           </p>
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setClearRequest(null)}>
+            <Button variant="outline" onClick={() => setClearRequest(null)}>
               Cancel
             </Button>
             <Button variant="destructive" onClick={onClearConfirmed}>

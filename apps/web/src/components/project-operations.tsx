@@ -73,7 +73,7 @@ export function ProjectOperations({ project }: { project: ProjectInfo }) {
               generated Daz-script folder in your Daz library, and its entry in Recents.
             </p>
           </div>
-          <Button variant="destructive" onClick={() => setDeleteOpen(true)} disabled={deleting}>
+          <Button variant="outline-destructive" onClick={() => setDeleteOpen(true)} disabled={deleting}>
             <Trash2 /> Delete
           </Button>
         </div>

@@ -3,7 +3,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, PathChip, Pressable } from '@dth/ui'
+import { Button, InfoPopup, Notice, PathChip, Pressable } from '@dth/ui'
 import { clearProductScan, fetchProductScan } from '#/lib/rom/api.ts'
 import { openExternal } from '#/lib/desktop.ts'
 import { displayPath } from '#/lib/path.ts'
@@ -123,7 +123,7 @@ function CharacterProductsTabImpl({
         </h2>
 
         {!dimManifestsFolder.trim() && (
-          <p className="mb-3 rounded-md border border-warning-border bg-warning-subtle p-2 text-sm">
+          <Notice tone="warning" className="mb-3">
             No DAZ Install Manager manifests folder is set, so nothing is scanned — that folder is
             the product database a scan matches against.{' '}
             <Link to="/settings" className="underline">
@@ -131,7 +131,7 @@ function CharacterProductsTabImpl({
             </Link>
             ; the generated scripts then read as out of date, and once a save or Tools → Refresh
             assets has renewed them, every export run fills this page in.
-          </p>
+          </Notice>
         )}
 
         <p className="mb-2 text-sm text-muted-foreground">

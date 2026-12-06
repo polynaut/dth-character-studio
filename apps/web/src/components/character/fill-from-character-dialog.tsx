@@ -251,7 +251,7 @@ export function FillFromCharacterDialog({
             </div>
           )}
           <div className="flex">
-            <Button variant="ghost" onClick={onClose}>
+            <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
           </div>

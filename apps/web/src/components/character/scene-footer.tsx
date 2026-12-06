@@ -109,7 +109,7 @@ export function SceneFooter({
       // aria-hidden subtree. inert removes them from focus + the a11y tree.
       inert={!show}
       className={cn(
-        'footer-3d fixed inset-x-0 bottom-0 z-20 backdrop-blur transition-transform duration-(--duration-fast) ease-out',
+        'footer-3d fixed inset-x-0 bottom-0 z-20 backdrop-blur transition-transform duration-(--duration-fast) ease-out motion-reduce:transition-none',
         show ? 'translate-y-0' : 'pointer-events-none translate-y-full',
       )}
     >
@@ -221,7 +221,7 @@ export function SceneFooter({
         {(fade.left || fade.right) && (
           <div className="flex shrink-0 items-center gap-1">
             <Pressable
-              aria-label="Scroll scenes left"
+              aria-label="Scroll scenes left" title="Scroll scenes left"
               disabled={!fade.left}
               onClick={() => pageRail(-1)}
               className="flex size-8 items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
@@ -229,7 +229,7 @@ export function SceneFooter({
               <ChevronLeft className="size-4" />
             </Pressable>
             <Pressable
-              aria-label="Scroll scenes right"
+              aria-label="Scroll scenes right" title="Scroll scenes right"
               disabled={!fade.right}
               onClick={() => pageRail(1)}
               className="flex size-8 items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"

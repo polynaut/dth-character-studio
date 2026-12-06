@@ -1,6 +1,6 @@
-import { AlertTriangle, Loader2, Pencil, RefreshCw } from 'lucide-react'
+import { Loader2, Pencil, RefreshCw } from 'lucide-react'
 
-import { Button, InfoPopup, PathChip } from '@dth/ui'
+import { Button, InfoPopup, Notice, PathChip } from '@dth/ui'
 import { InstallCard } from '#/components/settings/install-card.tsx'
 import { displayPath } from '#/lib/path.ts'
 import houdiniLogo from '#/assets/houdini-logo.svg'
@@ -132,10 +132,8 @@ export function HoudiniInstallSection({
       )}
 
       {activeMissing && (
-        <p className="flex items-start gap-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-sm text-warning">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <span>
-            The Houdini these paths came from isn&apos;t on this machine any more. They still
+        <Notice tone="warning">
+          The Houdini these paths came from isn&apos;t on this machine any more. They still
             point at what it had — activate one above, or set them manually.
             {replacement && (
               <>
@@ -152,8 +150,7 @@ export function HoudiniInstallSection({
                 </Button>
               </>
             )}
-          </span>
-        </p>
+        </Notice>
       )}
 
       {activeKey !== '' && derived && (

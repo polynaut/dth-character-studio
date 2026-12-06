@@ -182,7 +182,7 @@ export function DetectedFilesWizard({
             <Button
               variant="outline"
               size="sm"
-              aria-label="Previous file"
+              aria-label="Previous file" title="Previous file"
               disabled={busy || page === 0}
               onClick={() => setIdx(page - 1)}
             >
@@ -191,7 +191,7 @@ export function DetectedFilesWizard({
             <Button
               variant="outline"
               size="sm"
-              aria-label="Next file"
+              aria-label="Next file" title="Next file"
               disabled={busy || page === items.length - 1}
               onClick={() => setIdx(page + 1)}
             >

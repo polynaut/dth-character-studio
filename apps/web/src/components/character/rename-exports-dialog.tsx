@@ -1,6 +1,6 @@
-import { AlertTriangle, FolderOpen, Trash2 } from 'lucide-react'
+import { FolderOpen, Trash2 } from 'lucide-react'
 
-import { Button, Modal } from '@dth/ui'
+import { Button, Modal, Notice } from '@dth/ui'
 import { formatBytes } from '#/lib/rom/rename-exports.ts'
 
 import type { CharacterRenameImpact } from '#/lib/rom/api.ts'
@@ -115,14 +115,11 @@ export function RenameExportsDialog({
             ))}
           </ul>
           {impact.houdiniBlocked && (
-            <p className="flex gap-2 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
-              <span>
-                <strong className="font-medium">They can’t be repointed right now:</strong>{' '}
+            <Notice tone="warning" size="sm">
+              <strong className="font-medium">They can’t be repointed right now:</strong>{' '}
                 {impact.houdiniBlocked} You can still rename — the projects will keep importing the
                 old export set until you repoint them by hand.
-              </span>
-            </p>
+            </Notice>
           )}
         </div>
       )}
@@ -131,7 +128,7 @@ export function RenameExportsDialog({
         exported files go.
       </p>
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
         <Button variant="destructive" onClick={onConfirm}>

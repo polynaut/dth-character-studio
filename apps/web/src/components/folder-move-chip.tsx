@@ -129,7 +129,7 @@ export function FolderMoveChip({
             {busy ? 'Moving…' : 'Move'}
           </Button>
           <Button
-            variant="outline-destructive"
+            variant="outline"
             size="sm"
             disabled={busy}
             onClick={() => setDraft(null)}

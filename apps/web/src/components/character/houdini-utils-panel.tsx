@@ -19,6 +19,7 @@ import {
   InfoPopup,
   Label,
   Modal,
+  Notice,
   Pressable,
   Select,
   SelectContent,
@@ -1700,10 +1701,8 @@ export function HoudiniUtilsPanel({
                   lives — a disabled button whose cause is only in a tooltip is
                   a dead end. */}
               {uvStarvedMaterials.length > 0 && (
-                <p className="mt-2 flex items-start gap-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs text-warning">
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  <span>
-                    <strong>
+                <Notice tone="warning" size="sm" className="mt-2">
+                  <strong>
                       {uvStarvedMaterials.map((s) => s.displayName).join(', ')}
                     </strong>{' '}
                     {uvStarvedMaterials.length === 1 ? 'reads' : 'read'}{' '}
@@ -1711,16 +1710,13 @@ export function HoudiniUtilsPanel({
                     which only a UV channel produces. Without <strong>UV channels</strong> those
                     bakers would land pointing at a UV nothing at the target creates — tick it, or
                     deselect the material. Transfer stays disabled until then.
-                  </span>
-                </p>
+                </Notice>
               )}
               {/* Stated where the target list is, since deselecting a target is
                   one of the two ways out. */}
               {mismatchedTargets.length > 0 && (
-                <p className="mt-2 flex items-start gap-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs text-warning">
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  <span>
-                    <strong>
+                <Notice tone="warning" size="sm" className="mt-2">
+                  <strong>
                       {mismatchedTargets
                         .map((t) => labelFor(t.hipPath, t.nodePath))
                         .join(', ')}
@@ -1731,8 +1727,7 @@ export function HoudiniUtilsPanel({
                     would name surfaces that aren&apos;t there and every baker would bake
                     nothing. Deselect {mismatchedTargets.length === 1 ? 'it' : 'them'}, or pick a
                     source built from the same figure. Transfer stays disabled until then.
-                  </span>
-                </p>
+                </Notice>
               )}
               {kind === 'material' && !sections.has('materials') && sections.has('bakers') && (
                 <p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
@@ -1907,15 +1902,12 @@ export function HoudiniUtilsPanel({
           {/* The one case where a copy is still worth its 8 MB. Stated loudly,
               because removing it is the point of no return for that project. */}
           {unresolved.size > 0 && (
-            <p className="flex items-start gap-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs text-warning">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-              <span>
-                <strong>{unresolved.size}</strong> run{unresolved.size === 1 ? '' : 's'} failed
+            <Notice tone="warning" size="sm">
+              <strong>{unresolved.size}</strong> run{unresolved.size === 1 ? '' : 's'} failed
                 and {unresolved.size === 1 ? 'has' : 'have'} not been undone. Removing{' '}
                 {unresolved.size === 1 ? 'that copy' : 'those copies'} throws away the only way
                 back — keep them if you still want the option.
-              </span>
-            </p>
+            </Notice>
           )}
 
           <p className="text-xs text-muted-foreground">
@@ -1925,7 +1917,7 @@ export function HoudiniUtilsPanel({
           </p>
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={discarding} onClick={() => setCleanupOpen(false)}>
+            <Button variant="outline" disabled={discarding} onClick={() => setCleanupOpen(false)}>
               Cancel
             </Button>
             <Button
@@ -2013,7 +2005,7 @@ export function HoudiniUtilsPanel({
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setDefaultsOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setDefaultsOpen(false)}>
               Cancel
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void runDefaults(true)}>
@@ -2069,7 +2061,7 @@ export function HoudiniUtilsPanel({
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setRefreshOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setRefreshOpen(false)}>
               Cancel
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void runRefresh(true)}>
@@ -2124,7 +2116,7 @@ export function HoudiniUtilsPanel({
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setPrefillOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setPrefillOpen(false)}>
               Cancel
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void runPrefill(true)}>
@@ -2224,7 +2216,7 @@ export function HoudiniUtilsPanel({
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setRepathOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setRepathOpen(false)}>
               Cancel
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void runRepath(true)}>
@@ -2350,7 +2342,7 @@ export function HoudiniUtilsPanel({
           {report && <TransferReport report={report} labelFor={labelFor} restore={restore} />}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setConfirmOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setConfirmOpen(false)}>
               Cancel
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void run(true)}>

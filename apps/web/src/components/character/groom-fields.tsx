@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 
-import { Button, InfoPopup, MultiSelect, OverrideMark, cn, overrideLabelClass, useRefetchOnFocus } from '@dth/ui'
+import { Button, cn, InfoPopup, MultiSelect, Notice, overrideLabelClass, OverrideMark, useRefetchOnFocus } from '@dth/ui'
 import { groomBadge, groomPillClass } from '#/components/character/groom-kind.tsx'
 import { autoExportHair, detectedHairLabels, groomCandidates, hairDrift } from '#/lib/groom-detect.ts'
 import { watchPaths } from '#/lib/fs-watch.ts'
@@ -230,12 +230,12 @@ export function GroomFields({
         )}
       </div>
       {exporterTooOld && (
-        <p className="mb-3 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <Notice tone="error" className="mb-3">
           Your installed DTH Exporter Plugin is <strong>{exporterVersion}</strong> — hair
           exclusion needs <strong>{MIN_GROOM_EXPORTER_VERSION}+</strong> (it unparents the hidden
           hair so it stays out of the FBX). Update the plugin in Settings, or this character's
           export will bake the hair into the FBX.
-        </p>
+        </Notice>
       )}
       {!selectedScene ? (
         <p className="text-sm text-muted-foreground">Link a Daz scene to define its hair items.</p>

@@ -268,7 +268,7 @@ export function ScanCsvPickerDialog({
               </p>
             )}
             <div className="mt-2 flex justify-end">
-              <Button variant="ghost" size="sm" onClick={() => void cancelScan()}>
+              <Button variant="outline" size="sm" onClick={() => void cancelScan()}>
                 Cancel scan
               </Button>
             </div>
@@ -347,7 +347,7 @@ export function ScanCsvPickerDialog({
         </ul>
       )}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={dismiss}>
+        <Button variant="outline" onClick={dismiss}>
           Cancel
         </Button>
         {/* Same action as the picker: drop a hand-curated CSV straight on it. */}

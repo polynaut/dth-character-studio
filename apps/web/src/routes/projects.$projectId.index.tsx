@@ -23,6 +23,7 @@ import {
   TabsTrigger,
   Tag,
   tallPathChipClass,
+  Notice,
 } from '@dth/ui'
 import { LANDSCAPE_LIFT, Portrait } from '#/components/portrait.tsx'
 import { ScenePreview } from '#/components/scene-preview.tsx'
@@ -695,7 +696,7 @@ function ProjectCharactersPage() {
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          aria-label="Reset the ROM prefill"
+                          aria-label="Reset the ROM prefill" title="Reset the ROM prefill"
                           onClick={() => setPrefill(null)}
                         >
                           <X />
@@ -835,16 +836,16 @@ function ProjectCharactersPage() {
         </TabsContent>
         <TabsContent value="characters">
           {scanProblems.length > 0 && (
-            <div
-              role="alert"
-              className="mb-4 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm"
-            >
-              <p className="font-medium">
-                {scanProblems.length === 1
+            <Notice
+              tone="warning"
+              className="mb-4"
+              title={
+                scanProblems.length === 1
                   ? '1 character file could not be read and is not shown:'
-                  : `${scanProblems.length} character files could not be read and are not shown:`}
-              </p>
-              <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                  : `${scanProblems.length} character files could not be read and are not shown:`
+              }
+            >
+              <ul className="space-y-0.5">
                 {scanProblems.map((p) => {
                   const folder = dirOf(p.path)
                   // A problem file directly at the characters root owns no
@@ -870,22 +871,7 @@ function ProjectCharactersPage() {
                   )
                 })}
               </ul>
-              {scanProblems.some((p) => p.tooNew) && (
-                <p className="mt-2">
-                  Saved by a newer build — update the app to open{' '}
-                  {scanProblems.filter((p) => p.tooNew).length === 1 ? 'it' : 'them'}, or{' '}
-                  <Link
-                    to="/tools"
-                    search={{ tab: 'refresh' }}
-                    className="font-medium text-primary underline underline-offset-2"
-                  >
-                    Refresh assets
-                  </Link>{' '}
-                  can reset {scanProblems.filter((p) => p.tooNew).length === 1 ? 'it' : 'them'} to
-                  this version (dropping the newer fields).
-                </p>
-              )}
-            </div>
+            </Notice>
           )}
           {characters.length === 0 ? (
             <div className="flex flex-col items-start gap-4">

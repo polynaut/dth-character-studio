@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 
-import { Button } from '@dth/ui'
+import { Button, Notice } from '@dth/ui'
 
 /**
  * The non-modal notice for new files found in the character's folder — never a
@@ -25,19 +25,21 @@ export function DetectedFilesBanner({
     houdini > 0 ? `${houdini} new Houdini project${houdini === 1 ? '' : 's'}` : '',
   ].filter(Boolean)
   return (
-    <div className="mb-6 flex items-center gap-3 rounded-lg border border-info-border bg-info-subtle p-3 text-sm">
-      <span aria-hidden className="text-info">
-        ✦
-      </span>
-      <span className="flex-1">
-        {parts.join(' and ')} found in this character&apos;s folder.
-      </span>
-      <Button size="sm" onClick={onReview}>
-        Review
-      </Button>
-      <Button size="sm" variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
-        <X className="size-4" />
-      </Button>
-    </div>
+    <Notice
+      tone="info"
+      className="mb-6"
+      action={
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={onReview}>
+            Review
+          </Button>
+          <Button size="sm" variant="ghost" aria-label="Dismiss" title="Dismiss" onClick={onDismiss}>
+            <X className="size-4" />
+          </Button>
+        </div>
+      }
+    >
+      {parts.join(' and ')} found in this character&apos;s folder.
+    </Notice>
   )
 }

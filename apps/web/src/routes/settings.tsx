@@ -10,6 +10,7 @@ import {
   InfoPopup,
   Input,
   Label,
+  Notice,
   PathChip,
   Select,
   SelectContent,
@@ -177,7 +178,7 @@ function ExtraDimManifestsFolders({
         type="button"
         variant="outline"
         size="sm"
-        className="mt-2 border-dashed text-muted-foreground"
+        className="mt-2"
         onClick={() => onChange([...folders, ''])}
       >
         <Plus /> Add another manifests folder
@@ -1113,13 +1114,13 @@ function SettingsPage() {
                 onChange={(version) => setSettings((s) => ({ ...s, currentDthVersion: version }))}
               />
               {pinnedMissing && (
-                <div className="mt-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-warning">
+                <Notice tone="warning" className="mt-2">
                   Pinned version {pinnedMissing.missing} is missing —{' '}
                   {pinnedMissing.using
                     ? `using ${pinnedMissing.using}`
                     : 'using the newest available release'}
                   . Pick a version and Save to re-pin.
-                </div>
+                </Notice>
               )}
             </div>
 
@@ -1395,7 +1396,7 @@ function SettingsPage() {
               {!houdiniDerived && (
                 <Button
                   variant="outline"
-                  className="w-full justify-start border-dashed text-muted-foreground"
+                  className="w-full justify-start"
                   onClick={() =>
                     setSettings((s) => ({
                       ...s,

@@ -13,6 +13,7 @@ import {
   Button,
   InfoPopup,
   Label,
+  Notice,
   Select,
   SelectContent,
   SelectItem,
@@ -1015,7 +1016,7 @@ export function DthExportPanel({
       // the old 85vh modal never had to worry about.
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" disabled={busy} onClick={onClose}>
+          <Button variant="outline" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <Button
@@ -1304,45 +1305,49 @@ export function DthExportPanel({
           <RunnerGateNotice gate={runner} />
         )}
         {noRomChecked.length > 0 && (
-          <div className="space-y-1 rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm">
-            <p>
-              <strong>Export only</strong> exports the saved ROM animation of each scene, and{' '}
-              {noRomChecked.length === 1 ? 'one selected scene has none' : `${noRomChecked.length} selected scenes have none`}{' '}
-              yet:
-            </p>
-            <ul className="list-inside list-disc text-muted-foreground">
-              {noRomChecked.map((row) => (
-                <li key={normalizeSceneKey(row.scenePath)}>
-                  {(row.scenePath.split(/[\\/]/).pop() ?? row.scenePath).replace(/\.[^./\\]+$/, '')}
-                </li>
-              ))}
-            </ul>
-            <p className="text-muted-foreground">
-              Run <strong>ROM + Export</strong> or <strong>ROM only</strong> for{' '}
-              {noRomChecked.length === 1 ? 'it' : 'them'} first, or unselect{' '}
-              {noRomChecked.length === 1 ? 'it' : 'them'}.
-            </p>
-          </div>
+          <Notice tone="error">
+            <div className="space-y-1">
+              <p>
+                <strong>Export only</strong> exports the saved ROM animation of each scene, and{' '}
+                {noRomChecked.length === 1 ? 'one selected scene has none' : `${noRomChecked.length} selected scenes have none`}{' '}
+                yet:
+              </p>
+              <ul className="list-inside list-disc text-muted-foreground">
+                {noRomChecked.map((row) => (
+                  <li key={normalizeSceneKey(row.scenePath)}>
+                    {(row.scenePath.split(/[\\/]/).pop() ?? row.scenePath).replace(/\.[^./\\]+$/, '')}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-muted-foreground">
+                Run <strong>ROM + Export</strong> or <strong>ROM only</strong> for{' '}
+                {noRomChecked.length === 1 ? 'it' : 'them'} first, or unselect{' '}
+                {noRomChecked.length === 1 ? 'it' : 'them'}.
+              </p>
+            </div>
+          </Notice>
         )}
         {noExportChecked.length > 0 && (
-          <div className="space-y-1 rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm">
-            <p>
-              <strong>Skip Daz</strong> relies on each scene&apos;s last Daz export, and{' '}
-              {noExportChecked.length === 1 ? 'one selected scene has none' : `${noExportChecked.length} selected scenes have none`}{' '}
-              on disk:
-            </p>
-            <ul className="list-inside list-disc text-muted-foreground">
-              {noExportChecked.map((row) => (
-                <li key={normalizeSceneKey(row.scenePath)}>
-                  {(row.scenePath.split(/[\\/]/).pop() ?? row.scenePath).replace(/\.[^./\\]+$/, '')}
-                </li>
-              ))}
-            </ul>
-            <p className="text-muted-foreground">
-              Run <strong>ROM + Export</strong> for {noExportChecked.length === 1 ? 'it' : 'them'}{' '}
-              first, or unselect {noExportChecked.length === 1 ? 'it' : 'them'}.
-            </p>
-          </div>
+          <Notice tone="error">
+            <div className="space-y-1">
+              <p>
+                <strong>Skip Daz</strong> relies on each scene&apos;s last Daz export, and{' '}
+                {noExportChecked.length === 1 ? 'one selected scene has none' : `${noExportChecked.length} selected scenes have none`}{' '}
+                on disk:
+              </p>
+              <ul className="list-inside list-disc text-muted-foreground">
+                {noExportChecked.map((row) => (
+                  <li key={normalizeSceneKey(row.scenePath)}>
+                    {(row.scenePath.split(/[\\/]/).pop() ?? row.scenePath).replace(/\.[^./\\]+$/, '')}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-muted-foreground">
+                Run <strong>ROM + Export</strong> for {noExportChecked.length === 1 ? 'it' : 'them'}{' '}
+                first, or unselect {noExportChecked.length === 1 ? 'it' : 'them'}.
+              </p>
+            </div>
+          </Notice>
         )}
       </div>
       <MultipleDazModal open={multiDaz} onClose={() => setMultiDaz(false)} />

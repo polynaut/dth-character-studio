@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button } from '@dth/ui'
+import { Button, Notice } from '@dth/ui'
 import { isElevatedSession, relaunchDeelevated } from '#/lib/rom/api.ts'
 
 import type { InstallReport } from '#/lib/rom/api.ts'
@@ -39,14 +39,16 @@ export function PostInstallElevationNotice({ report }: { report: InstallReport |
     }
   }
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-info-border bg-info-subtle p-3 text-sm">
-      <span className="flex-1">
-        Installed — but the studio is running as administrator, and Windows silently blocks
-        drag-and-drop into an elevated window. Restart normally to get it back.
-      </span>
-      <Button size="sm" disabled={busy} onClick={() => void restart()}>
-        <RefreshCw /> {busy ? 'Restarting…' : 'Restart normally'}
-      </Button>
-    </div>
+    <Notice
+      tone="info"
+      action={
+        <Button size="sm" disabled={busy} onClick={() => void restart()}>
+          <RefreshCw /> {busy ? 'Restarting…' : 'Restart normally'}
+        </Button>
+      }
+    >
+      Installed — but the studio is running as administrator, and Windows silently blocks
+      drag-and-drop into an elevated window. Restart normally to get it back.
+    </Notice>
   )
 }

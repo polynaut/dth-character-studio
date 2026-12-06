@@ -1,6 +1,6 @@
-import { AlertTriangle, Loader2, RefreshCw, Pencil } from 'lucide-react'
+import { Loader2, RefreshCw, Pencil } from 'lucide-react'
 
-import { Button, InfoPopup, PathChip, Switch } from '@dth/ui'
+import { Button, InfoPopup, Notice, PathChip, Switch } from '@dth/ui'
 import { InstallCard } from '#/components/settings/install-card.tsx'
 import { displayPath } from '#/lib/path.ts'
 import { exportOnlyCandidateKeys } from '#/lib/daz-install.ts'
@@ -197,13 +197,10 @@ export function DazInstallSection({
       )}
 
       {activeMissing && (
-        <p className="flex items-start gap-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-sm text-warning">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <span>
-            The installation these paths came from isn&apos;t on this machine any more. They are
+        <Notice tone="warning">
+          The installation these paths came from isn&apos;t on this machine any more. They are
             still set to what it had — activate one above, or set them manually.
-          </span>
-        </p>
+        </Notice>
       )}
 
       {/* The flag outliving its installation is the one state the switches
@@ -211,23 +208,17 @@ export function DazInstallSection({
           is silent and total: every export would launch a folder that isn't
           there. So it gets its own row, and its own way out. */}
       {exportMissing && (
-        <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-sm text-warning">
-          <p className="flex min-w-0 flex-1 items-start gap-1.5">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <span>
-              Export batches are still pointed at an installation this machine no longer lists,
-              so they have nowhere to start. Send them back to the active installation.
-            </span>
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busyKey !== ''}
-            onClick={() => onExportOnly('')}
-          >
-            Use the active installation
-          </Button>
-        </div>
+        <Notice
+          tone="warning"
+          action={
+            <Button variant="outline" size="sm" disabled={busyKey !== ''} onClick={() => onExportOnly('')}>
+              Use the active installation
+            </Button>
+          }
+        >
+          Export batches are still pointed at an installation this machine no longer lists, so
+          they have nowhere to start. Send them back to the active installation.
+        </Notice>
       )}
 
       {activeKey !== '' && derived && (

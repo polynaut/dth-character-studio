@@ -90,7 +90,7 @@ export function KeyedListEditor<T>({
               variant="outline-destructive"
               size="icon"
               className="shrink-0"
-              aria-label={removeLabel}
+              aria-label={removeLabel} title={removeLabel}
               onClick={() => removeAt(index)}
             >
               <Trash2 className="size-3.5" />

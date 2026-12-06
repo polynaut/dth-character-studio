@@ -293,7 +293,7 @@ export function HousekeepingSection() {
                   </Button>
                 </>
               ) : (
-                <Button variant="destructive" onClick={() => void onAskClear()}>
+                <Button variant="outline-destructive" onClick={() => void onAskClear()}>
                   <Trash2 /> Delete job file
                 </Button>
               )}

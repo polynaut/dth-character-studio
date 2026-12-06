@@ -1,7 +1,7 @@
 import { useMatchRoute, useNavigate } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 
-import { Button } from '@dth/ui'
+import { Button, Notice } from '@dth/ui'
 import { useProjectDetectedFiles } from '#/lib/use-project-detected-files.ts'
 
 /**
@@ -46,31 +46,33 @@ export function ProjectDetectedFilesBanner() {
         : `${names[0]} and ${names.length - 1} others`
 
   return (
-    <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-info-border bg-info-subtle p-3 text-sm">
-      <span aria-hidden className="text-info">
-        ✦
-      </span>
-      <span className="flex-1">
-        {files} new file{files === 1 ? '' : 's'} in {who}
+    <Notice
+      tone="info"
+      className="mx-4 mt-4"
+      action={
+        <div className="flex items-center gap-2">
+          {/* One character: straight there. Several: the first, and the banner
+              comes back for the rest once that one is dealt with. */}
+          <Button
+            size="sm"
+            disabled={!projectId}
+            onClick={() =>
+              void navigate({
+                to: '/projects/$projectId/characters/$characterId',
+                params: { projectId, characterId: others[0]?.characterId ?? '' },
+              })
+            }
+          >
+            Open {others[0]?.characterName}
+          </Button>
+          <Button size="sm" variant="ghost" aria-label="Dismiss" title="Dismiss" onClick={dismiss}>
+            <X className="size-4" />
+          </Button>
+        </div>
+      }
+    >
+      {files} new file{files === 1 ? '' : 's'} in {who}
         {names.length === 1 ? "'s" : ''} folder{names.length === 1 ? '' : 's'}.
-      </span>
-      {/* One character: straight there. Several: the first, and the banner
-          comes back for the rest once that one is dealt with. */}
-      <Button
-        size="sm"
-        disabled={!projectId}
-        onClick={() =>
-          void navigate({
-            to: '/projects/$projectId/characters/$characterId',
-            params: { projectId, characterId: others[0]?.characterId ?? '' },
-          })
-        }
-      >
-        Open {others[0]?.characterName}
-      </Button>
-      <Button size="sm" variant="ghost" aria-label="Dismiss" onClick={dismiss}>
-        <X className="size-4" />
-      </Button>
-    </div>
+    </Notice>
   )
 }

@@ -1,4 +1,4 @@
-import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dth/ui'
+import { Label, Notice, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dth/ui'
 
 import type { DthReleaseInfo } from '#/lib/rom/api.ts'
 
@@ -65,9 +65,9 @@ export function ReleasePicker({
           </SelectContent>
         </Select>
         {selected?.kind === 'zip' ? (
-          <div className="mt-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-warning">
+          <Notice tone="warning" className="mt-2">
             Extract the release zip first and select folders only.
-          </div>
+          </Notice>
         ) : (
           <p className="mt-1 text-xs text-muted-foreground">
             {releases.releases.length} release{releases.releases.length === 1 ? '' : 's'} found. New

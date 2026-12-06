@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 
-import { InfoPopup, Tabs, TabsList, TabsTrigger, useRefetchOnFocus } from '@dth/ui'
+import { InfoPopup, Notice, Tabs, TabsList, TabsTrigger, useRefetchOnFocus } from '@dth/ui'
 import { GuideLink } from '#/components/guide-link.tsx'
 import {
   fetchCharacter,
@@ -597,15 +597,10 @@ function CharacterPage({ onImportRemount }: { onImportRemount: () => void }) {
         />
       )}
       {!sceneLinked && (
-        <div className="mb-6 flex items-center gap-3 rounded-lg border border-warning-border bg-warning-subtle p-3 text-sm">
-          <span aria-hidden className="text-warning">
-            ⚠
-          </span>
-          <span>
-            No primary Daz scene linked yet — the editor is locked. Save your scene into the
+        <Notice tone="warning" className="mb-6">
+          No primary Daz scene linked yet — the editor is locked. Save your scene into the
             character&apos;s scenes folder and link it below to unlock everything.
-          </span>
-        </div>
+        </Notice>
       )}
       <section className="mb-8 rounded-lg border bg-card p-5 pt-7">
         {/* Wide scenes column beside a narrow identity sidebar. */}

@@ -162,7 +162,7 @@ export function CharacterOperationsSection({
           >
             <PaintBucket /> Fill from character
           </Button>
-          <Button variant="destructive" onClick={() => setDeleteOpen(true)} disabled={deleting}>
+          <Button variant="outline-destructive" onClick={() => setDeleteOpen(true)} disabled={deleting}>
             <Trash2 /> Delete
           </Button>
         </div>

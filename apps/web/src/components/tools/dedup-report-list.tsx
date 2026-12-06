@@ -1,4 +1,4 @@
-import { Button, InfoPopup, PathChip, Pressable } from '@dth/ui'
+import { Button, InfoPopup, Notice, PathChip, Pressable } from '@dth/ui'
 import { ReportClose } from '#/components/install-controls.tsx'
 import { displayPath } from '#/lib/path.ts'
 
@@ -99,7 +99,7 @@ export function DedupReportList({
       )}
 
       {report.errors.length > 0 && (
-        <div className="rounded-md border border-destructive-border bg-destructive-subtle p-2">
+        <Notice tone="error" size="sm">
           <p className="mb-1 text-xs font-medium text-destructive-text">
             {report.errors.length} problem{report.errors.length === 1 ? '' : 's'} during the{' '}
             {report.dryRun ? 'scan' : 'apply'}
@@ -111,7 +111,7 @@ export function DedupReportList({
               </li>
             ))}
           </ul>
-        </div>
+        </Notice>
       )}
 
       {report.duplicates.length > 0 && (
