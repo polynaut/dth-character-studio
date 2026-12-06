@@ -29,6 +29,7 @@ pnpm --filter @dth/web smoke  # Playwright browser smoke — the real SPA agains
 pnpm -r typecheck        # tsc --noEmit across packages
 pnpm design-system       # kit + screens catalog → http://localhost:4334 (dev only)
 pnpm check:design-system # every demo and screen must render without errors
+pnpm audit:design-system # the site's Audit page (remaining drift) as text; --json, or path fragments
 pnpm lint                # oxlint (type-aware) — the CI lint gate; `pnpm lint:fix` autofixes
 pnpm generate-routes     # regenerate apps/web/src/routeTree.gen.ts (tsr generate)
 pnpm changeset           # add a changeset (required on every feature PR; see Releases)

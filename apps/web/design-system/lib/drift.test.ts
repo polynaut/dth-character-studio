@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scanDrift } from './drift'
+import { auditDrift, isProductSource, scanDrift } from './drift'
 
 const hits = (src: string) => scanDrift({ 'a.tsx': src }).map((h) => h.kind)
 
@@ -33,6 +33,14 @@ describe('scanDrift', () => {
       line: 2,
       match: 'text-red-500',
     })
+  })
+  it('audits product sources, and leaves raw controls to the kit', () => {
+    expect(['a.tsx', 'a.demo.tsx', 'a.screens.tsx', 'a.test.tsx'].filter(isProductSource)).toEqual(['a.tsx'])
+    const files = { 'packages/ui/src/button.tsx': '<button bg-red-500', 'apps/web/src/a.tsx': '<button' }
+    expect(auditDrift(files).map((h) => `${h.file} ${h.kind}`)).toEqual([
+      'apps/web/src/a.tsx raw-control',
+      'packages/ui/src/button.tsx palette',
+    ])
   })
   it('counts every hit on a line', () => {
     expect(hits('border-red-500 bg-slate-800/60')).toEqual(['palette', 'palette'])

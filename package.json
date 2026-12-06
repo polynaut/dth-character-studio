@@ -28,7 +28,8 @@
     "changeset": "changeset",
     "version-packages": "changeset version && node scripts/dedupe-changelogs.mjs && pnpm install --lockfile-only",
     "design-system": "pnpm --filter @dth/web design-system",
-    "check:design-system": "pnpm --filter @dth/web check:design-system"
+    "check:design-system": "pnpm --filter @dth/web check:design-system",
+    "audit:design-system": "pnpm --filter @dth/web audit:design-system"
   },
   "devDependencies": {
     "@changesets/changelog-github": "^1.0.1",

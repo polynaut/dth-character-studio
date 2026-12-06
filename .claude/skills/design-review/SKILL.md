@@ -21,7 +21,7 @@ Judge the change against the kit rules (`packages/ui/README.md`), the patterns (
 
 `pnpm design-system`, then each touched screen and demo.
 
-- **Tokens**: no palette classes, no arbitrary colour values, no hex in the diff. The Audit page shows the same scan for the whole app; a file the change touches shouldn't gain entries.
+- **Tokens**: no palette classes, no arbitrary colour values, no hex in the diff. The Audit page shows the same scan for the whole app; a file the change touches shouldn't gain entries (`pnpm audit:design-system <path fragment>` lists a file's hits with line numbers).
 - **Components**: built from `@dth/ui`; no new local button, field or card that duplicates one, no raw `<button>` or `<input>`. A near-duplicate is a finding.
 - **Buttons**: one primary per area; Cancel, Discard and add actions are `outline`; `destructive` only on the final confirmation; Cancel first in the footer row, left of the primary.
 - **Status**: `StatusIndicator` or `Notice`, not a coloured `<p>`. `ToolCard` `attention` is paired with one of them.

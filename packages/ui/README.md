@@ -2,7 +2,7 @@
 
 The kit: primitives and presentational components every screen is built from. The catalog is the design system site in `apps/web/design-system` (`pnpm design-system`, http://localhost:4334).
 
-The app has not been migrated to these rules yet. Existing screens still have drift (palette colours, arbitrary colour values, raw controls, one-off durations), listed on the site's Audit page; that list is the worklist for the rework. Nothing in CI blocks hardcoded colours yet; a gate comes at the end of the rework. Until then these rules are followed by hand, and new code follows them.
+The app has not been migrated to these rules yet. Existing screens still have drift (palette colours, arbitrary colour values, raw controls, one-off durations), listed on the site's Audit page and by `pnpm audit:design-system`; that list is the worklist for the rework. Nothing in CI blocks hardcoded colours yet; a gate comes at the end of the rework. Until then these rules are followed by hand, and new code follows them.
 
 ## Tokens
 

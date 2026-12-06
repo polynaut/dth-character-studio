@@ -23,7 +23,8 @@
     "typecheck": "tsc --noEmit",
     "clips": "playwright test --config playwright.clips.config.ts",
     "design-system": "vite --config design-system/vite.config.ts --strictPort",
-    "check:design-system": "playwright test --config playwright.design-system.config.ts"
+    "check:design-system": "playwright test --config playwright.design-system.config.ts",
+    "audit:design-system": "node design-system/audit.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

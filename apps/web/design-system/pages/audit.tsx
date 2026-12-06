@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 
-import { scanDrift, type Drift } from '../lib/drift.ts'
+import { auditDrift, DRIFT_KINDS as KINDS, type Drift } from '../lib/drift.ts'
 import { loadSources } from '../lib/sources.ts'
 import { s, Title } from '../lib/ui.tsx'
 
-const KINDS: Drift['kind'][] = ['palette', 'arbitrary', 'hex', 'raw-control', 'duration']
 const LABEL: Record<Drift['kind'], string> = {
   palette: 'Palette colors',
   arbitrary: 'Arbitrary values',
@@ -16,10 +15,7 @@ const LABEL: Record<Drift['kind'], string> = {
 export function Audit() {
   const [hits, setHits] = useState<Drift[]>()
   useEffect(() => {
-    // The kit is where raw controls belong: its primitives wrap them.
-    void loadSources().then((files) =>
-      setHits(scanDrift(files).filter((h) => !(h.kind === 'raw-control' && h.file.startsWith('packages/ui/')))),
-    )
+    void loadSources().then((files) => setHits(auditDrift(files)))
   }, [])
   if (!hits) return <Title>Scanning…</Title>
   const byFile = new Map<string, Drift[]>()

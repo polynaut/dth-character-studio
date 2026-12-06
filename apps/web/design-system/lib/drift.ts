@@ -1,9 +1,14 @@
+export const DRIFT_KINDS = ['palette', 'arbitrary', 'hex', 'raw-control', 'duration'] as const
+
 export type Drift = {
   file: string
   line: number
-  kind: 'palette' | 'arbitrary' | 'hex' | 'raw-control' | 'duration'
+  kind: (typeof DRIFT_KINDS)[number]
   match: string
 }
+
+// Demos, screens and tests are fixtures, not product code.
+export const isProductSource = (path: string) => !/\.(demo|screens|test)\.tsx$/.test(path)
 
 const PALETTE =
   /(?<![\w-])(?:text|bg|border|ring|fill|stroke|from|to|via|divide|outline|decoration|shadow)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}|white|black)(?:\/\d+)?(?![\w-])/g
@@ -45,4 +50,10 @@ export function scanDrift(files: Record<string, string>): Drift[] {
     })
   }
   return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
+}
+
+/** The audit list, shared by the Audit page and `pnpm audit:design-system`. */
+export function auditDrift(files: Record<string, string>): Drift[] {
+  // The kit is where raw controls belong: its primitives wrap them.
+  return scanDrift(files).filter((h) => !(h.kind === 'raw-control' && h.file.startsWith('packages/ui/')))
 }

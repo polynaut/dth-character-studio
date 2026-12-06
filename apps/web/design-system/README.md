@@ -5,6 +5,7 @@ Dev-only catalog of the kit, the foundations and the app's screens. Not part of 
 ```sh
 pnpm design-system        # http://localhost:4334
 pnpm check:design-system  # every screen and demo must render without errors
+pnpm audit:design-system  # the Audit page's drift list as text; path fragments list each hit, --json for all
 ```
 
 - Demos: `packages/ui/src/**/*.demo.tsx`. Each exported function is one demo; an optional `export const height` fixes the frame height (overlays, animated content).
