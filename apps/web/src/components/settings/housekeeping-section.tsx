@@ -266,7 +266,7 @@ export function HousekeepingSection() {
               ))}
             </ul>
             {jobFiles.some((file) => file.mayBeLive) && (
-              <p className="flex items-start gap-2 text-sm text-amber-600 dark:text-amber-500">
+              <p className="flex items-start gap-2 text-sm text-warning">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                 <span>
                   Daz Studio may be working through this batch right now — deleting it strands

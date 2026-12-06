@@ -597,8 +597,8 @@ function CharacterPage({ onImportRemount }: { onImportRemount: () => void }) {
         />
       )}
       {!sceneLinked && (
-        <div className="mb-6 flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          <span aria-hidden className="text-amber-500">
+        <div className="mb-6 flex items-center gap-3 rounded-lg border border-warning-border bg-warning-subtle p-3 text-sm">
+          <span aria-hidden className="text-warning">
             ⚠
           </span>
           <span>

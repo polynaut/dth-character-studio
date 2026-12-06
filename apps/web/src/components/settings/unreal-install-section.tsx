@@ -102,7 +102,7 @@ export function UnrealInstallSection() {
                 <div className="font-medium">{install.name}</div>
                 <PathChip path={displayPath(install.path)} />
                 {!install.exists && (
-                  <p className="mt-1 flex items-center gap-1 text-xs text-amber-500">
+                  <p className="mt-1 flex items-center gap-1 text-xs text-warning">
                     <AlertTriangle className="size-3 shrink-0" /> folder not found — the launcher
                     still registers this version, but its plugin builds cannot be matched
                   </p>

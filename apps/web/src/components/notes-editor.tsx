@@ -280,8 +280,8 @@ export function NotesEditor({
   // disabled editor (same red surface as the app's other inline error boxes).
   if (loadError) {
     return (
-      <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm">
-        <p className="break-all text-red-600 dark:text-red-400">
+      <div className="rounded-md border border-destructive-border bg-destructive-subtle p-3 text-sm">
+        <p className="break-all text-destructive-text">
           Couldn't load the notes: {loadError}
         </p>
         <Button

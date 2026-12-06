@@ -268,14 +268,14 @@ export function GroomFields({
             </Button>
           </div>
           {hairMismatch && (
-            <p className="mt-2 text-sm text-amber-600 dark:text-amber-500">
+            <p className="mt-2 text-sm text-warning">
               Unlisted hair: <strong>{unlistedHair.join(', ')}</strong> — it'd ride into the
               export. Pick it or hit{' '}
               <Sparkles className="inline size-3.5 -translate-y-px" aria-hidden />.
             </p>
           )}
           {missing.length > 0 && (
-            <p className="mt-2 text-sm text-amber-600 dark:text-amber-500">
+            <p className="mt-2 text-sm text-warning">
               Not found in “{sceneName}”: <strong>{missing.join(', ')}</strong> — the export
               would stop on a label that isn't in the open scene; check it against Daz's Scene
               pane.

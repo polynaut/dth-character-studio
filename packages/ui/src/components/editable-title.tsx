@@ -127,7 +127,7 @@ export function EditableTitle({
         aria-hidden
         // Solid #333 + white/20 edge at size-5 — the app's shared adornment
         // recipe (the path chips' copy hint and pencil hover match).
-        className="pointer-events-none absolute -top-2 -right-2 hidden size-5 items-center justify-center rounded border border-white/20 bg-[#333] shadow-sm group-hover/title:flex"
+        className="pointer-events-none absolute -top-2 -right-2 hidden size-5 items-center justify-center rounded border border-white/20 bg-(--chip-adornment) shadow-sm group-hover/title:flex"
       >
         <Pencil className="size-3 text-muted-foreground" />
       </span>

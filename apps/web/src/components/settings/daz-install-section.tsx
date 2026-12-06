@@ -197,7 +197,7 @@ export function DazInstallSection({
       )}
 
       {activeMissing && (
-        <p className="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-amber-500">
+        <p className="flex items-start gap-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-sm text-warning">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span>
             The installation these paths came from isn&apos;t on this machine any more. They are
@@ -211,7 +211,7 @@ export function DazInstallSection({
           is silent and total: every export would launch a folder that isn't
           there. So it gets its own row, and its own way out. */}
       {exportMissing && (
-        <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-amber-500">
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-sm text-warning">
           <p className="flex min-w-0 flex-1 items-start gap-1.5">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <span>
@@ -263,7 +263,7 @@ function DerivedPath({ label, value }: { label: string; value: string }) {
         {value ? (
           <PathChip path={displayPath(value)} />
         ) : (
-          <span className="text-amber-500">the DAZ Install Manager has no value for this</span>
+          <span className="text-warning">the DAZ Install Manager has no value for this</span>
         )}
       </dd>
     </div>

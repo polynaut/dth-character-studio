@@ -248,7 +248,7 @@ function InstallChecklist({
                   own plugin can be judged for. */}
               {item.installed &&
                 (item.outdated ? (
-                  <span className="text-xs text-amber-500">
+                  <span className="text-xs text-warning">
                     out of date — a check re-installs it
                   </span>
                 ) : (
@@ -262,7 +262,7 @@ function InstallChecklist({
                   BuildId doesn't. */}
               {item.buildMismatch && (
                 <span
-                  className="flex items-center gap-1 text-xs text-amber-500"
+                  className="flex items-center gap-1 text-xs text-warning"
                   title={`This build's binaries carry BuildId ${item.plugin?.buildId} — this project's engine expects a different one. Unreal would report it as "missing or built with a different engine version" and offer to rebuild.`}
                 >
                   <AlertTriangle className="size-3.5 shrink-0" />
@@ -484,7 +484,7 @@ export function UnrealUtilsPanel({
                   Project engine: <span className="font-medium text-foreground">Unreal Engine {engineVersion}</span>
                 </p>
               ) : (
-                <p className="flex items-start gap-1.5 text-xs text-amber-500">
+                <p className="flex items-start gap-1.5 text-xs text-warning">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <span>
                     Engine version unknown ({association === '' ? 'no engine association' : `association “${association}”`}{' '}

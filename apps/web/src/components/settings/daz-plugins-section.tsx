@@ -68,7 +68,7 @@ function runnerLine(target: DazPluginTarget): { text: string; tone: 'ok' | 'pend
 function StateCell({ state }: { state: { text: string; tone: 'ok' | 'pending' | 'none' } }) {
   if (state.tone === 'ok') {
     return (
-      <span className="flex items-center gap-1 text-emerald-500">
+      <span className="flex items-center gap-1 text-success">
         <CircleCheck className="size-3.5 shrink-0" /> {state.text}
       </span>
     )
@@ -246,7 +246,7 @@ export function DazPluginsSection({
         below && <span className="min-w-0 truncate">· {below}</span>
       )}
       {source.pathHint && source.pathHint !== source.flavor && (
-        <span className="flex items-center gap-1 text-amber-500">
+        <span className="flex items-center gap-1 text-warning">
           <AlertTriangle className="size-3 shrink-0" />
           the folder says {FLAVOR_LABEL[source.pathHint]} — the DLL name wins
         </span>
@@ -347,7 +347,7 @@ export function DazPluginsSection({
                 </ul>
               )}
               {scannedEmpty && (
-                <p className="flex items-start gap-1.5 pl-1 text-xs text-amber-500">
+                <p className="flex items-start gap-1.5 pl-1 text-xs text-warning">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <span>No Exporter DLL in this folder (or one level below it).</span>
                 </p>
@@ -367,7 +367,7 @@ export function DazPluginsSection({
         {state?.emptyFolders
           .filter((folder) => emptyIndexOf(folder) === -1)
           .map((folder) => (
-            <p key={folder} className="flex items-start gap-1.5 text-xs text-amber-500">
+            <p key={folder} className="flex items-start gap-1.5 text-xs text-warning">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
               <span>No Exporter DLL in {displayPath(folder)} (or one level below it).</span>
             </p>

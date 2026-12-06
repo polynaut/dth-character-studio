@@ -115,8 +115,8 @@ export function RenameExportsDialog({
             ))}
           </ul>
           {impact.houdiniBlocked && (
-            <p className="flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-500" />
+            <p className="flex gap-2 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
               <span>
                 <strong className="font-medium">They can’t be repointed right now:</strong>{' '}
                 {impact.houdiniBlocked} You can still rename — the projects will keep importing the

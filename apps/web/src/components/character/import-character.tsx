@@ -359,7 +359,7 @@ function ImportCharacterWizard({
             ROM sections from the zip — unchecked keep “{target.name}”’s config
           </p>
           {forceAll && (
-            <p className="mb-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
+            <p className="mb-1 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs">
               The zip is a {zip.genesis} {zip.gender} character, this one is {target.genesis}{' '}
               {target.gender} — ROM definitions don’t mix across generations or genders, so the
               zip’s full ROM is imported.

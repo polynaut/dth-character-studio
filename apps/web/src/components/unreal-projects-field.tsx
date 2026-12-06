@@ -114,7 +114,7 @@ function UnrealCard({
             type="button"
             onClick={onUtils}
             disabled={disabled}
-            className="shrink-0 rounded-md p-1 text-amber-500 transition-colors hover:bg-accent disabled:opacity-50"
+            className="shrink-0 rounded-md p-1 text-warning transition-colors hover:bg-accent disabled:opacity-50"
             title={
               bridgeStale
                 ? 'The DTH Character Studio Runner in this project is older than the one this app ships — re-install it in Utils → Install (and restart the editor once).'
@@ -141,7 +141,7 @@ function UnrealCard({
           disabled={disabled}
           aria-label={`Utils for ${displayName}`}
           title="Utils — install DTH content & plugins"
-          className="group/utils shrink-0 border border-transparent hover:border-white/20 hover:bg-[#333] hover:shadow-sm dark:hover:bg-[#333]"
+          className="group/utils shrink-0 border border-transparent hover:border-white/20 hover:bg-(--chip-adornment) hover:shadow-sm"
         >
           <Wrench className="size-3.5 text-muted-foreground transition-colors group-hover/utils:text-foreground" />
         </Button>

@@ -346,7 +346,7 @@ export function EditorHeader({
               className={
                 hasRunProblems
                   ? 'runhint-scroll pointer-events-auto flex items-center gap-1.5 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-sm font-medium text-destructive shadow-sm transition-colors hover:bg-destructive/20'
-                  : 'runhint-scroll pointer-events-auto flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-sm font-medium text-amber-600 shadow-sm transition-colors hover:bg-amber-500/20 dark:text-amber-500'
+                  : 'runhint-scroll pointer-events-auto flex items-center gap-1.5 rounded-md border border-warning-border bg-warning-subtle px-3 py-1.5 text-sm font-medium text-warning shadow-sm transition-colors hover:bg-warning/20'
               }
             >
               {hasRunProblems ? (

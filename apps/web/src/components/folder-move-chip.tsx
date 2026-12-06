@@ -106,7 +106,7 @@ export function FolderMoveChip({
         >
           <span className="text-xs whitespace-nowrap text-muted-foreground">{editLabel}:</span>
           {editPrefix !== undefined && (
-            <span className="flex h-7 shrink-0 items-center rounded-md border border-input bg-[#333] px-2 font-mono text-xs text-muted-foreground">
+            <span className="flex h-7 shrink-0 items-center rounded-md border border-input bg-(--chip-adornment) px-2 font-mono text-xs text-muted-foreground">
               {editPrefix}
             </span>
           )}
@@ -118,7 +118,7 @@ export function FolderMoveChip({
             // eye in devtools). The dark: variant is required: Input's own
             // dark:bg-input/50 is variant-scoped and would override a bare
             // background in the cascade.
-            className={`h-7 ${inputWidthClass} bg-[#333] font-mono text-xs dark:bg-[#333]`}
+            className={`h-7 ${inputWidthClass} bg-(--chip-adornment) font-mono text-xs`}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') void move()

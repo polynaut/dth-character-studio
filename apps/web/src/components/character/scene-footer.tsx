@@ -109,7 +109,7 @@ export function SceneFooter({
       // aria-hidden subtree. inert removes them from focus + the a11y tree.
       inert={!show}
       className={cn(
-        'footer-3d fixed inset-x-0 bottom-0 z-20 backdrop-blur transition-transform duration-200 ease-out',
+        'footer-3d fixed inset-x-0 bottom-0 z-20 backdrop-blur transition-transform duration-(--duration-fast) ease-out',
         show ? 'translate-y-0' : 'pointer-events-none translate-y-full',
       )}
     >

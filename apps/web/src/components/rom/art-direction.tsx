@@ -172,7 +172,7 @@ function ArtDirectionFrameRow({
           </span>
           <span className={cn('text-sm', overridden && 'text-daz-green')}>{catalogFrame.name}</span>
           {catalogFrame.required && !hasMorphs && (
-            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-600 dark:text-amber-400">
+            <span className="rounded bg-warning-subtle px-1.5 py-0.5 text-xs text-warning">
               required — empty in the preset ROM
             </span>
           )}

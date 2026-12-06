@@ -132,7 +132,7 @@ export function HoudiniInstallSection({
       )}
 
       {activeMissing && (
-        <p className="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-amber-500">
+        <p className="flex items-start gap-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-sm text-warning">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span>
             The Houdini these paths came from isn&apos;t on this machine any more. They still
@@ -191,7 +191,7 @@ function DerivedPath({ label, value }: { label: string; value: string }) {
         {value ? (
           <PathChip path={displayPath(value)} />
         ) : (
-          <span className="text-amber-500">
+          <span className="text-warning">
             not found — set it below, or start this Houdini once to create it
           </span>
         )}

@@ -836,7 +836,7 @@ function ProjectCharactersPage() {
           {scanProblems.length > 0 && (
             <div
               role="alert"
-              className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+              className="mb-4 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm"
             >
               <p className="font-medium">
                 {scanProblems.length === 1

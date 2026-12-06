@@ -213,7 +213,7 @@ export function MultiSelect({
                 // A per-type fill (pastel) — placed before the warning so an
                 // unresolved item's amber still wins.
                 pillClassName?.(value),
-                warning !== null && 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+                warning !== null && 'bg-warning-subtle text-warning',
                 isArmed && 'ring-2 ring-ring',
               )}
             >

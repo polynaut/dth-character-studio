@@ -91,9 +91,9 @@ export function RefreshDetection({ report }: { report: AssetVersionReport }) {
 
   const valueClass = (state: VersionRowState) =>
     state === 'match'
-      ? 'text-emerald-600 dark:text-emerald-500'
+      ? 'text-success'
       : state === 'mismatch'
-        ? 'text-red-600 dark:text-red-500'
+        ? 'text-destructive-text'
         : 'text-muted-foreground'
 
   return (
@@ -128,7 +128,7 @@ export function RefreshDetection({ report }: { report: AssetVersionReport }) {
                 <span className={`inline-flex items-center gap-1.5 font-medium ${valueClass(row.state)}`}>
                   {row.state === 'match' && <CircleCheck className="size-4 shrink-0" />}
                   {row.state === 'mismatch' && (
-                    <TriangleAlert className="size-4 shrink-0 text-amber-500" />
+                    <TriangleAlert className="size-4 shrink-0 text-warning" />
                   )}
                   {row.local}
                 </span>

@@ -48,9 +48,9 @@ export function SceneValidationTable({
   const hardFailed = !loading && sceneCompatHardFailed(rows)
   const rowClass = (state: SceneCheckState) =>
     state === 'ok'
-      ? 'text-emerald-600 dark:text-emerald-500'
+      ? 'text-success'
       : state === 'fail'
-        ? 'text-red-600 dark:text-red-500'
+        ? 'text-destructive-text'
         : 'text-muted-foreground'
   return (
     <div>
@@ -72,7 +72,7 @@ export function SceneValidationTable({
               {!loading && row.state === 'ok' ? (
                 <CircleCheck className="mt-0.5 size-4 shrink-0" />
               ) : rowFailed ? (
-                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
               ) : (
                 <CircleDashed className="mt-0.5 size-4 shrink-0" />
               )}

@@ -1597,7 +1597,7 @@ export function HoudiniUtilsPanel({
                           </span>
                           {needsUv && (
                             <span
-                              className="text-amber-500"
+                              className="text-warning"
                               title={`These bakers read ${slot.channelUvs.join(', ')}, which only a UV channel produces — include UV channels below.`}
                             >
                               needs UV channels
@@ -1703,7 +1703,7 @@ export function HoudiniUtilsPanel({
                   lives — a disabled button whose cause is only in a tooltip is
                   a dead end. */}
               {uvStarvedMaterials.length > 0 && (
-                <p className="mt-2 flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-500">
+                <p className="mt-2 flex items-start gap-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs text-warning">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <span>
                     <strong>
@@ -1720,7 +1720,7 @@ export function HoudiniUtilsPanel({
               {/* Stated where the target list is, since deselecting a target is
                   one of the two ways out. */}
               {mismatchedTargets.length > 0 && (
-                <p className="mt-2 flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-500">
+                <p className="mt-2 flex items-start gap-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs text-warning">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <span>
                     <strong>
@@ -1738,7 +1738,7 @@ export function HoudiniUtilsPanel({
                 </p>
               )}
               {kind === 'material' && !sections.has('materials') && sections.has('bakers') && (
-                <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-500">
+                <p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <span>
                     Without the material slots, the copied bakers only bake if the target
@@ -1847,7 +1847,7 @@ export function HoudiniUtilsPanel({
         ) : (
         <div className="mt-6 flex items-center justify-end gap-3 border-t pt-4">
           {sourceNode && !sourceHasBakers && (
-            <span className="flex items-center gap-1.5 text-xs text-amber-500">
+            <span className="flex items-center gap-1.5 text-xs text-warning">
               <AlertTriangle className="size-3.5" /> The source node has no texture bakers.
             </span>
           )}
@@ -1910,7 +1910,7 @@ export function HoudiniUtilsPanel({
           {/* The one case where a copy is still worth its 8 MB. Stated loudly,
               because removing it is the point of no return for that project. */}
           {unresolved.size > 0 && (
-            <p className="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-500">
+            <p className="flex items-start gap-1.5 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs text-warning">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
               <span>
                 <strong>{unresolved.size}</strong> run{unresolved.size === 1 ? '' : 's'} failed

@@ -68,8 +68,8 @@ export interface ExportPipelineView {
 }
 
 const ACCENT: Record<ExportTaskKind, string> = {
-  daz: 'bg-emerald-500',
-  houdini: 'bg-orange-500',
+  daz: 'bg-daz-green',
+  houdini: 'bg-houdini-orange',
   unreal: 'bg-unreal-blue',
 }
 
@@ -406,7 +406,7 @@ function RunProgressBar({
       </div>
       <div className="h-1.5 min-w-0 overflow-hidden rounded-full bg-muted">
         <div
-          className={cn('h-full rounded-full transition-[width] duration-500', ACCENT[kind])}
+          className={cn('h-full rounded-full transition-[width] duration-(--duration-slow)', ACCENT[kind])}
           style={{ width: `${clamped}%` }}
         />
       </div>

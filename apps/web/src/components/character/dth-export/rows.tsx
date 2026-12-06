@@ -364,7 +364,7 @@ export function SceneRow({
               status.missing && mode !== 'houdini-only'
                 ? 'text-destructive'
                 : noRom || noExport
-                  ? 'text-amber-500'
+                  ? 'text-warning'
                   : highlight && !loading
                     ? 'text-daz-green'
                     : 'text-muted-foreground'
@@ -376,7 +376,7 @@ export function SceneRow({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="relative z-10 shrink-0 border border-transparent hover:border-white/20 hover:bg-[#333] hover:shadow-sm dark:hover:bg-[#333]"
+          className="relative z-10 shrink-0 border border-transparent hover:border-white/20 hover:bg-(--chip-adornment) hover:shadow-sm"
           title="Export only this scene"
           aria-label={`Export only ${displayName}`}
           disabled={disabled}

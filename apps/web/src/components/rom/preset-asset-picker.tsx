@@ -136,7 +136,7 @@ export function PresetAssetPicker({
         </div>
         <p className="text-xs text-muted-foreground">{only.relPath}</p>
         {hints.map((hint) => (
-          <p key={hint} className="text-xs text-amber-600 dark:text-amber-400">
+          <p key={hint} className="text-xs text-warning">
             ⚠ {hint}
           </p>
         ))}
@@ -213,7 +213,7 @@ export function PresetAssetPicker({
         <p className="text-xs text-muted-foreground">{effectiveAsset.relPath}</p>
       )}
       {hints.map((hint) => (
-        <p key={hint} className="text-xs text-amber-600 dark:text-amber-400">
+        <p key={hint} className="text-xs text-warning">
           ⚠ {hint}
         </p>
       ))}

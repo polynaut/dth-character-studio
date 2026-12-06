@@ -658,7 +658,7 @@ export const RomSections = memo(function RomSections({
     <FigureNodeContext.Provider value={figureNode}>
     <div className="space-y-2">
       {!presetFrames && (
-        <div className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+        <div className="rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-warning">
           Couldn't measure the preset ROM frame lengths from the pose assets, so absolute frame
           numbers are unavailable. Make sure the DTH release is scanned in Settings and reachable.
         </div>

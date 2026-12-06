@@ -1257,7 +1257,7 @@ export function DthExportPanel({
                 re-pick what a PREVIOUS run had written; a read-only version of
                 the same list is the same clutter without the lie. */}
             {unrealSendable && sendSets === null && houdiniMode !== 'skip' && (
-              <p className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-500">
+              <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warning">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <span>
                   The studio doesn&apos;t know yet which export sets these Houdini projects write,
@@ -1272,7 +1272,7 @@ export function DthExportPanel({
                 target — so nothing will be auto-opened for the send. Said at
                 the START of the process on purpose; the send is minutes away. */}
             {unidentifiedTargets.length > 0 && (
-              <p className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-500">
+              <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warning">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <span>
                   An Unreal editor is already running, and the studio can&apos;t tell which project

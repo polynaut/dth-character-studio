@@ -123,7 +123,7 @@ function CharacterProductsTabImpl({
         </h2>
 
         {!dimManifestsFolder.trim() && (
-          <p className="mb-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm">
+          <p className="mb-3 rounded-md border border-warning-border bg-warning-subtle p-2 text-sm">
             No DAZ Install Manager manifests folder is set, so nothing is scanned — that folder is
             the product database a scan matches against.{' '}
             <Link to="/settings" className="underline">

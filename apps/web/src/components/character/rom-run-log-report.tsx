@@ -52,7 +52,7 @@ export function RomRunLogReport({
   return (
     <section
       className={`mb-8 rounded-lg border p-5 ${
-        blocked ? 'border-destructive/50 bg-destructive/10' : 'border-amber-500/40 bg-amber-500/10'
+        blocked ? 'border-destructive/50 bg-destructive/10' : 'border-warning-border bg-warning-subtle'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -60,7 +60,7 @@ export function RomRunLogReport({
           {blocked ? (
             <CircleX className="size-5 shrink-0 text-destructive" />
           ) : (
-            <TriangleAlert className="size-5 shrink-0 text-amber-600 dark:text-amber-500" />
+            <TriangleAlert className="size-5 shrink-0 text-warning" />
           )}
           {blocked ? (
             <>
@@ -188,7 +188,7 @@ function SceneRunProblems({
       {run.warnings.length > 0 && (
         <ul className="mt-1 space-y-1 text-sm">
           {run.warnings.map((warning, i) => (
-            <li key={i} className="text-amber-600 dark:text-amber-500">
+            <li key={i} className="text-warning">
               {warning}
             </li>
           ))}
@@ -237,7 +237,7 @@ function SceneRunProblems({
 function KeyProblemLine({ problem }: { problem: RomRunKeyProblem }) {
   return (
     <>
-      <span className="text-amber-600 dark:text-amber-500">{problem.kind}</span>{' '}
+      <span className="text-warning">{problem.kind}</span>{' '}
       {problem.frame >= 0 ? `frame ${problem.frame}` : 'frame ?'}
       {problem.key >= 0 && ` · key ${problem.key}${problem.keys ? ` of ${problem.keys}` : ''}`} ·{' '}
       {problem.node} /{' '}

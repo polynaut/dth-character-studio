@@ -46,8 +46,8 @@ export function ProjectDetectedFilesBanner() {
         : `${names[0]} and ${names.length - 1} others`
 
   return (
-    <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 text-sm">
-      <span aria-hidden className="text-sky-500">
+    <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-info-border bg-info-subtle p-3 text-sm">
+      <span aria-hidden className="text-info">
         ✦
       </span>
       <span className="flex-1">

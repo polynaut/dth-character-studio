@@ -111,7 +111,7 @@ function StepRow({ step, slot = true }: { step: InstallStep; slot?: boolean }) {
   const row = (
     <>
       {step.status === 'ok' ? (
-        <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+        <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />
       ) : step.status === 'error' ? (
         <CircleX className="mt-0.5 size-4 shrink-0 text-destructive" />
       ) : (
@@ -124,7 +124,7 @@ function StepRow({ step, slot = true }: { step: InstallStep; slot?: boolean }) {
         )}
         {step.detail && <span className="text-muted-foreground"> · {step.detail}</span>}
         {step.note && (
-          <span className="text-amber-600 dark:text-amber-500" title="Another asset installs these same files">
+          <span className="text-warning" title="Another asset installs these same files">
             {' '}· ⧉ {step.note}
           </span>
         )}

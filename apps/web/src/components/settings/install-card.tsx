@@ -108,12 +108,12 @@ export function InstallCard({
           {path}
         </span>
         {!exists && (
-          <span className="mt-1 flex items-center gap-1 text-xs text-amber-500">
+          <span className="mt-1 flex items-center gap-1 text-xs text-warning">
             <AlertTriangle className="size-3 shrink-0" /> folder not found
           </span>
         )}
         {exists && warning ? (
-          <span className="mt-1 flex items-start gap-1 text-xs text-amber-500">
+          <span className="mt-1 flex items-start gap-1 text-xs text-warning">
             <AlertTriangle className="mt-0.5 size-3 shrink-0" />
             <span>{warning}</span>
           </span>

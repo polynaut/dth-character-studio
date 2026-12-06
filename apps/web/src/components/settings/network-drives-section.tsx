@@ -94,7 +94,7 @@ export function NetworkDrivesSection() {
           {drives.map((d) => (
             <li key={d.drive} className="flex items-center gap-2">
               <span
-                className={cn('size-2 shrink-0 rounded-full', d.mapped ? 'bg-emerald-500' : 'bg-muted-foreground/40')}
+                className={cn('size-2 shrink-0 rounded-full', d.mapped ? 'bg-success' : 'bg-muted-foreground/40')}
                 title={d.mapped ? 'Mapped' : 'Not mapped'}
               />
               <span className="font-mono">{d.drive}</span>

@@ -1113,7 +1113,7 @@ function SettingsPage() {
                 onChange={(version) => setSettings((s) => ({ ...s, currentDthVersion: version }))}
               />
               {pinnedMissing && (
-                <div className="mt-2 rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+                <div className="mt-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-warning">
                   Pinned version {pinnedMissing.missing} is missing —{' '}
                   {pinnedMissing.using
                     ? `using ${pinnedMissing.using}`
@@ -1752,7 +1752,7 @@ function DerivedTarget({
 }) {
   if (!value) {
     return (
-      <p className="flex items-start gap-1.5 text-sm text-amber-500">
+      <p className="flex items-start gap-1.5 text-sm text-warning">
         <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
         {source === 'daz' ? (
           <span>
@@ -1809,7 +1809,7 @@ function DerivedFieldNote({
           {children}
         </p>
       ) : (
-        <p className="flex items-start gap-1.5 text-sm text-amber-500">
+        <p className="flex items-start gap-1.5 text-sm text-warning">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           <span>
             The DAZ Install Manager has no value for this. Use{' '}

@@ -151,7 +151,7 @@ function HoudiniCard({
         warning ? (
           <button
             type="button"
-            className="flex items-center gap-1 rounded-sm text-xs text-amber-500 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex items-center gap-1 rounded-sm text-xs text-warning outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
             title={warning}
             aria-label={`Needs attention: ${warning} — see it in Utils`}
             onClick={onUtils}

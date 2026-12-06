@@ -44,7 +44,7 @@ export function ExportCharacterDialog({
         project page to restore it as a new one.
       </p>
       {dirty && (
-        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm">
+        <p className="rounded-md border border-warning-border bg-warning-subtle p-2 text-sm">
           There are unsaved changes — the zip is packed from what’s on disk, so Save first to
           include them.
         </p>
