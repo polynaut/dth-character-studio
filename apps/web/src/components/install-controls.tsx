@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ChevronRight, CircleCheck, CircleSlash, CircleX, FolderOpen, X } from 'lucide-react'
 
-import { Button, InfoPopup, Input, Label } from '@dth/ui'
+import { Button, InfoPopup, Input, Label, Pressable } from '@dth/ui'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import { folderFromDrop, pickFolder } from '#/lib/desktop.ts'
 import { browseStart, displayPath } from '#/lib/path.ts'
@@ -93,14 +93,13 @@ export function ReportClose({ onClose }: { onClose?: () => void }) {
   if (!onClose) return null
   return (
     <div className="mb-1 flex justify-end">
-      <button
-        type="button"
+      <Pressable
         onClick={onClose}
         title="Hide"
         className="text-muted-foreground hover:text-foreground"
       >
         <X className="size-4" />
-      </button>
+      </Pressable>
     </div>
   )
 }

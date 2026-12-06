@@ -15,9 +15,11 @@ import {
 
 import {
   Button,
+  Checkbox,
   InfoPopup,
   Label,
   Modal,
+  Pressable,
   Select,
   SelectContent,
   SelectItem,
@@ -1342,7 +1344,7 @@ export function HoudiniUtilsPanel({
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {templates.map((template) => (
-                      <button
+                      <Pressable
                         key={template.id}
                         type="button"
                         title={template.description || template.scenePath}
@@ -1364,7 +1366,7 @@ export function HoudiniUtilsPanel({
                           className="size-4 shrink-0 object-contain"
                         />
                         {template.name}
-                      </button>
+                      </Pressable>
                     ))}
                   </div>
                 </div>
@@ -1475,7 +1477,7 @@ export function HoudiniUtilsPanel({
                         normalizePath(recent.path).toLowerCase()
                       return (
                         // The chip is a two-control group, not one button: a
-                        // ✕ nested inside a <button> is invalid HTML and the
+                        // ✕ nested inside a <Pressable> is invalid HTML and the
                         // click would belong to the outer one either way.
                         <span
                           key={recent.path}
@@ -1485,8 +1487,7 @@ export function HoudiniUtilsPanel({
                               : 'text-muted-foreground'
                           }`}
                         >
-                          <button
-                            type="button"
+                          <Pressable
                             // The full path, because the chip shows only the
                             // file name and two templates called `Base.hiplc`
                             // in different folders are otherwise
@@ -1508,20 +1509,19 @@ export function HoudiniUtilsPanel({
                               className="size-4 shrink-0 object-contain"
                             />
                             <span className="truncate">{fileName(recent.path)}</span>
-                          </button>
+                          </Pressable>
                           {/* Removing a shortcut is not removing a file, so it
                               needs no confirmation — but it stays quiet until
                               the chip is hovered/focused so the row still reads
                               as a list of files rather than a row of ✕. */}
-                          <button
-                            type="button"
+                          <Pressable
                             aria-label={`Remove ${fileName(recent.path)} from recently used`}
                             title="Remove from Recently used (the .hip is not touched)"
                             onClick={() => void forgetSource(recent.path)}
                             className="shrink-0 rounded-r-md py-1.5 pr-1.5 pl-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
                           >
                             <X className="size-3.5" />
-                          </button>
+                          </Pressable>
                         </span>
                       )
                     })}
@@ -1573,8 +1573,7 @@ export function HoudiniUtilsPanel({
                     return (
                       <li key={slot.name}>
                         <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-xs hover:bg-accent/50">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={pickedMaterials.has(slot.name)}
                             onChange={() =>
                               setPickedMaterials((prev) => {
@@ -1643,8 +1642,7 @@ export function HoudiniUtilsPanel({
                       const meta = FOLDER_KIND_UI[kind].labels[key]
                       return (
                         <label key={key} className="flex cursor-pointer items-start gap-2 text-sm">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             className="mt-1"
                             checked={folderSections[kind].has(key)}
                             onChange={() => toggleFolderSection(kind, key)}
@@ -1664,8 +1662,7 @@ export function HoudiniUtilsPanel({
                     })
                   : MATERIAL_SECTIONS.map((key) => (
                       <label key={key} className="flex cursor-pointer items-start gap-2 text-sm">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           className="mt-1"
                           checked={sections.has(key)}
                           onChange={() =>

@@ -7,6 +7,7 @@ import {
   Input,
   PathChip,
   pathChipClass,
+  Pressable,
   SidePanel,
   tallPathChipClass,
 } from '@dth/ui'
@@ -214,8 +215,7 @@ function HomePage() {
               key={recent.path}
               className="group relative rounded-lg border bg-card transition-colors hover:border-primary"
             >
-              <button
-                type="button"
+              <Pressable
                 onClick={() => void onOpen(recent.path)}
                 className="block w-full p-4 pr-12 text-left"
               >
@@ -228,15 +228,14 @@ function HomePage() {
                 <div className="mt-1 text-xs text-muted-foreground">
                   {formatDate(recent.lastOpenedAt) || 'recently opened'}
                 </div>
-              </button>
-              <button
-                type="button"
+              </Pressable>
+              <Pressable
                 title="Remove from recents"
                 onClick={() => void onForget(recent.path)}
                 className="absolute top-2.5 right-2.5 flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,color] hover:bg-muted hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
               >
                 <Trash2 className="size-4" />
-              </button>
+              </Pressable>
             </li>
           ))}
         </ul>

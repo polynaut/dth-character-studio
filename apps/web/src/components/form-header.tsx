@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { ArrowLeft, Save, Undo2 } from 'lucide-react'
 
-import { Button, useStickyHeaderInset } from '@dth/ui'
+import { Button, Pressable, useStickyHeaderInset } from '@dth/ui'
 
 /**
  * Sticky page header for the form pages (Settings / Tools) — the same trick as
@@ -39,13 +39,12 @@ export function FormHeader({
       // same layering as the character editor's header.
       className="sticky top-0 z-40 -mx-8 mb-8 bg-background px-8 pt-3 pb-4"
     >
-      <button
-        type="button"
+      <Pressable
         onClick={onBack}
         className="mb-2 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" /> Back
-      </button>
+      </Pressable>
       <div className="flex items-center gap-4">
         <h1 className="text-3xl font-bold">{title}</h1>
         <div className="ml-auto flex shrink-0 gap-2">

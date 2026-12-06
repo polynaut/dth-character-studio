@@ -9,6 +9,7 @@ import {
   Field,
   Input,
   PathChip,
+  Pressable,
   Select,
   SelectContent,
   SelectItem,
@@ -855,8 +856,7 @@ function ProjectCharactersPage() {
                         <PathChip path={displayPath(p.path)} /> — {p.reason}
                       </span>
                       {deletable && (
-                        <button
-                          type="button"
+                        <Pressable
                           className="font-medium text-destructive underline underline-offset-2 hover:opacity-80"
                           onClick={() => {
                             setProblemDeleteError('')
@@ -864,7 +864,7 @@ function ProjectCharactersPage() {
                           }}
                         >
                           Delete character folder…
-                        </button>
+                        </Pressable>
                       )}
                     </li>
                   )

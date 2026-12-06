@@ -47,6 +47,7 @@ export function TextCell({
   const [draft, setDraft] = useDraftValue(value)
   const error = validate?.(draft) ?? ''
   return (
+    // ds-allow: ROM grid cell: a dense in-table input, not a form field
     <input
       className={`${cellInputClass} w-full ${
         error
@@ -93,6 +94,7 @@ export function NumberCell({ value, onCommit }: { value: number; onCommit: (valu
   const [draft, setDraft] = useDraftValue(valueToPct(value))
   return (
     <div className="relative inline-block w-20">
+      {/* ds-allow: ROM grid cell: a dense in-table input, not a form field */}
       <input
         className={`${cellInputClass} w-full pr-5 text-right tabular-nums`}
         value={draft}

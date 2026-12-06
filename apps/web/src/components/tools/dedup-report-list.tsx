@@ -1,4 +1,4 @@
-import { Button, InfoPopup, PathChip } from '@dth/ui'
+import { Button, InfoPopup, PathChip, Pressable } from '@dth/ui'
 import { ReportClose } from '#/components/install-controls.tsx'
 import { displayPath } from '#/lib/path.ts'
 
@@ -153,8 +153,7 @@ export function DedupReportList({
                       const isKeep = m.path === keeperPath
                       return (
                         <li key={m.path}>
-                          <button
-                            type="button"
+                          <Pressable
                             disabled={!report.dryRun || isKeep}
                             onClick={() => onChooseKeeper(paths, m.path)}
                             className={`flex w-full items-center gap-2 rounded px-1 py-0.5 text-left ${isKeep ? '' : 'hover:bg-muted/60'} disabled:cursor-default`}
@@ -179,7 +178,7 @@ export function DedupReportList({
                                       ? ' · failed'
                                       : ''}
                             </span>
-                          </button>
+                          </Pressable>
                           {m.error && (
                             <p className="ml-6 text-xs break-all text-destructive-text">
                               {m.error}

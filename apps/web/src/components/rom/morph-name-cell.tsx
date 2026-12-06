@@ -1,5 +1,5 @@
 import { useContext, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useDraftValue } from '@dth/ui'
+import { Pressable, useDraftValue } from '@dth/ui'
 
 import type { ReactNode } from 'react'
 
@@ -112,6 +112,7 @@ export function MorphNameCell({
 
   return (
     <div className="relative">
+      {/* ds-allow: ROM grid cell: a dense in-table input, not a form field */}
       <input
         className={inputClassName ?? `${cellInputClass} w-full`}
         role="combobox"
@@ -177,8 +178,7 @@ export function MorphNameCell({
           {matches.map((e, i) => {
             const hitInternal = e.nameLower.includes(q)
             return (
-              <button
-                type="button"
+              <Pressable
                 key={`${e.node}|${e.name}`}
                 id={optionId(i)}
                 role="option"
@@ -230,7 +230,7 @@ export function MorphNameCell({
                     Daz UI name: {highlightMatch(e.label, q)}
                   </span>
                 )}
-              </button>
+              </Pressable>
             )
           })}
         </div>

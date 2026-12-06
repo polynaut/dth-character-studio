@@ -3,7 +3,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, PathChip } from '@dth/ui'
+import { Button, InfoPopup, PathChip, Pressable } from '@dth/ui'
 import { clearProductScan, fetchProductScan } from '#/lib/rom/api.ts'
 import { openExternal } from '#/lib/desktop.ts'
 import { displayPath } from '#/lib/path.ts'
@@ -231,16 +231,15 @@ function CharacterProductsTabImpl({
             {scanScenes.length > 1 && (
               <div className="mb-3 flex flex-wrap items-center gap-1.5">
                 <span className="mr-1 text-xs text-muted-foreground">View</span>
-                <button
-                  type="button"
+                <Pressable
                   onClick={() => setSceneFilter(null)}
                   className={sceneChipClass(!sceneFilterActive)}
                   title="Show every product across all scanned scenes"
                 >
                   All scenes
-                </button>
+                </Pressable>
                 {scanScenes.map((s) => (
-                  <button
+                  <Pressable
                     key={s}
                     type="button"
                     onClick={() => setSceneFilter(s)}
@@ -248,7 +247,7 @@ function CharacterProductsTabImpl({
                     title={`Show only products found in ${s}`}
                   >
                     {s}
-                  </button>
+                  </Pressable>
                 ))}
               </div>
             )}
@@ -326,8 +325,7 @@ function CharacterProductsTabImpl({
                         <Fragment key={`${pkey}-${i}`}>
                           <tr className="border-t">
                             <td className="py-1 pr-3">
-                              <button
-                                type="button"
+                              <Pressable
                                 onClick={() =>
                                   setExpandedProducts((prev) => {
                                     const next = new Set(prev)
@@ -344,7 +342,7 @@ function CharacterProductsTabImpl({
                                 ) : (
                                   <ChevronRight className="size-3.5" />
                                 )}
-                              </button>
+                              </Pressable>
                               {url ? (
                                 <a
                                   href={url}

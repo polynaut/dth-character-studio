@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2, Wand } from 'lucide-react'
 
-import { Button, Modal } from '@dth/ui'
+import { Button, Checkbox, Modal, Pressable } from '@dth/ui'
 import houdiniLogo from '#/assets/houdini-logo.svg'
 import unrealLogo from '#/assets/unreal-logo.svg'
 import { Portrait } from '#/components/portrait.tsx'
@@ -339,9 +339,8 @@ export function SceneRow({
             under the selection — the pre-handoff re-check surfaces it) must
             still be possible to UNCHECK, or the gate's "unselect it" advice
             would be advice nobody can follow. */}
-        <input
-          type="checkbox"
-          className="relative z-10 size-4 shrink-0 accent-daz-green"
+        <Checkbox tone="daz"
+          className="relative z-10"
           aria-label={`Export ${displayName}`}
           checked={checked}
           disabled={disabled && !checked}
@@ -390,8 +389,7 @@ export function SceneRow({
           rows: the two single-click toggles fire first and cancel out, then
           dblclick lands, so the end state is deterministic. */}
       {!disabled && (
-        <button
-          type="button"
+        <Pressable
           aria-hidden
           tabIndex={-1}
           onClick={onToggle}
@@ -486,9 +484,8 @@ export function HipRow({
         className={`houdini-card relative flex items-center gap-3 rounded-lg border p-3 pl-4${missing ? ' opacity-50' : ''}`}
         data-selected={checked ? 'true' : undefined}
       >
-        <input
-          type="checkbox"
-          className="relative z-10 size-4 shrink-0 accent-houdini-orange"
+        <Checkbox tone="houdini"
+          className="relative z-10"
           aria-label={`Run in ${stem}`}
           checked={checked}
           disabled={missing && !checked}
@@ -515,8 +512,7 @@ export function HipRow({
       </div>
       {/* Row-wide toggle as a transparent cover, like the scene rows. */}
       {!missing && (
-        <button
-          type="button"
+        <Pressable
           aria-hidden
           tabIndex={-1}
           onClick={onToggle}
@@ -569,9 +565,8 @@ export function UnrealRow({
         className={`unreal-pick-card relative flex items-center gap-3 rounded-lg border p-3 pl-4${disabled ? ' opacity-50' : ''}`}
         data-selected={checked ? 'true' : undefined}
       >
-        <input
-          type="checkbox"
-          className="relative z-10 size-4 shrink-0 accent-unreal-blue"
+        <Checkbox tone="unreal"
+          className="relative z-10"
           aria-label={`Send to ${stem}`}
           checked={checked}
           disabled={disabled}
@@ -603,8 +598,7 @@ export function UnrealRow({
         </div>
       </div>
       {!disabled && (
-        <button
-          type="button"
+        <Pressable
           aria-hidden
           tabIndex={-1}
           onClick={onToggle}

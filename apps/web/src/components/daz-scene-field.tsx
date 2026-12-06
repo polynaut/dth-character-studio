@@ -14,6 +14,7 @@ import {
   LinkedAssetCard,
   Modal,
   PathChip,
+  Pressable,
   RemoveAssetDialog,
   tallPathChipClass,
   useModifierHeld,
@@ -299,12 +300,11 @@ function SceneOpenMenu({
       ref={ref}
       className="daz-card absolute right-1 top-full z-30 mt-1 w-max rounded-md border p-1 shadow-lg shadow-depth/50"
     >
-      <button type="button" className={item} onClick={onOpenScene}>
+      <Pressable className={item} onClick={onOpenScene}>
         Open scene
-      </button>
+      </Pressable>
       {romExists && (
-        <button
-          type="button"
+        <Pressable
           className={item}
           disabled={generating}
           title={
@@ -317,17 +317,16 @@ function SceneOpenMenu({
           onClick={onOpenRom}
         >
           Open last ROM
-        </button>
+        </Pressable>
       )}
-      <button
-        type="button"
+      <Pressable
         className={item}
         disabled={generating}
         title="Opens the scene in Daz Studio, builds the ROM and saves it as the reopenable ROM animation"
         onClick={onGenerateRom}
       >
         {generating ? 'Generating ROM…' : 'Generate new ROM'}
-      </button>
+      </Pressable>
     </div>
   )
 }

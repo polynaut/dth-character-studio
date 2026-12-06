@@ -481,11 +481,11 @@ gets a screen (`<feature>.screens.tsx`), a new kit component or variant gets a
 demo (`<name>.demo.tsx`), and `pnpm check:design-system` must pass. The
 `/design-component`, `/design-screen` and `/design-review` skills walk it.
 Ladder: reuse a kit component, then add a prop, then compose; a component one
-feature needs stays in the feature until a second one needs it. The app is not
-migrated yet: the site's Audit page (as text: `pnpm audit:design-system`) lists
-the remaining drift (palette colours, arbitrary colour values, raw controls) and
-is the rework's worklist. No CI gate
-on hardcoded colours exists yet.
+feature needs stays in the feature until a second one needs it. The drift audit
+(`pnpm audit:design-system`, or the site's Audit page: palette colours, colour
+literals, raw controls, one-off durations) is at zero and stays there; a
+deliberate exception carries a `ds-allow: <reason>` comment on its line or the
+line above and is listed by `--allowed`. No CI gate enforces it yet.
 
 A safety net is not a status line. Backups, quarantine copies and other
 "we kept the old one" mechanics are taken silently and surfaced ONLY where they

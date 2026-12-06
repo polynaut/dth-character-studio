@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useDraftValue } from '@dth/ui'
+import { Pressable, useDraftValue } from '@dth/ui'
 
 import type { ReactNode } from 'react'
 
@@ -112,6 +112,7 @@ export function BoneNameCell({
 
   return (
     <div className="relative">
+      {/* ds-allow: ROM grid cell: a dense in-table input, not a form field */}
       <input
         className={inputClassName ?? `${cellInputClass} w-full`}
         role="combobox"
@@ -174,8 +175,7 @@ export function BoneNameCell({
           className={`absolute top-full left-0 z-30 mt-1 max-h-72 w-[22rem] max-w-[80vw] overflow-y-auto p-1 ${menuSurfaceClass}`}
         >
           {matches.map((b, i) => (
-            <button
-              type="button"
+            <Pressable
               key={b.name}
               id={optionId(i)}
               role="option"
@@ -205,7 +205,7 @@ export function BoneNameCell({
                   {highlightMatch(b.name, q)}
                 </span>
               )}
-            </button>
+            </Pressable>
           ))}
         </div>
       )}

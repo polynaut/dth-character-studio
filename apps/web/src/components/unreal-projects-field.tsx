@@ -8,6 +8,7 @@ import {
   Button,
   cn,
   PathChip,
+  Pressable,
   RemoveAssetDialog,
   useModifierHeld,
 } from '@dth/ui'
@@ -110,8 +111,7 @@ function UnrealCard({
             single-flight gate: mid-write the card's scope may be about to
             change under the drawer. */}
         {needsAttention && (
-          <button
-            type="button"
+          <Pressable
             onClick={onUtils}
             disabled={disabled}
             className="shrink-0 rounded-md p-1 text-warning transition-colors hover:bg-accent disabled:opacity-50"
@@ -125,7 +125,7 @@ function UnrealCard({
             } — fix it in Utils`}
           >
             <AlertTriangle className="size-4" />
-          </button>
+          </Pressable>
         )}
         {/* Utils first, OPEN at the very right — the primary action sits at
             the card's edge. Same 🔧 and the same corner-cluster adornment as
@@ -145,8 +145,7 @@ function UnrealCard({
         >
           <Wrench className="size-3.5 text-muted-foreground transition-colors group-hover/utils:text-foreground" />
         </Button>
-        <button
-          type="button"
+        <Pressable
           onClick={onOpen}
           data-alt-reveal=""
           aria-label={`Open ${displayName} in Unreal Engine`}
@@ -154,7 +153,7 @@ function UnrealCard({
           className="shrink-0 rounded-md border p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-unreal-blue"
         >
           <OpenIcon className="size-4" />
-        </button>
+        </Pressable>
       </div>
       {/* Unreal-cyan left accent bar — painted over the card's left edge, rounded
           to follow the corners (matching the Daz / Houdini cards). */}
@@ -165,8 +164,7 @@ function UnrealCard({
       {/* Always rendered (hover only fades it in) so it stays in the tab order —
           `hidden` removed keyboard users from unlinking entirely. Same recipe as
           the Home screen's remove-from-recents button. */}
-      <button
-        type="button"
+      <Pressable
         title="Unlink from project (the file is kept)"
         aria-label={`Unlink ${displayName}`}
         disabled={disabled}
@@ -174,7 +172,7 @@ function UnrealCard({
         onClick={onRemove}
       >
         <X className="size-3" />
-      </button>
+      </Pressable>
     </div>
   )
 }
@@ -406,24 +404,22 @@ export function UnrealProjectsBar({ project }: { project: ProjectInfo }) {
                 its end. `fade` already tracks the scrolled-off sides. */}
             {(fade.left || fade.right) && (
               <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
+                <Pressable
                   aria-label="Scroll projects left"
                   disabled={!fade.left}
                   onClick={() => pageRail(-1)}
                   className="flex size-8 items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
                 >
                   <ChevronLeft className="size-4" />
-                </button>
-                <button
-                  type="button"
+                </Pressable>
+                <Pressable
                   aria-label="Scroll projects right"
                   disabled={!fade.right}
                   onClick={() => pageRail(1)}
                   className="flex size-8 items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
                 >
                   <ChevronRight className="size-4" />
-                </button>
+                </Pressable>
               </div>
             )}
           </>

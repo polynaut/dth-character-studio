@@ -15,6 +15,7 @@ import {
   LinkedAssetCard,
   Modal,
   PathChip,
+  Pressable,
   RemoveAssetDialog,
   Select,
   SelectContent,
@@ -149,8 +150,7 @@ function HoudiniCard({
       // Utils" rather than promising a repair that isn't offered.
       extra={
         warning ? (
-          <button
-            type="button"
+          <Pressable
             className="flex items-center gap-1 rounded-sm text-xs text-warning outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
             title={warning}
             aria-label={`Needs attention: ${warning} — see it in Utils`}
@@ -158,7 +158,7 @@ function HoudiniCard({
           >
             <AlertTriangle className="size-3.5 shrink-0" />
             Needs attention
-          </button>
+          </Pressable>
         ) : undefined
       }
       altHeld={altHeld}

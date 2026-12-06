@@ -7,6 +7,7 @@ import {
   Field,
   Input,
   PathChip,
+  Pressable,
   Switch,
   tallPathChipClass,
   Textarea,
@@ -128,7 +129,7 @@ export function AssetForm({
             ['houdini-project', 'Houdini template', 'A .hip the Utils drawer copies setups from'],
           ] as const
         ).map(([value, label, hint]) => (
-          <button
+          <Pressable
             key={value}
             type="button"
             onClick={() => setKind(value)}
@@ -138,7 +139,7 @@ export function AssetForm({
             }`}
           >
             {label}
-          </button>
+          </Pressable>
         ))}
       </div>
       {/* The same choose-row as the Character tab: button + copyable path chip.

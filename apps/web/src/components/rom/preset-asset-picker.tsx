@@ -1,5 +1,5 @@
 import { ConfigError } from '#/components/config-error.tsx'
-import { cn, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dth/ui'
+import { Checkbox, cn, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dth/ui'
 import { genAssetGender } from '@dth/rom'
 
 import type {
@@ -153,9 +153,8 @@ export function PresetAssetPicker({
           const checked = config.presetAssets.includes(fileName)
           return (
             <label key={asset.relPath} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className={cn('size-4', presetOverridden ? 'accent-daz-green' : 'accent-primary')}
+              <Checkbox
+                tone={presetOverridden ? 'daz' : 'primary'}
                 checked={checked}
                 onChange={(e) =>
                   onChange(

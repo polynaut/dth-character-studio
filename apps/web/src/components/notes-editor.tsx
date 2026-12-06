@@ -8,7 +8,7 @@ import Markdown, { defaultUrlTransform } from 'react-markdown'
 import { Check, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button } from '@dth/ui'
+import { Button, Pressable } from '@dth/ui'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import { openExternal } from '#/lib/desktop.ts'
 import {
@@ -314,6 +314,7 @@ export function NotesEditor({
             label="Drop images / media to embed"
             className="rounded-md"
           >
+            {/* ds-allow: markdown editor surface, not a form field */}
             <textarea
               ref={areaRef}
               value={text}
@@ -416,8 +417,7 @@ export function NotesEditor({
           ) : (
             // Empty: the whole box is a silent click-to-write target (the pencil
             // appears on hover; the textarea placeholder does the teaching).
-            <button
-              type="button"
+            <Pressable
               aria-label="Write notes"
               className="block h-24 w-full cursor-text"
               onClick={() => setMode('write')}

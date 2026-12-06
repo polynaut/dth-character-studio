@@ -142,6 +142,7 @@ export function ImageCropEditor({
       {zoomable && (
         <label className="flex w-full items-center gap-2 text-sm text-muted-foreground">
           Zoom
+          {/* ds-allow: native range slider; the kit has no slider */}
           <input
             type="range"
             min={0}

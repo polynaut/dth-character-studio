@@ -1,6 +1,7 @@
 import { AlertTriangle, Check } from 'lucide-react'
 
 import type { ReactNode } from 'react'
+import { Pressable } from '@dth/ui'
 
 /**
  * One detected application install, offered for activation.
@@ -52,8 +53,7 @@ export function InstallCard({
 }) {
   const daz = tone === 'daz'
   const card = (
-    <button
-      type="button"
+    <Pressable
       disabled={!exists || disabled}
       onClick={onActivate}
       data-active={active ? 'true' : 'false'}
@@ -119,7 +119,7 @@ export function InstallCard({
           </span>
         ) : null}
       </span>
-    </button>
+    </Pressable>
   )
   // No footer → the card IS the button, exactly as before (the Houdini section
   // and every Daz card without the switch keep their existing box and flex

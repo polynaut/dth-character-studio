@@ -13,6 +13,7 @@ import {
   Button,
   EditableTitle,
   PathChip,
+  Pressable,
   useModifierHeld,
   useStickyHeaderInset,
 } from '@dth/ui'
@@ -324,13 +325,12 @@ export function EditorHeader({
           <span aria-hidden className="text-sm text-muted-foreground/60">
             |
           </span>
-          <button
-            type="button"
+          <Pressable
             onClick={smoothScrollTop}
             className="flex cursor-pointer items-center gap-1 text-sm text-muted-foreground/60 transition-colors hover:text-muted-foreground"
           >
             Scroll Up
-          </button>
+          </Pressable>
         </div>
         {/* Top-centered, its own standalone element. The full-width wrapper
             centers it via flexbox (robust regardless of the containing block);
@@ -339,8 +339,7 @@ export function EditorHeader({
             is already visible. Click scrolls back up to the report. */}
         {(hasRunProblems || hasRunWarnings) && (
           <div className="pointer-events-none absolute inset-x-0 top-5 z-20 flex justify-center">
-            <button
-              type="button"
+            <Pressable
               onClick={smoothScrollTop}
               title="Scroll to the run report"
               className={
@@ -360,11 +359,10 @@ export function EditorHeader({
                   Warnings from the last ROM run — click to see details
                 </>
               )}
-            </button>
+            </Pressable>
           </div>
         )}
-        <button
-          type="button"
+        <Pressable
           className="group relative mt-5 mb-5 shrink-0"
           title="Edit the character image"
           onClick={() => setImageDialogOpen(true)}
@@ -406,7 +404,7 @@ export function EditorHeader({
           <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-depth/40 opacity-0 transition-opacity group-hover:opacity-100">
             <Pencil className="size-8 text-highlight" />
           </span>
-        </button>
+        </Pressable>
         <div className="title-scroll pb-6">
           {/* Just the character name now — the selected-scene tag that used to sit
               beside it here moved to the docked scene footer. The wrapper's

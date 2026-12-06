@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
 import { Check, CheckCheck, LayoutGrid, List, Trash2, X } from 'lucide-react'
 
-import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn } from '@dth/ui'
+import { Button, cn, Pressable, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dth/ui'
 
 /** Card layout for an overview. */
 export type ViewMode = 'grid' | 'list'
@@ -54,7 +54,7 @@ export function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v:
         ['grid', LayoutGrid, 'Grid view'],
         ['list', List, 'List view'],
       ] as const).map(([mode, Icon, title]) => (
-        <button
+        <Pressable
           key={mode}
           type="button"
           title={title}
@@ -68,7 +68,7 @@ export function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v:
           )}
         >
           <Icon className="size-4" />
-        </button>
+        </Pressable>
       ))}
     </div>
   )
@@ -145,8 +145,7 @@ export function SelectCheckbox({
   className?: string
 }) {
   return (
-    <button
-      type="button"
+    <Pressable
       role="checkbox"
       aria-checked={checked}
       title={checked ? 'Deselect' : 'Select'}
@@ -165,7 +164,7 @@ export function SelectCheckbox({
       )}
     >
       {checked && <Check className="size-3.5" />}
-    </button>
+    </Pressable>
   )
 }
 

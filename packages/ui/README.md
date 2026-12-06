@@ -2,13 +2,16 @@
 
 The kit: primitives and presentational components every screen is built from. The catalog is the design system site in `apps/web/design-system` (`pnpm design-system`, http://localhost:4334).
 
-The app has not been migrated to these rules yet. Existing screens still have drift (palette colours, arbitrary colour values, raw controls, one-off durations), listed on the site's Audit page and by `pnpm audit:design-system`; that list is the worklist for the rework. Nothing in CI blocks hardcoded colours yet; a gate comes at the end of the rework. Until then these rules are followed by hand, and new code follows them.
+The audit (`pnpm audit:design-system`, or the site's Audit page) scans product code for palette colours, colour literals, raw controls and one-off durations. It is at zero; keep it there. Nothing in CI enforces that yet. Zero drift is not the whole rework: hand-built status boxes still wait to become `Notice` and `StatusIndicator`, and many click targets are `Pressable` where a `Button` variant may fit.
 
 ## Tokens
 
 - Tokens are CSS variables in `apps/web/src/styles.css`, surfaced as Tailwind colours: `bg-primary`, `text-muted-foreground`, `border-warning-border`. No palette classes (`text-red-500`) and no colour literals in new code.
 - Status colours come in sets: `success`, `warning`, `info`, `destructive`, each with `-subtle` (fill) and `-border`. Error text is `text-destructive-text`.
-- Named exceptions, not drift: the tool brand colours (`daz-green`, `houdini-orange`, `unreal-blue`) and the ROM timeline's section colours in `apps/web/src/components/rom/rom-timeline.tsx` (the Audit page skips that file).
+- Neutrals for depth: `depth` (black) and `highlight` (white), always with an opacity (`bg-depth/50` for a scrim, `shadow-depth/40`, `border-highlight/20`); `text-highlight` for a glyph on a scrim or a saturated fill. `well` and `well-border` are the recess an image sits in.
+- A value built only from tokens is token use: `bg-[color-mix(in_oklab,var(--color-daz-green)_11%,transparent)]` is fine, a hex or `rgb()` inside it is not.
+- Named exceptions, not drift: the tool brand colours (`daz-green`, `houdini-orange`, `unreal-blue`), and the data colours in `rom-timeline.tsx` (one per ROM section) and `groom-kind.tsx` (one per groom kind), which the audit skips.
+- Any other exception is marked where it is: a `ds-allow: <reason>` comment on the line or the line above. The audit lists these separately (`pnpm audit:design-system --allowed`). Use it for a rendered material (the switch knob) or a native control the kit has no counterpart for, not to skip a token.
 - The site's Foundations pages read `:root` directly. There is no second token list to keep in step.
 
 ## Motion
@@ -35,6 +38,12 @@ Lucide, from `lucide-react`. 16px (`size-4`) in controls and status lines.
 - `secondary` is legacy until Project 2 moves its one use. Don't add new ones.
 
 In a modal footer, Cancel is the first child of the right-aligned row, left of the primary.
+
+## Which control
+
+- `Button` for anything that reads as a button. `Pressable` for a click target that doesn't: a row, a chip, a card, a disclosure header, a drag handle. It brings `type="button"` and the focus ring; its classes are the caller's.
+- `Checkbox` for checkboxes and pick-one radios, with `tone` for a tool's brand colour. `Input`, `Textarea`, `Select`, `Switch` for the rest.
+- No raw `<button>`, `<input>`, `<select>` or `<textarea>` in product code.
 
 ## Which status display
 

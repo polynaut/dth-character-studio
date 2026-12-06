@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { PackageOpen } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, Modal, Switch } from '@dth/ui'
+import { Button, Checkbox, Input, Modal, Switch } from '@dth/ui'
 import { pickZipPath } from '#/lib/desktop.ts'
 import { filledSections, sectionContentSummary } from '#/lib/fill-sections.ts'
 import {
@@ -259,9 +259,7 @@ function ImportCharacterWizard({
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
         <label className="block text-sm">
           <span className="mb-1 block font-medium">Character name</span>
-          <input
-            type="text"
-            className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             aria-label="Character name"
@@ -289,9 +287,7 @@ function ImportCharacterWizard({
                       : undefined
                   }
                 >
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-primary"
+                  <Checkbox
                     disabled={scene.primary}
                     checked={scene.primary || scenes.has(scene.path)}
                     onChange={(e) => setScenes(toggleIn(scenes, scene.path, e.target.checked))}
@@ -323,9 +319,7 @@ function ImportCharacterWizard({
               {summary.houdiniProjects.map((hip) => (
                 <li key={hip.path}>
                   <label className={checkboxRow}>
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-primary"
+                    <Checkbox
                       checked={houdini.has(hip.path)}
                       onChange={(e) => setHoudini(toggleIn(houdini, hip.path, e.target.checked))}
                     />
@@ -378,9 +372,7 @@ function ImportCharacterWizard({
                         : undefined
                     }
                   >
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-primary"
+                    <Checkbox
                       disabled={tiedToJcm || forceAll}
                       checked={forceAll || (tiedToJcm ? checked.has('JCM') : checked.has(section))}
                       onChange={(e) => toggleSection(section, e.target.checked)}
@@ -402,9 +394,7 @@ function ImportCharacterWizard({
                 {offeredExtras.map((extra) => (
                   <li key={extra}>
                     <label className={checkboxRow}>
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-primary"
+                      <Checkbox
                         checked={extras[extra]}
                         onChange={(e) => setExtras({ ...extras, [extra]: e.target.checked })}
                       />

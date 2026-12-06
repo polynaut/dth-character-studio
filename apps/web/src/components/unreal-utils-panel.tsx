@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import {
   Button,
+  Checkbox,
   InfoPopup,
   SidePanel,
   Tabs,
@@ -220,9 +221,8 @@ function InstallChecklist({
       {items.map((item) => (
         <li key={item.key}>
           <label className="flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2 text-sm hover:bg-accent/50">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 accent-primary"
+            <Checkbox
+              className="mt-0.5"
               disabled={busy}
               checked={checked.has(item.key)}
               onChange={(e) => onToggle(item.key, e.target.checked)}

@@ -2,7 +2,7 @@ import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { ArrowLeft, BookOpen, ExternalLink, Globe } from 'lucide-react'
 import { navOrigin } from '#/lib/nav-origin.ts'
 import { openExternal } from '#/lib/desktop.ts'
-import { Button } from '@dth/ui'
+import { Button, Pressable } from '@dth/ui'
 
 import { detectAssetVersions, fetchAppVersion } from '#/lib/rom/api.ts'
 
@@ -38,13 +38,12 @@ function AboutPage() {
   return (
     <main className="p-8">
       <div className="mb-6">
-        <button
-          type="button"
+        <Pressable
           onClick={goBack}
           className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" /> Back
-        </button>
+        </Pressable>
       </div>
 
       <div className="mx-auto flex max-w-xl flex-col items-center text-center">

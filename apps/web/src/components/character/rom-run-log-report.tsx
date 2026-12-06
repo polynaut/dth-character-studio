@@ -1,6 +1,6 @@
 import { CircleX, TriangleAlert, X } from 'lucide-react'
 
-import { Button } from '@dth/ui'
+import { Button, Pressable } from '@dth/ui'
 
 import type { RomRunKeyProblem, RomRunLog, RomRunSceneRun } from '#/lib/rom/api.ts'
 import { DIALED_WALKED_KIND, morphKey } from '#/lib/rom/run-log.ts'
@@ -198,8 +198,7 @@ function SceneRunProblems({
         <ul className="mt-1 max-h-56 space-y-0.5 overflow-y-auto font-mono text-xs">
           {run.failedMorphs.map((morph, i) => (
             <li key={i}>
-              <button
-                type="button"
+              <Pressable
                 onClick={() => onRevealMorph(morphKey(morph.node, morph.prop), run.scene)}
                 className="text-left hover:underline"
                 title={
@@ -210,7 +209,7 @@ function SceneRunProblems({
               >
                 frame {morph.frame} · {morph.node} / <strong>{morph.prop}</strong> —{' '}
                 {morph.reason}
-              </button>
+              </Pressable>
             </li>
           ))}
         </ul>

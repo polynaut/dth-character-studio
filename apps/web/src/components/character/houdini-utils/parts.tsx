@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react'
 import { AlertTriangle, Loader2, RefreshCw, Undo2 } from 'lucide-react'
 
-import { Button, InfoPopup, Label } from '@dth/ui'
+import { Button, Checkbox, InfoPopup, Label } from '@dth/ui'
 import type {
   DimOwner,
   MaterialNodeInfo,
@@ -918,10 +918,11 @@ export function MaterialNodeRow({
           : `cursor-pointer ${checked ? 'bg-houdini-orange/20' : 'hover:bg-houdini-orange/10'}`
       }`}
     >
-      <input
+      <Checkbox
         type={mode === 'multi' ? 'checkbox' : 'radio'}
         name={mode === 'single' ? 'material-source' : undefined}
-        className="mt-1 size-4 shrink-0 accent-houdini-orange"
+        tone="houdini"
+        className="mt-1"
         aria-label={primary}
         checked={checked}
         disabled={disabled}

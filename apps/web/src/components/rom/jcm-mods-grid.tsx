@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { ChevronRight, FlipHorizontal2, Plus, Trash2 } from 'lucide-react'
 
-import { Button, InfoPopup, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useDraftValue } from '@dth/ui'
+import { Button, InfoPopup, Pressable, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useDraftValue } from '@dth/ui'
 import { GuideLink } from '#/components/guide-link.tsx'
 
 import { cellInputClass, pctToValue, valueToPct } from './cells.tsx'
@@ -101,6 +101,7 @@ function RawNumberCell({
   const format = useCallback((v: number) => (percent ? valueToPct(v) : String(v)), [percent])
   const [draft, setDraft] = useDraftValue(format(value))
   const input = (
+    // ds-allow: ROM grid cell: a dense in-table input, not a form field
     <input
       className={`${cellInputClass} w-16 text-right tabular-nums ${percent ? 'pr-5' : ''} ${
         invalid ? 'border-destructive bg-destructive/10 hover:border-destructive' : ''
@@ -193,8 +194,7 @@ export function JcmModsGrid({
           Enter/Space-operable, announcing state via aria-expanded. The InfoPopup
           stays OUTSIDE it: button-in-button is invalid HTML. */}
       <div className="flex w-full items-center gap-2 px-3 py-2 text-sm">
-        <button
-          type="button"
+        <Pressable
           aria-expanded={openGrid}
           onClick={() => setOpenGrid((o) => !o)}
           className="flex cursor-pointer items-center gap-2 text-left select-none"
@@ -203,7 +203,7 @@ export function JcmModsGrid({
             className={`size-4 shrink-0 text-muted-foreground transition-transform ${openGrid ? 'rotate-90' : ''}`}
           />
           <span className="font-medium">Modify JCM frames</span>
-        </button>
+        </Pressable>
         <InfoPopup label="Modify JCM frames — more information" className="-my-1">
           Drive <strong>additional morphs</strong> along the pre-defined JCM poses — e.g. a
           custom calf-flex morph on top of the shipped knee-bend poses.{' '}

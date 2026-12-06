@@ -13,7 +13,7 @@ import { GripVertical } from 'lucide-react'
 import type { DragEndEvent } from '@dnd-kit/core'
 import type { ReactNode } from 'react'
 
-import { cn } from '@dth/ui'
+import { cn, Pressable } from '@dth/ui'
 
 /**
  * Is there anything to reorder AGAINST? One card cannot be dragged anywhere, so
@@ -125,8 +125,7 @@ export function SortableCard({
           and fill — a grip is a handle, not an action. z-10 lifts it above the
           card's transparent cover button. */}
       {sortable && (
-        <button
-          type="button"
+        <Pressable
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
@@ -138,7 +137,7 @@ export function SortableCard({
           )}
         >
           <GripVertical className="size-3.5" />
-        </button>
+        </Pressable>
       )}
     </div>
   )
