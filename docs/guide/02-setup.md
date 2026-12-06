@@ -183,6 +183,24 @@ that, per project. See
 > and leaves it unchecked — and it also decides which build you are offered when
 > two look alike.
 
+## MCP server — let an AI agent work with the studio
+
+Off by default. Switch **MCP server** on and an AI agent on this computer —
+Claude Code, or any other MCP client — can work with the studio while it is
+running: look up your projects and characters, ask which frame a pose lands on,
+change a character and regenerate its files.
+
+The section shows the one command that connects Claude Code; click it to copy.
+It contains an access token — treat it like a password. **Replace access token**
+locks out every client set up with the old one.
+
+- The server listens on this computer only, and only while the studio is open.
+- A change an agent makes is saved and generated exactly like pressing **Save**,
+  and is refused while that character has unsaved edits in the app.
+- Agents cannot start an export, and cannot rename or delete anything.
+
+Changes here apply at once — they don't wait for **Save**.
+
 ## Save
 
 Press **Save** at the top. The studio scans the release's pose presets — you're

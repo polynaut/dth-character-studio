@@ -158,6 +158,9 @@ describe('settings (settings.json)', () => {
     acceptedConflicts: [],
     dedupQuarantineFolder: '',
     dazUninstallFolders: [],
+    mcpEnabled: false,
+    mcpPort: 4337,
+    mcpToken: '',
   }
 
   it('returns defaults when settings.json is missing', async () => {
@@ -211,6 +214,9 @@ describe('settings (settings.json)', () => {
       acceptedConflicts: ['Runtime/Textures/shared.png'],
       dedupQuarantineFolder: 'X:/quarantine',
       dazUninstallFolders: ['X:/daz/uninstall-me'],
+      mcpEnabled: true,
+      mcpPort: 5000,
+      mcpToken: 'abc123',
     }
     await storage.saveSettings(custom)
     expect(await storage.getSettings()).toEqual(custom)

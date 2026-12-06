@@ -130,6 +130,10 @@ a plain browser with native features as no-ops):
   `assets.ts`, `fs.ts`, `app-data.ts`.
 - `lib/updater.ts`, `lib/file-drop.ts` (Tauri drag-drop hit-testing),
   `lib/path.ts`, `lib/rom/migrate-projects.ts` (one-time pre-`.dcsp` upgrade).
+- `lib/mcp/` — this window's end of the studio's own MCP server: `tools.ts`
+  (THE tool table), `bridge.ts` (the event listener that answers the native
+  side), `open-editor.ts` (the mounted character editor, so a write from
+  outside goes through it). See "The MCP server" below.
 - Editor machinery: `lib/use-character-draft.ts` (draft/baseline/dirty +
   save→generate→settle, single-flight `patchAndRegenerate`),
   `lib/use-unsaved-guard.ts` (router blocker + beforeunload + native ✕),
@@ -171,7 +175,7 @@ our own exe, see below), `drives.rs` (network
 drive remap), `foreground.rs`, `github.rs` (server-side GitHub API — webview CSP
 blocks it), `archive.rs` (zip-bomb bounds), `content.rs`, `fsutil.rs`
 (recursive-delete rails + `move_tree`, the one mover shared by dedup's
-quarantine and the export-root migration), `junction.rs` (the removal sweep for
+quarantine and the export-root migration), `mcp.rs` (the studio's own MCP server — below), `junction.rs` (the removal sweep for
 the retired junction feature — reparse-point-verified, creation survives only
 as a test helper), `exports.rs` (moving a character's exported files to
 the fixed export root), `character_zip.rs` (whole-character `.dcsc.zip`
@@ -212,7 +216,7 @@ Renaming a project
 (`storage.renameManifestFile`) and calls `sync_renamed_project_window` to
 live-re-title + re-pin every open window on the old file (no close/reopen).
 
-**FFI surface: 59 commands** (count re-verified 2026-08-26 by counting the
+**FFI surface: 63 commands** (count re-verified 2026-12-06 by counting the
 `generate_handler!` entries — it has drifted twice before; count it, don't
 trust it) registered in
 `generate_handler!` — installs
@@ -266,7 +270,10 @@ others — the Houdini card's **Utils** drawer), plus `move_exports` for the v29
 migration and the character-zip five
 (`export_character_zip`/`read_character_zip_manifest`/`list_character_zip_entries`/
 `read_character_zip_entry`/`extract_character_zip` — the two read-only ones feed
-the import wizard's preview without extracting).
+the import wizard's preview without extracting), and the MCP server's four
+(`mcp_configure`/`mcp_status` — start/stop/restart and the Settings readout,
+structured `McpStatus` return — plus `mcp_bridge_ready`/`mcp_respond`, a
+window's half of the bridge; see "The MCP server").
 Nearly all are
 `#[tauri::command(async)]`; structured returns are camelCase serde structs pinned
 by the `contracts/` fixtures (see `.ai/conventions.md` § FFI ritual).
@@ -308,6 +315,47 @@ config + pubkey, strict CSP, `fs.requireLiteralLeadingDot: false`, and
 polynaut/dth-character-studio-runner repo's latest release by
 `scripts/fetch-runner.mjs` via `beforeBuildCommand`; installed from Settings
 into `<Daz install>/plugins`, DS4 vs DS6 detected from the DAZStudio exe).
+
+## The MCP server
+
+The studio serves its own MCP endpoint (`http://127.0.0.1:<port>/mcp`,
+Streamable HTTP, JSON responses only — no SSE, no sessions) so an agent can
+read and change what the running app knows. **Opt-in** (Settings → General →
+MCP server; `mcpEnabled`/`mcpPort`/`mcpToken` in `studioSettingsSchema`, written
+and applied at once by `api/mcp.ts`, NOT through the page's Save).
+
+- **Rust is a pipe, TS is the brain.** `apps/desktop/src/mcp.rs` owns the socket
+  (`tiny_http`, a thread per request), the three guards (bearer token, loopback
+  `Origin`, loopback `Host` — the DNS-rebinding one) and the JSON-RPC envelope.
+  It answers `initialize`/`ping` itself and forwards `tools/list` + `tools/call`
+  to ONE window as an `mcp-request` event; the window answers with
+  `mcp_respond`. The tool table exists once, in `lib/mcp/tools.ts`.
+- **Which window answers**: the one showing the project the call's `project`
+  argument names (`windows::window_showing_project_dir`), else any window whose
+  bridge announced itself (`mcp_bridge_ready`). A closing window fails what it
+  still owes at once (`McpState::window_closed`), not at the 300 s timeout.
+- **Tools wrap the `api/` functions the routes call** — never a parallel
+  implementation. `update_character` runs the editor's own save rules
+  (`lib/character-save-blockers.ts`, shared with `useCharacterDraft`) and then
+  save + generate.
+- **A write never goes behind the open editor's back.** The editor's draft and
+  baseline are React state; a definition saved underneath it would be shown
+  stale and then overwritten by the next Save. `useCharacterDraft` registers
+  itself in `lib/mcp/open-editor.ts`: a write to the open character is refused
+  while it is dirty or saving, and adopted as draft + baseline otherwise.
+- **Never call `fetchExportRunProgress` / `fetchHoudiniRunProgress` from a
+  tool.** They are not reads: they adopt a run into the calling window and
+  report a finished run exactly once. `get_export_status` uses only the
+  on-disk readers (`fetchExecuteScenes`, `fetchExporterJobFiles`,
+  `fetchRomRunLog` with `ingest: false` — ingesting DELETES the Daz-written
+  log).
+- **No tool starts or stops an export yet.** The Daz → Houdini → Unreal
+  continuation is orchestrated by the character page's export button
+  (`components/character/dth-export.tsx`), not by the api layer, so
+  `executeCharacterJobs` called on its own starts a batch nothing supervises.
+- Every window invokes `mcp_bridge_ready` + `mcp_configure` at startup, so the
+  smoke fake (`apps/web/smoke/tauri-mock.ts`) must keep answering all four
+  commands or every spec asserting `unhandled == []` fails.
 
 ## The projects model
 

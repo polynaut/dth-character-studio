@@ -10,6 +10,7 @@ import { housekeepingSweep, isRefreshNeeded, rememberActiveProject } from './lib
 import { activeProjectFile } from './lib/desktop'
 import { dirOf } from './lib/path'
 import { migrateProjects } from './lib/rom/migrate-projects'
+import { startMcpBridge } from './lib/mcp/bridge'
 import '@fontsource-variable/manrope/index.css'
 import './styles.css'
 
@@ -76,6 +77,11 @@ void (async () => {
       <RouterProvider router={router} />
     </StrictMode>,
   )
+
+  // This window can answer the studio's MCP server from here on (and the first
+  // window to get here starts the server, when Settings has it switched on).
+  // Fire-and-forget, and self-guarding: a no-op in a browser, silent on failure.
+  void startMcpBridge(router)
 
   // Best-effort auto-update check (no-ops outside the packaged Tauri app). Once it
   // settles, if this app generates newer scripts than some local character's (e.g.
