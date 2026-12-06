@@ -57,7 +57,7 @@ function HeaderFramePreview({
   offsetY: number
 }) {
   return (
-    <div className="aspect-[3/4] w-[120px] shrink-0 overflow-hidden rounded-lg border-2 border-[#2d2d2d] bg-[#262626]">
+    <div className="aspect-[3/4] w-[120px] shrink-0 overflow-hidden rounded-lg border-2 border-well-border bg-well">
       {src ? (
         <img
           src={src}
@@ -494,7 +494,7 @@ export function ImageDialog({
                         : 'Delete this upload'
                     }
                     aria-label="Delete this upload"
-                    className="absolute -top-1.5 -right-1.5 rounded-full border border-background bg-neutral-900 p-0.5 text-white shadow transition hover:bg-destructive disabled:pointer-events-none disabled:opacity-30"
+                    className="absolute -top-1.5 -right-1.5 rounded-full border border-background bg-popup p-0.5 text-highlight shadow transition hover:bg-destructive disabled:pointer-events-none disabled:opacity-30"
                   >
                     <X className="size-3.5" />
                   </button>

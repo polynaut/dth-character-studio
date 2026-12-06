@@ -14,12 +14,12 @@ export const headerSelectClass =
 // the popover token (a white mix), with a light edge + deep shadow, or the open
 // menu is genuinely hard to spot. Layout (positioning, width) stays per cell.
 export const menuSurfaceClass =
-  'rounded-md border border-white/10 bg-[color-mix(in_oklab,var(--color-popover)_88%,white)] text-popover-foreground shadow-xl shadow-black/40'
+  'rounded-md border border-highlight/10 bg-[color-mix(in_oklab,var(--color-popover)_88%,var(--highlight))] text-popover-foreground shadow-xl shadow-depth/40'
 
 // The active (keyboard/hover) option row on that raised surface — the theme's
 // --accent is DARKER than the surface, so the usual bg-accent highlight would
 // read inverted here; a white overlay lifts instead.
-export const menuActiveOptionClass = 'bg-white/10 text-accent-foreground'
+export const menuActiveOptionClass = 'bg-highlight/10 text-accent-foreground'
 
 export function TextCell({
   value,

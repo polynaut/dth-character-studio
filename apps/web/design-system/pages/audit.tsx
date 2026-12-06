@@ -13,11 +13,12 @@ const LABEL: Record<Drift['kind'], string> = {
 }
 
 export function Audit() {
-  const [hits, setHits] = useState<Drift[]>()
+  const [audit, setAudit] = useState<ReturnType<typeof auditDrift>>()
   useEffect(() => {
-    void loadSources().then((files) => setHits(auditDrift(files)))
+    void loadSources().then((files) => setAudit(auditDrift(files)))
   }, [])
-  if (!hits) return <Title>Scanning…</Title>
+  if (!audit) return <Title>Scanning…</Title>
+  const { drift: hits, allowed } = audit
   const byFile = new Map<string, Drift[]>()
   for (const h of hits) byFile.set(h.file, [...(byFile.get(h.file) ?? []), h])
   const rows = [...byFile.entries()].sort((a, b) => b[1].length - a[1].length)
@@ -49,6 +50,14 @@ export function Audit() {
           </div>
         </details>
       ))}
+      <h2 style={s.h2}>{allowed.length} named exceptions</h2>
+      <div style={{ ...s.mono, display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr)', gap: '2px 12px' }}>
+        {allowed.flatMap((h, i) => [
+          <span key={`${i}f`} style={{ color: 'var(--muted-foreground)', wordBreak: 'break-all' }}>{h.file}:{h.line}</span>,
+          <span key={`${i}m`} style={{ wordBreak: 'break-all' }}>{h.match}</span>,
+          <span key={`${i}r`}>{h.allowed}</span>,
+        ])}
+      </div>
     </>
   )
 }

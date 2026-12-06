@@ -126,12 +126,12 @@ export function ImageCropEditor({
             kept inside the strip that survives portrait display. pointer-events
             off so drag/zoom on the canvas beneath is unaffected. */}
         <div
-          className="pointer-events-none absolute inset-y-0 left-0 rounded-l-lg bg-black/50"
+          className="pointer-events-none absolute inset-y-0 left-0 rounded-l-lg bg-depth/50"
           style={{ width: `${portraitBarFraction() * 100}%` }}
           aria-hidden
         />
         <div
-          className="pointer-events-none absolute inset-y-0 right-0 rounded-r-lg bg-black/50"
+          className="pointer-events-none absolute inset-y-0 right-0 rounded-r-lg bg-depth/50"
           style={{ width: `${portraitBarFraction() * 100}%` }}
           aria-hidden
         />

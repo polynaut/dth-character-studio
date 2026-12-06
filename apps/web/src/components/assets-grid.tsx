@@ -93,7 +93,7 @@ export function AssetsGrid({
               {/* A Houdini template has no scene thumbnail to derive — the
                   brand mark says what kind of attachment this is at a glance. */}
               {asset.kind === 'houdini-project' ? (
-                <span className="flex aspect-[3/4] w-16 shrink-0 items-center justify-center rounded-md bg-[#262626]">
+                <span className="flex aspect-[3/4] w-16 shrink-0 items-center justify-center rounded-md bg-well">
                   <img src={houdiniLogo} alt="" aria-hidden className="size-7 object-contain" />
                 </span>
               ) : (

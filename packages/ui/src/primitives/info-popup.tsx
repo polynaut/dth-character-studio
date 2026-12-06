@@ -316,7 +316,8 @@ export function InfoPopup({
           // hover feedback). When PINNED (clicked) it presses in — a near-black fill
           // with a black inset shadow (+ a subtle light bottom bevel) so a pinned popup
           // reads as an active, recessed toggle.
-          'relative inline-flex cursor-pointer items-center justify-center rounded-md bg-white/5 text-muted-foreground transition hover:text-foreground hover:ring-1 hover:ring-inset hover:ring-black/50 data-[pinned]:bg-[#0b0c0e] data-[pinned]:text-foreground data-[pinned]:shadow-[inset_0_1.5px_3px_rgb(0_0_0/0.85),inset_0_-1px_1px_rgb(255_255_255/0.05)] data-[pinned]:ring-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          // ds-allow: pressed-in bevel of the pinned info button
+          'relative inline-flex cursor-pointer items-center justify-center rounded-md bg-highlight/5 text-muted-foreground transition hover:text-foreground hover:ring-1 hover:ring-inset hover:ring-depth/50 data-[pinned]:bg-inset data-[pinned]:text-foreground data-[pinned]:shadow-[inset_0_1.5px_3px_rgb(0_0_0/0.85),inset_0_-1px_1px_rgb(255_255_255/0.05)] data-[pinned]:ring-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           TRIGGER_SIZE[size],
           className,
         )}
@@ -357,7 +358,7 @@ export function InfoPopup({
               // work INSIDE them — safe because those layers sweep any open
               // popup when they appear (closeAllInfoPopups), so nothing stale
               // ever floats over a fresh overlay. Below the tooltips (z-[100]).
-              className="z-[60] max-w-xs rounded-lg border border-white/10 bg-neutral-900 px-4 py-3 text-sm leading-relaxed text-neutral-100 shadow-2xl [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_em]:italic [&_strong]:font-semibold"
+              className="z-[60] max-w-xs rounded-lg border border-highlight/10 bg-popup px-4 py-3 text-sm leading-relaxed text-popup-foreground shadow-2xl [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_em]:italic [&_strong]:font-semibold"
               {...getFloatingProps({ onClick: onContentClick })}
             >
               {/* `overscroll-contain`: scrolling to the end of a popup must not
@@ -371,7 +372,7 @@ export function InfoPopup({
                 height={ARROW_HEIGHT}
                 width={ARROW_HEIGHT * 2}
                 tipRadius={2}
-                className="fill-neutral-900"
+                className="fill-popup"
                 stroke="rgb(255 255 255 / 0.1)"
                 strokeWidth={1}
               />

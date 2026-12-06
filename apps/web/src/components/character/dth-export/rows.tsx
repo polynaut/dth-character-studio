@@ -376,7 +376,7 @@ export function SceneRow({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="relative z-10 shrink-0 border border-transparent hover:border-white/20 hover:bg-(--chip-adornment) hover:shadow-sm"
+          className="relative z-10 shrink-0 border border-transparent hover:border-highlight/20 hover:bg-(--chip-adornment) hover:shadow-sm"
           title="Export only this scene"
           aria-label={`Export only ${displayName}`}
           disabled={disabled}
@@ -494,7 +494,7 @@ export function HipRow({
           disabled={missing && !checked}
           onChange={onToggle}
         />
-        <span className="flex aspect-[3/4] h-[56px] shrink-0 items-center justify-center rounded-md bg-[#262626]">
+        <span className="flex aspect-[3/4] h-[56px] shrink-0 items-center justify-center rounded-md bg-well">
           <img src={houdiniLogo} alt="" aria-hidden className="size-8 object-contain" />
         </span>
         <div className="min-w-0 flex-1">
@@ -577,7 +577,7 @@ export function UnrealRow({
           disabled={disabled}
           onChange={onToggle}
         />
-        <span className="flex aspect-[3/4] h-[56px] shrink-0 items-center justify-center rounded-md bg-[#262626]">
+        <span className="flex aspect-[3/4] h-[56px] shrink-0 items-center justify-center rounded-md bg-well">
           <img src={unrealLogo} alt="" aria-hidden className="size-8 object-contain" />
         </span>
         <div className="min-w-0 flex-1">

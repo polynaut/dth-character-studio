@@ -185,14 +185,14 @@ export function Portrait({
 }) {
   const resolvedSrc = usePortraitSrc({ image, scenePath })
   const src = srcOverride ?? resolvedSrc
-  // Border matches the main header avatar's rest border (#2d2d2d, see
+  // Border matches the main header avatar's rest border (--well-border, see
   // .avatar-scroll-shrink) — one border language for every avatar tile.
   return (
     <div
       // A size container ONLY when there is an offset to resolve — see
       // lib/avatar-offset. The frame must stay explicitly sized by `className`.
       style={avatarOffsetFrame(offsetY)}
-      className={cn('overflow-hidden border-2 border-[#2d2d2d] bg-[#262626]', className)}
+      className={cn('overflow-hidden border-2 border-well-border bg-well', className)}
     >
       {src ? (
         <img

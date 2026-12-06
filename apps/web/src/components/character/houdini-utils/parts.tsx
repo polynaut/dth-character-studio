@@ -867,7 +867,7 @@ export function ProjectCard({
     <div className="relative w-full">
       <div className="houdini-card relative rounded-lg border p-3 pl-4">
         <div className="flex items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#262626]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-well">
             <img src={houdiniLogo} alt="" aria-hidden className="size-5 object-contain" />
           </span>
           <p className="min-w-0 flex-1 truncate text-base font-medium" title={project.hipPath}>

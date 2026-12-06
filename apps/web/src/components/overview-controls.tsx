@@ -212,7 +212,7 @@ export function SelectionBar({
         className,
       )}
     >
-      <div className="flex items-center gap-1 rounded-full border bg-card/95 py-2 pr-2 pl-4 shadow-lg shadow-black/25 backdrop-blur">
+      <div className="flex items-center gap-1 rounded-full border bg-card/95 py-2 pr-2 pl-4 shadow-lg shadow-depth/25 backdrop-blur">
         <span className="text-sm font-medium whitespace-nowrap">
           {count} {noun}
           {count === 1 ? '' : 's'} selected

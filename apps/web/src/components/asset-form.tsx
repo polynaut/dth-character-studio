@@ -173,7 +173,7 @@ export function AssetForm({
               the description follows full-width below the row. */}
           <div className="flex flex-wrap items-start gap-4">
             {kind === 'houdini-project' ? (
-              <span className="flex aspect-[3/4] w-24 shrink-0 items-center justify-center rounded-md bg-[#262626]">
+              <span className="flex aspect-[3/4] w-24 shrink-0 items-center justify-center rounded-md bg-well">
                 <img src={houdiniLogo} alt="" aria-hidden className="size-10 object-contain" />
               </span>
             ) : (

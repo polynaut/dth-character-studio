@@ -134,7 +134,7 @@ export function SidePanel({
     <div className="fixed inset-0 z-50">
       <div
         className={cn(
-          'absolute inset-0 bg-black/50 transition-opacity duration-(--duration-base)',
+          'absolute inset-0 bg-depth/50 transition-opacity duration-(--duration-base)',
           shown ? 'opacity-100' : 'opacity-0',
         )}
       />

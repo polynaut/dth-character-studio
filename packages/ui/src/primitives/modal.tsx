@@ -67,7 +67,7 @@ export function Modal({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-depth/50" />
         <Dialog.Content
           // The body is free-form; callers put their description right in it.
           aria-describedby={undefined}

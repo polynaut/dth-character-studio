@@ -12,7 +12,7 @@ const TIP_BASE =
 const TIP_DEFAULT = `${TIP_BASE} border bg-popover text-popover-foreground`
 // An element with data-tooltip-variant="error" (e.g. an invalid input) gets an
 // alert-style tooltip: red background, light text.
-const TIP_ERROR = `${TIP_BASE} border border-destructive bg-destructive text-white`
+const TIP_ERROR = `${TIP_BASE} border border-destructive bg-destructive text-destructive-foreground`
 
 /** The mounted host's `hide`, for {@link closeTooltip}. A Set rather than one
  *  slot so a second host (a test, a future second shell) can't strand the

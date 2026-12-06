@@ -14,6 +14,8 @@ export { UiConfigProvider } from './config.tsx'
 // (buttonVariants, the Select scroll buttons / group / label / separator) stay
 // in their own modules but are deliberately NOT re-exported here.
 export { Button } from './primitives/button.tsx'
+export { Checkbox } from './primitives/checkbox.tsx'
+export { Pressable } from './primitives/pressable.tsx'
 export { Input } from './primitives/input.tsx'
 export { Label } from './primitives/label.tsx'
 export {

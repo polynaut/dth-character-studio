@@ -141,7 +141,7 @@ function UnrealCard({
           disabled={disabled}
           aria-label={`Utils for ${displayName}`}
           title="Utils — install DTH content & plugins"
-          className="group/utils shrink-0 border border-transparent hover:border-white/20 hover:bg-(--chip-adornment) hover:shadow-sm"
+          className="group/utils shrink-0 border border-transparent hover:border-highlight/20 hover:bg-(--chip-adornment) hover:shadow-sm"
         >
           <Wrench className="size-3.5 text-muted-foreground transition-colors group-hover/utils:text-foreground" />
         </Button>

@@ -54,6 +54,14 @@
   --info: #38bdf8;
   --info-subtle: #2d3f4b;
   --info-border: #306078;
+  --depth: #000; /* black for scrims and shadows, always with an opacity: bg-depth/50, shadow-depth/40 */
+  --highlight: #fff; /* white for hairlines and glyphs on a scrim or a saturated fill: border-highlight/20 */
+  --well: #262626; /* the recess an image or thumbnail sits in */
+  --well-border: #2d2d2d;
+  --popup: #171717; /* the info popup's near-black surface */
+  --popup-foreground: #f5f5f5;
+  --inset: #0b0c0e; /* a pressed-in control (the pinned info button) */
+  --switch-track: #2b2f37; /* the switch's off track */
   --chip-adornment: #333; /* solid fill of the path chip's copy hint and pencil hover */
   --duration-fast: 160ms; /* hover and colour changes on controls */
   --duration-base: 300ms; /* overlays, panels, things changing place */
@@ -110,6 +118,14 @@
   --color-info: var(--info);
   --color-info-subtle: var(--info-subtle);
   --color-info-border: var(--info-border);
+  --color-depth: var(--depth);
+  --color-highlight: var(--highlight);
+  --color-well: var(--well);
+  --color-well-border: var(--well-border);
+  --color-popup: var(--popup);
+  --color-popup-foreground: var(--popup-foreground);
+  --color-inset: var(--inset);
+  --color-switch-track: var(--switch-track);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

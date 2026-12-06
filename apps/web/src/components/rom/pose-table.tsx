@@ -385,7 +385,7 @@ export const poseColumns: Array<ColumnDef<PoseFeatures, RomPose, any>> = columnH
               // The reset only ever shows on a green (overridden) row, where the plain
               // ghost accent hover washes out — so use a foreground overlay that stays
               // visible there. The icon inherits the button's text colour (currentColor).
-              className="size-7 text-daz-green hover:bg-foreground/15 hover:text-white dark:hover:bg-foreground/15"
+              className="size-7 text-daz-green hover:bg-foreground/15 hover:text-highlight dark:hover:bg-foreground/15"
               title={
                 isAddition
                   ? 'Reset this added frame — removes it (not in the primary scene)'

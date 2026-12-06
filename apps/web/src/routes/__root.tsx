@@ -192,22 +192,22 @@ function RootComponent() {
           }
           icons={{
             success: (
-              <span className="flex size-7 items-center justify-center rounded-full bg-emerald-500 text-white">
+              <span className="flex size-7 items-center justify-center rounded-full bg-success text-background">
                 <Check className="size-4" strokeWidth={3.5} />
               </span>
             ),
             warning: (
-              <span className="flex size-7 items-center justify-center rounded-full bg-amber-400 text-lg font-black text-amber-950">
+              <span className="flex size-7 items-center justify-center rounded-full bg-warning text-lg font-black text-background">
                 !
               </span>
             ),
             error: (
-              <span className="flex size-7 items-center justify-center rounded-full bg-red-500 text-white">
+              <span className="flex size-7 items-center justify-center rounded-full bg-destructive text-background">
                 <X className="size-4" strokeWidth={3.5} />
               </span>
             ),
             info: (
-              <span className="flex size-7 items-center justify-center rounded-full bg-sky-500 text-white">
+              <span className="flex size-7 items-center justify-center rounded-full bg-info text-background">
                 <Info className="size-4" strokeWidth={3} />
               </span>
             ),
@@ -215,6 +215,7 @@ function RootComponent() {
           toastOptions={{
             classNames: {
               toast:
+                // ds-allow: toast drop shadow with a per-type glow
                 '!items-center !gap-3 !rounded-lg !border !border-border !border-l-4 !bg-card !pr-10 !text-foreground !shadow-[0_10px_30px_rgb(0_0_0/0.45),-4px_0_14px_-6px_var(--glow,transparent)]',
               title: '!text-[0.95rem] !font-semibold',
               // `whitespace-pre-line` because descriptions are BUILT as lines —
@@ -226,10 +227,10 @@ function RootComponent() {
               description: '!text-[0.85rem] !text-muted-foreground whitespace-pre-line',
               // No `default` key: sonner applies it to EVERY toast, so it would
               // fight the per-type accent/glow below. Plain toast() stays neutral.
-              success: '!border-l-emerald-500 [--glow:#10b981]',
-              warning: '!border-l-amber-400 [--glow:#fbbf24]',
-              error: '!border-l-red-500 [--glow:#ef4444]',
-              info: '!border-l-sky-500 [--glow:#0ea5e9]',
+              success: '!border-l-success [--glow:var(--success)]',
+              warning: '!border-l-warning [--glow:var(--warning)]',
+              error: '!border-l-destructive [--glow:var(--destructive)]',
+              info: '!border-l-info [--glow:var(--info)]',
               actionButton: '!bg-primary !text-primary-foreground',
               cancelButton: '!bg-secondary !text-secondary-foreground',
               closeButton:

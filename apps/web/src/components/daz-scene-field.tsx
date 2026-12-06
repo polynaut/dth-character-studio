@@ -297,7 +297,7 @@ function SceneOpenMenu({
     // belongs to; the heavy shadow lifts it off the page.
     <div
       ref={ref}
-      className="daz-card absolute right-1 top-full z-30 mt-1 w-max rounded-md border p-1 shadow-lg shadow-black/50"
+      className="daz-card absolute right-1 top-full z-30 mt-1 w-max rounded-md border p-1 shadow-lg shadow-depth/50"
     >
       <button type="button" className={item} onClick={onOpenScene}>
         Open scene

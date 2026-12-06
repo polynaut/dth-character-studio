@@ -376,7 +376,7 @@ export function EditorHeader({
               — the image is rasterized once and the box just changes its clip
               rect, which stays smooth even with the heavy form relaying out below
               the sticky header. */}
-          <div className="avatar-scroll-shrink h-[224px] w-[168px] overflow-hidden rounded-lg bg-[#262626]">
+          <div className="avatar-scroll-shrink h-[224px] w-[168px] overflow-hidden rounded-lg bg-well">
             <Avatar
               image={character.image}
               name={character.name}
@@ -403,8 +403,8 @@ export function EditorHeader({
           </div>
           {/* Hover affordance — the avatar is editable in every state now (a
               scene selection no longer replaces the portrait). */}
-          <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-            <Pencil className="size-8 text-white" />
+          <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-depth/40 opacity-0 transition-opacity group-hover:opacity-100">
+            <Pencil className="size-8 text-highlight" />
           </span>
         </button>
         <div className="title-scroll pb-6">

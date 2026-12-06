@@ -93,7 +93,7 @@ export function PathChip({
         <button
           type="button"
           aria-label="Edit path"
-          className="mr-1 inline-flex size-5 shrink-0 items-center justify-center self-center rounded border border-transparent text-muted-foreground transition-colors hover:border-white/20 hover:bg-(--chip-adornment) hover:text-foreground hover:shadow-sm"
+          className="mr-1 inline-flex size-5 shrink-0 items-center justify-center self-center rounded border border-transparent text-muted-foreground transition-colors hover:border-highlight/20 hover:bg-(--chip-adornment) hover:text-foreground hover:shadow-sm"
           // The chip's own click copies; editing must not also copy.
           onClick={(e) => {
             e.stopPropagation()
@@ -116,7 +116,7 @@ export function PathChip({
       </code>
       <span
         aria-hidden
-        className="pointer-events-none absolute -top-2 -right-2 hidden size-5 items-center justify-center rounded border border-white/20 bg-(--chip-adornment) shadow-sm group-hover/path:flex"
+        className="pointer-events-none absolute -top-2 -right-2 hidden size-5 items-center justify-center rounded border border-highlight/20 bg-(--chip-adornment) shadow-sm group-hover/path:flex"
       >
         {copied ? (
           <Check className="size-3 text-primary" />

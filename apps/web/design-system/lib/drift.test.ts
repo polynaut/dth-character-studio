@@ -37,10 +37,27 @@ describe('scanDrift', () => {
   it('audits product sources, and leaves raw controls to the kit', () => {
     expect(['a.tsx', 'a.demo.tsx', 'a.screens.tsx', 'a.test.tsx'].filter(isProductSource)).toEqual(['a.tsx'])
     const files = { 'packages/ui/src/button.tsx': '<button bg-red-500', 'apps/web/src/a.tsx': '<button' }
-    expect(auditDrift(files).map((h) => `${h.file} ${h.kind}`)).toEqual([
+    expect(auditDrift(files).drift.map((h) => `${h.file} ${h.kind}`)).toEqual([
       'apps/web/src/a.tsx raw-control',
       'packages/ui/src/button.tsx palette',
     ])
+  })
+  it('treats a value built only from tokens as token use', () => {
+    expect(hits('bg-[color-mix(in_oklab,var(--color-daz-green)_11%,transparent)]')).toEqual([])
+    expect(hits('shadow-[inset_0_-1px_0_0_var(--color-border)]')).toEqual([])
+    expect(hits('bg-[color-mix(in_oklab,var(--color-popover)_88%,white)]')).toEqual(['arbitrary'])
+    expect(hits('bg-[linear-gradient(to_bottom,#ffffff,#e0e4ea)]')).toEqual(['arbitrary'])
+    expect(hits('bg-[color-mix(in_oklab,#3fae6bcf_35%,var(--card))]')).toEqual(['arbitrary'])
+  })
+  it('flags side borders and accents', () => {
+    expect(hits('border-l-emerald-500 accent-sky-500')).toEqual(['palette', 'palette'])
+  })
+  it('keeps a ds-allow line, and the line under one, as a named exception', () => {
+    const src = ['// ds-allow: native file picker', '<input type="file" />', '<input />', 'bg-red-500 {/* ds-allow: data colour */}']
+    const files = { 'apps/web/src/a.tsx': src.join('\n') }
+    const { drift, allowed } = auditDrift(files)
+    expect(drift.map((h) => h.line)).toEqual([3])
+    expect(allowed.map((h) => [h.line, h.allowed])).toEqual([[2, 'native file picker'], [4, 'data colour']])
   })
   it('counts every hit on a line', () => {
     expect(hits('border-red-500 bg-slate-800/60')).toEqual(['palette', 'palette'])
