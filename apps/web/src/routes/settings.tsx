@@ -35,6 +35,7 @@ import { defaultDazApp, deriveDazPaths } from '#/lib/daz-install.ts'
 import { HoudiniInstallSection } from '#/components/settings/houdini-install-section.tsx'
 import { defaultHoudiniInstall, deriveHoudiniPaths, houdiniReplacementFor } from '#/lib/houdini-install.ts'
 import { HousekeepingSection } from '#/components/settings/housekeeping-section.tsx'
+import { McpSection } from '#/components/settings/mcp-section.tsx'
 import { NetworkDrivesSection } from '#/components/settings/network-drives-section.tsx'
 import { ReleasePicker } from '#/components/settings/release-pickers.tsx'
 import { DazPluginsSection } from '#/components/settings/daz-plugins-section.tsx'
@@ -1469,6 +1470,9 @@ function SettingsPage() {
           {/* Renders its own card, or nothing when no network drives are
               detected — see NetworkDrivesSection. */}
           <NetworkDrivesSection />
+          {/* Writes and applies each change itself — not behind the Save
+              button (see McpSection). */}
+          <McpSection />
         </TabsContent>
 
         {/* App Data — the app's own on-disk state: where it lives and how it's

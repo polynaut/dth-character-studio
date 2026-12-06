@@ -10,6 +10,9 @@ import { dataPath, ensureAppDir } from './app-data'
 /** Tolerant string: a missing or wrong-typed field becomes ''. */
 const str = z.string().catch('')
 
+/** Where the MCP server listens unless Settings says otherwise. */
+export const DEFAULT_MCP_PORT = 4337
+
 /** Tolerant string array: non-string ELEMENTS are dropped (a hand-edited
  *  settings.json with one bad entry keeps the rest); any non-array becomes []. */
 const stringArray = z.preprocess(
@@ -227,6 +230,23 @@ export const studioSettingsSchema = z.object({
   /** "Danger zone" — folders the Daz uninstall cleanup deletes (pre-filled from
    *  the dth-cli defaults, then user-editable). */
   dazUninstallFolders: stringArray,
+  /**
+   * The studio's own MCP server (`apps/desktop/src/mcp.rs`): off by default —
+   * it lets an AI agent on this machine read AND change projects, so it is a
+   * thing the user turns on, never one that is simply there.
+   */
+  mcpEnabled: z.boolean().catch(false),
+  /** The loopback port it listens on. A wrong-typed or out-of-range value
+   *  falls back to the default rather than to "no server". */
+  mcpPort: z.number().int().min(1024).max(65535).catch(DEFAULT_MCP_PORT),
+  /**
+   * The bearer token a client must send. Generated the first time the server
+   * is switched on and kept, so a client configured once keeps working across
+   * restarts. Machine-local like everything in this file — and the one field
+   * here that is a SECRET: never put it in a report, a log line or a tool
+   * result (`lib/mcp/tools.ts` strips it from `studio_info`).
+   */
+  mcpToken: str,
 })
 
 export type StudioSettings = z.infer<typeof studioSettingsSchema>

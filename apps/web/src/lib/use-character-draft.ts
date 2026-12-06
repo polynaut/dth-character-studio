@@ -1,17 +1,11 @@
-import { useCallback, useInsertionEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 
 import { generateCharacterFiles, saveCharacter } from '#/lib/rom/api.ts'
 import { useUnsavedChangesGuard } from '#/lib/use-unsaved-guard.ts'
-import {
-  activeSceneOverrides,
-  applySceneOverride,
-  romValidationErrors,
-  sceneOverrideBuildsRom,
-  sceneOverrideSlug,
-  templateBakedPoseNames,
-} from '@dth/rom'
+import { characterSaveBlocker, saveBlockerMessage } from '#/lib/character-save-blockers.ts'
+import { registerOpenEditor } from '#/lib/mcp/open-editor.ts'
 
 import type { Character, RomValidationError } from '@dth/rom'
 
@@ -108,10 +102,30 @@ export function useCharacterDraft(options: {
   )
 
   // Latest-ref: the stable callbacks below always read the CURRENT values.
-  const stateRef = useRef({ character, baseline, saving, projectId, onValidationErrors: options.onValidationErrors })
+  const stateRef = useRef({ character, baseline, saving, dirty, projectId, onValidationErrors: options.onValidationErrors })
   useInsertionEffect(() => {
-    stateRef.current = { character, baseline, saving, projectId, onValidationErrors: options.onValidationErrors }
+    stateRef.current = { character, baseline, saving, dirty, projectId, onValidationErrors: options.onValidationErrors }
   })
+
+  // Make this editor visible to the MCP server's write tools (see
+  // lib/mcp/open-editor.ts): a definition an agent saves while this page is
+  // open is ADOPTED as the new draft + baseline, and is refused while the page
+  // has unsaved edits or a save in flight — never written behind its back,
+  // where the next Save here would silently overwrite it.
+  const characterId = initial.id
+  useEffect(
+    () =>
+      registerOpenEditor({
+        projectId,
+        characterId,
+        isBusy: () => stateRef.current.dirty || stateRef.current.saving,
+        adopt: (saved) => {
+          setCharacter(saved)
+          setBaseline(saved)
+        },
+      }),
+    [projectId, characterId],
+  )
 
   const patch = useCallback((p: Partial<Character>) => {
     setCharacter((c) => ({ ...c, ...p }))
@@ -178,55 +192,14 @@ export function useCharacterDraft(options: {
   const validate = useCallback((candidate?: Character): boolean => {
     const { onValidationErrors } = stateRef.current
     const current = candidate ?? stateRef.current.character
-    // Invalid required custom-morph fields (empty, or a pose name with characters
-    // Houdini rejects) — hand the errors to the page so it can jump to the first.
-    // Template-baked pose names are reserved: a custom pose sharing one would
-    // silently collide in Unreal (presets are override-invariant, so the same
-    // reserved set applies to the scene-override checks below).
-    const reserved = templateBakedPoseNames(current)
-    const errors = romValidationErrors(current.sections, reserved)
-    if (errors.length > 0) {
-      onValidationErrors(errors)
-      toast.error(
-        errors.length === 1
-          ? errors[0].message
-          : `${errors.length} custom-morph fields need fixing before saving.`,
-      )
-      return false
-    }
-    // Each ROM-override scene generates its own CSV from the MERGED sections —
-    // validate those too, so an overridden/added row can't ship a broken scene.
-    // Identity/groom-only overrides don't touch the sections, so they need no
-    // extra ROM validation.
-    for (const override of activeSceneOverrides(current).filter((o) =>
-      sceneOverrideBuildsRom(current, o),
-    )) {
-      const sceneErrors = romValidationErrors(
-        applySceneOverride(current.sections, override),
-        reserved,
-      )
-      if (sceneErrors.length > 0) {
-        const scene = sceneOverrideSlug(override.scenePath)
-        onValidationErrors(sceneErrors)
-        toast.error(
-          sceneErrors.length === 1
-            ? `Scene override “${scene}”: ${sceneErrors[0].message}`
-            : `Scene override “${scene}”: ${sceneErrors.length} custom-morph fields need fixing before saving.`,
-        )
-        return false
-      }
-    }
-    // Two ROM-override scenes whose file names reduce to the same slug would
-    // generate the same per-scene CSV name — refuse instead of silently
-    // overwriting one. Only ROM overrides mint that CSV, so only they can clash.
-    const slugs = activeSceneOverrides(current)
-      .filter((o) => sceneOverrideBuildsRom(current, o))
-      .map((o) => sceneOverrideSlug(o.scenePath))
-    const dupe = slugs.find((slug, i) => slugs.indexOf(slug) < i)
-    if (dupe) {
-      toast.error(
-        `Two overridden scenes both generate as “${dupe}” — rename one scene file so the generated scripts don't clash.`,
-      )
+    // The checks themselves are pure and shared with the MCP server's
+    // `update_character` (lib/character-save-blockers.ts) — this is the
+    // editor's half: hand ROM errors to the page so it can jump to the first
+    // offending row, and toast the reason.
+    const blocker = characterSaveBlocker(current)
+    if (blocker) {
+      if (blocker.kind === 'rom') onValidationErrors(blocker.errors)
+      toast.error(saveBlockerMessage(blocker))
       return false
     }
     return true

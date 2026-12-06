@@ -142,6 +142,28 @@ pub(crate) fn lock_windows(
     projects.0.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// The label of the window showing the project that lives in `dir` (a project
+/// FOLDER, or its `.dcsp` file) — how the MCP bridge finds the window that
+/// should answer a call about that project. Compares folded spellings only (no
+/// canonicalize, so nothing slow runs under the map lock): a call that spells
+/// the folder some other way simply lands in another window, which can still
+/// answer it.
+pub(crate) fn window_showing_project_dir(projects: &WindowProjects, dir: &str) -> Option<String> {
+    let folded = fold_spelling(dir);
+    let wanted = folded.strip_suffix(".dcsp").map_or(folded.as_str(), |file| {
+        file.rsplit_once('/').map_or("", |(parent, _)| parent)
+    });
+    if wanted.is_empty() {
+        return None;
+    }
+    lock_windows(projects)
+        .iter()
+        .find(|(_, mapping)| {
+            mapping.key.fold.rsplit_once('/').is_some_and(|(parent, _)| parent == wanted)
+        })
+        .map(|(label, _)| label.clone())
+}
+
 #[cfg(desktop)]
 fn unique_window_label(app: &tauri::AppHandle, prefix: &str) -> String {
     use tauri::Manager;
@@ -426,6 +448,21 @@ pub fn open_project_window(app: tauri::AppHandle, path: String) -> Result<(), St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_window_showing_a_project_folder() {
+        let projects = WindowProjects::default();
+        lock_windows(&projects)
+            .insert("project-1".into(), ProjectMapping::new("D:/Work/Lara/Lara.dcsp".into()));
+        let find = |dir: &str| window_showing_project_dir(&projects, dir);
+        assert_eq!(find("D:/Work/Lara").as_deref(), Some("project-1"));
+        // Separator, case and trailing-slash variants, and the .dcsp itself.
+        assert_eq!(find(r"d:\work\lara\").as_deref(), Some("project-1"));
+        assert_eq!(find("D:/Work/Lara/Lara.dcsp").as_deref(), Some("project-1"));
+        assert_eq!(find("D:/Work"), None, "a parent folder is not the project");
+        assert_eq!(find("D:/Work/Other"), None);
+        assert_eq!(find(""), None);
+    }
 
     #[test]
     fn same_project_path_folds_unicode_case() {

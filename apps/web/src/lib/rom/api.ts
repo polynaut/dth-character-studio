@@ -386,6 +386,10 @@ export type {
   InstallStep,
 } from './api/install'
 
+// --- mcp: the studio's own MCP server — its switch, port and access token ----
+export { applyMcpSettings, configureMcpServer, fetchMcpServerState } from './api/mcp'
+export type { McpServerState } from './api/mcp'
+
 // --- maintenance: housekeeping + network drives ------------------------------
 export {
   ensureNetworkDrives,

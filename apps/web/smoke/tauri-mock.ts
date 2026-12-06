@@ -556,6 +556,16 @@ export function installTauriMock(seed: TauriMockSeed): void {
         return null
 
       // --- the app's own Rust commands --------------------------------------
+      // The MCP server: every window registers its bridge and applies the
+      // settings at startup, so these are invoked on EVERY page. The fake has
+      // no server — it reports "not running", which is also the default state
+      // of a real install (the server is opt-in).
+      case 'mcp_configure':
+      case 'mcp_status':
+        return { running: false, port: 0, error: '' }
+      case 'mcp_bridge_ready':
+      case 'mcp_respond':
+        return null
       case 'active_project_file':
         return seed.activeProjectFile
       case 'upscale_avatar_file':
