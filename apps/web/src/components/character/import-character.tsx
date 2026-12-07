@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { PackageOpen } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, Checkbox, Input, Modal, Notice, Switch } from '@dth/ui'
+import { Button, Checkbox, Input, Modal, Notice, StatusIndicator, Switch } from '@dth/ui'
 import { pickZipPath } from '#/lib/desktop.ts'
 import { filledSections, sectionContentSummary } from '#/lib/fill-sections.ts'
 import {
@@ -264,7 +264,11 @@ function ImportCharacterWizard({
             onChange={(e) => setName(e.target.value)}
             aria-label="Character name"
           />
-          {nameError && <span className="mt-1 block text-xs text-destructive">{nameError}</span>}
+          {nameError && (
+            <StatusIndicator tone="error" size="sm" className="mt-1 flex">
+              {nameError}
+            </StatusIndicator>
+          )}
         </label>
 
         <div>
@@ -407,7 +411,7 @@ function ImportCharacterWizard({
           )}
         </div>
       </div>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <StatusIndicator tone="error" className="flex">{error}</StatusIndicator> : null}
       <div className="flex justify-end gap-2">
         <Button variant="outline" disabled={busy} onClick={onClose}>
           Cancel
@@ -458,7 +462,7 @@ function ImportCreateDialog({
         )}
         <div className="text-xs text-muted-foreground">{includes}</div>
       </div>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <StatusIndicator tone="error" className="flex">{error}</StatusIndicator> : null}
       <div className="flex justify-end gap-2">
         <Button variant="outline" disabled={busy} onClick={onClose}>
           Cancel

@@ -3,7 +3,7 @@ import { useRouter } from '@tanstack/react-router'
 import { FolderInput } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, Field, Input } from '@dth/ui'
+import { Button, Field, Input, StatusIndicator } from '@dth/ui'
 import { moveCharacter } from '#/lib/rom/api.ts'
 import { displayPath } from '#/lib/path.ts'
 
@@ -98,7 +98,7 @@ export function StorageLocation({
         </Field>
       </div>
 
-      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+      {error && <StatusIndicator tone="error" className="flex mt-2">{error}</StatusIndicator>}
     </div>
   )
 }

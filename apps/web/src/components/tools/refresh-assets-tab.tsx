@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CircleAlert, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react'
 
-import { Button, InfoPopup, useModifierHeld } from '@dth/ui'
+import { Button, InfoPopup, StatusIndicator, useModifierHeld } from '@dth/ui'
 import { GuideLink } from '#/components/guide-link.tsx'
 import { CHARACTER_SCHEMA_VERSION } from '@dth/rom'
 import {
@@ -266,26 +266,20 @@ export function RefreshAssetsTab() {
         {(failures.length > 0 || warnings.length > 0) && (
           <div className="space-y-2 text-sm">
             {failures.map((r, i) => (
-              <p key={`f${i}`} className="flex items-start gap-2 text-destructive">
-                <CircleAlert className="mt-0.5 size-4 shrink-0" />
-                <span>
-                  <span className="font-medium">
-                    {r.project} · {r.character}
-                  </span>
-                  {r.detail && <span className="text-muted-foreground"> — {r.detail}</span>}
+              <StatusIndicator key={`f${i}`} tone="error" icon={CircleAlert} className="flex">
+                <span className="font-medium">
+                  {r.project} · {r.character}
                 </span>
-              </p>
+                {r.detail && <span className="text-muted-foreground"> — {r.detail}</span>}
+              </StatusIndicator>
             ))}
             {warnings.map((r, i) => (
-              <p key={`w${i}`} className="flex items-start gap-2 text-muted-foreground">
-                <CircleAlert className="mt-0.5 size-4 shrink-0" />
-                <span>
-                  <span className="font-medium">
-                    {r.project} · {r.character}
-                  </span>{' '}
-                  — {r.detail}
-                </span>
-              </p>
+              <StatusIndicator key={`w${i}`} tone="neutral" icon={CircleAlert} className="flex">
+                <span className="font-medium">
+                  {r.project} · {r.character}
+                </span>{' '}
+                — {r.detail}
+              </StatusIndicator>
             ))}
           </div>
         )}

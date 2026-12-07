@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
-import { Button, Modal, Switch } from '@dth/ui'
+import { Button, Modal, StatusIndicator, Switch } from '@dth/ui'
 
 /**
  * The "really delete?" confirm for an overview's bulk delete and the character
@@ -77,7 +77,7 @@ export function BulkDeleteDialog({
             )}
           </div>
         )}
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {error ? <StatusIndicator tone="error" className="flex">{error}</StatusIndicator> : null}
         <div className="flex justify-end gap-2">
           <Button variant="outline" disabled={busy} onClick={onClose}>
             Cancel

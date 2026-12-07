@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 
-import { Button, cn, InfoPopup, MultiSelect, Notice, overrideLabelClass, OverrideMark, useRefetchOnFocus } from '@dth/ui'
+import { Button, cn, InfoPopup, MultiSelect, Notice, overrideLabelClass, OverrideMark, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
 import { groomBadge, groomPillClass } from '#/components/character/groom-kind.tsx'
 import { autoExportHair, detectedHairLabels, groomCandidates, hairDrift } from '#/lib/groom-detect.ts'
 import { watchPaths } from '#/lib/fs-watch.ts'
@@ -268,18 +268,18 @@ export function GroomFields({
             </Button>
           </div>
           {hairMismatch && (
-            <p className="mt-2 text-sm text-warning">
+            <StatusIndicator tone="warning" className="mt-2 flex">
               Unlisted hair: <strong>{unlistedHair.join(', ')}</strong> — it'd ride into the
               export. Pick it or hit{' '}
               <Sparkles className="inline size-3.5 -translate-y-px" aria-hidden />.
-            </p>
+            </StatusIndicator>
           )}
           {missing.length > 0 && (
-            <p className="mt-2 text-sm text-warning">
+            <StatusIndicator tone="warning" className="mt-2 flex">
               Not found in “{sceneName}”: <strong>{missing.join(', ')}</strong> — the export
               would stop on a label that isn't in the open scene; check it against Daz's Scene
               pane.
-            </p>
+            </StatusIndicator>
           )}
         </>
       )}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { AlertTriangle, Box, Download, Folder, Plus } from 'lucide-react'
+import { Box, Download, Folder, Plus } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -17,6 +17,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  StatusIndicator,
   Switch,
   Tabs,
   TabsContent,
@@ -1459,11 +1460,11 @@ function SettingsPage() {
                   settings.houdiniDocsFolder,
                   ...settings.extraHoudiniDocsFolders,
                 ]) && (
-                  <p className="text-sm text-destructive">
+                  <StatusIndicator tone="error" className="flex">
                     {houdiniVersionFromInstall(settings.houdiniInstallFolder)
                       ? `No matching Houdini documents folder for this install — add "…\\Documents\\houdini${houdiniVersionFromInstall(settings.houdiniInstallFolder)}" above, or Generate project cannot load the DazToHue assets.`
                       : 'No Houdini version found in this path — point it at a versioned install (e.g. "…\\Houdini 22.0.368").'}
-                  </p>
+                  </StatusIndicator>
                 )}
             </section>
           )}
@@ -1757,8 +1758,7 @@ function DerivedTarget({
 }) {
   if (!value) {
     return (
-      <p className="flex items-start gap-1.5 text-sm text-warning">
-        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+      <StatusIndicator tone="warning" className="flex">
         {source === 'daz' ? (
           <span>
             The DAZ Install Manager has no {missing} path, so there is nothing to install into.
@@ -1772,7 +1772,7 @@ function DerivedTarget({
             <strong>Set the paths manually</strong> in the Houdini installation section.
           </span>
         )}
-      </p>
+      </StatusIndicator>
     )
   }
   return (
@@ -1814,13 +1814,10 @@ function DerivedFieldNote({
           {children}
         </p>
       ) : (
-        <p className="flex items-start gap-1.5 text-sm text-warning">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-          <span>
-            The DAZ Install Manager has no value for this. Use{' '}
+        <StatusIndicator tone="warning" className="flex">
+          The DAZ Install Manager has no value for this. Use{' '}
             <strong>Set the paths manually</strong> above to fill it in yourself.
-          </span>
-        </p>
+        </StatusIndicator>
       )}
     </div>
   )

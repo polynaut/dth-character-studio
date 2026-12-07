@@ -5,7 +5,7 @@ import { Avatar } from '#/components/avatar.tsx'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import { ImageCropEditor } from '#/components/image-crop-editor.tsx'
 import { Portrait, usePortraitSrc } from '#/components/portrait.tsx'
-import { Button, Input, Label, Modal, NumberField, Pressable } from '@dth/ui'
+import { Button, Input, Label, Modal, NumberField, Pressable, StatusIndicator } from '@dth/ui'
 import { validateAvatarSource } from '#/lib/image-crop.ts'
 import {
   deleteCharacterUpload,
@@ -565,7 +565,7 @@ export function ImageDialog({
       />
         </>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <StatusIndicator tone="error" className="flex">{error}</StatusIndicator>}
     </Modal>
   )
 }

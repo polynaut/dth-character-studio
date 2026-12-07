@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Ban, ChevronDown, ChevronRight, FileWarning, Loader2, ScanSearch } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, Checkbox, InfoPopup, Label, Pressable, useArmedWatch, useCoalescedRefresh, useRefetchOnFocus } from '@dth/ui'
+import { Button, Checkbox, InfoPopup, Label, Pressable, StatusIndicator, useArmedWatch, useCoalescedRefresh, useRefetchOnFocus } from '@dth/ui'
 import { MultipleDazModal } from '#/components/multiple-daz-modal.tsx'
 import { SceneTile } from '#/components/portrait.tsx'
 import { RunnerGateNotice } from '#/components/runner-gate-notice.tsx'
@@ -516,9 +516,9 @@ export function ProjectScanSection({
       </div>
 
       {!dazLibraryConfigured && (
-        <p className="text-sm text-destructive">
+        <StatusIndicator tone="error" className="flex">
           Set “My DAZ 3D Library” in Settings first — the job file and the scripts live there.
-        </p>
+        </StatusIndicator>
       )}
       {noScenes && !busy && (
         <p className="text-sm text-muted-foreground">

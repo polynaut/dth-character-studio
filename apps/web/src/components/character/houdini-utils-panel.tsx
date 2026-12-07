@@ -1,7 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
-  AlertTriangle,
   Blocks,
   FolderOpen,
   Loader2,
@@ -27,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
   SidePanel,
+  StatusIndicator,
   Switch,
   Tabs,
   TabsContent,
@@ -1730,14 +1730,11 @@ export function HoudiniUtilsPanel({
                 </Notice>
               )}
               {kind === 'material' && !sections.has('materials') && sections.has('bakers') && (
-                <p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  <span>
-                    Without the material slots, the copied bakers only bake if the target
+                <StatusIndicator tone="warning" size="sm" className="flex mt-2">
+                  Without the material slots, the copied bakers only bake if the target
                     already defines the same material names. The dry run lists any that are
                     missing.
-                  </span>
-                </p>
+                </StatusIndicator>
               )}
             </section>
 
@@ -1839,9 +1836,8 @@ export function HoudiniUtilsPanel({
         ) : (
         <div className="mt-6 flex items-center justify-end gap-3 border-t pt-4">
           {sourceNode && !sourceHasBakers && (
-            <span className="flex items-center gap-1.5 text-xs text-warning">
-              <AlertTriangle className="size-3.5" /> The source node has no texture bakers.
-            </span>
+            <StatusIndicator tone="warning" size="sm"> The source node has no texture bakers.
+            </StatusIndicator>
           )}
           <span className="text-xs text-muted-foreground">
             {targetRefs.length} target node{targetRefs.length === 1 ? '' : 's'} selected

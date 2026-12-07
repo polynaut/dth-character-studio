@@ -1,5 +1,5 @@
 import { ConfigError } from '#/components/config-error.tsx'
-import { Checkbox, cn, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dth/ui'
+import { Checkbox, cn, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StatusIndicator } from '@dth/ui'
 import { genAssetGender } from '@dth/rom'
 
 import type {
@@ -136,9 +136,9 @@ export function PresetAssetPicker({
         </div>
         <p className="text-xs text-muted-foreground">{only.relPath}</p>
         {hints.map((hint) => (
-          <p key={hint} className="text-xs text-warning">
-            ⚠ {hint}
-          </p>
+          <StatusIndicator key={hint} tone="warning" size="sm" className="flex">
+            {hint}
+          </StatusIndicator>
         ))}
       </div>
     )
@@ -212,9 +212,9 @@ export function PresetAssetPicker({
         <p className="text-xs text-muted-foreground">{effectiveAsset.relPath}</p>
       )}
       {hints.map((hint) => (
-        <p key={hint} className="text-xs text-warning">
-          ⚠ {hint}
-        </p>
+        <StatusIndicator key={hint} tone="warning" size="sm" className="flex">
+          {hint}
+        </StatusIndicator>
       ))}
     </div>
   )

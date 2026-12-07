@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 
-import { cn } from '@dth/ui'
+import { cn, StatusIndicator } from '@dth/ui'
 
 /**
  * A destructive configuration error with a trailing "change in Settings" link
@@ -9,11 +9,11 @@ import { cn } from '@dth/ui'
  */
 export function ConfigError({ message, className }: { message: string; className?: string }) {
   return (
-    <p className={cn('text-sm text-destructive', className)}>
+    <StatusIndicator tone="error" className={cn('flex', className)}>
       {message} —{' '}
       <Link to="/settings" className="underline hover:text-foreground">
         change in Settings
       </Link>
-    </p>
+    </StatusIndicator>
   )
 }

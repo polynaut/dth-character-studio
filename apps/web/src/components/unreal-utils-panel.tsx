@@ -7,6 +7,7 @@ import {
   Checkbox,
   InfoPopup,
   SidePanel,
+  StatusIndicator,
   Tabs,
   TabsContent,
   TabsList,
@@ -248,9 +249,9 @@ function InstallChecklist({
                   own plugin can be judged for. */}
               {item.installed &&
                 (item.outdated ? (
-                  <span className="text-xs text-warning">
+                  <StatusIndicator tone="warning" size="sm">
                     out of date — a check re-installs it
-                  </span>
+                  </StatusIndicator>
                 ) : (
                   <span className="text-xs text-muted-foreground">
                     installed — a check overwrites it
@@ -471,7 +472,7 @@ export function UnrealUtilsPanel({
           )}
           {loadState === 'error' && (
             <div className="space-y-2 text-sm">
-              <p className="text-destructive">Couldn&apos;t read the Unreal project: {loadError}</p>
+              <StatusIndicator tone="error" className="flex">Couldn&apos;t read the Unreal project: {loadError}</StatusIndicator>
               <Button variant="outline" size="sm" onClick={() => void load()}>
                 Retry
               </Button>
@@ -484,14 +485,11 @@ export function UnrealUtilsPanel({
                   Project engine: <span className="font-medium text-foreground">Unreal Engine {engineVersion}</span>
                 </p>
               ) : (
-                <p className="flex items-start gap-1.5 text-xs text-warning">
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  <span>
-                    Engine version unknown ({association === '' ? 'no engine association' : `association “${association}”`}{' '}
+                <StatusIndicator tone="warning" size="sm" className="flex">
+                  Engine version unknown ({association === '' ? 'no engine association' : `association “${association}”`}{' '}
                     — a source build?). Every found build is listed; check only what you know fits
                     this engine. DTH content is engine-independent.
-                  </span>
-                </p>
+                </StatusIndicator>
               )}
               {nothingMissing && (
                 <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">

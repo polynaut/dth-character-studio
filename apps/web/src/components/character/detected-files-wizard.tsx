@@ -7,6 +7,7 @@ import {
   Label,
   Modal,
   PathChip,
+  StatusIndicator,
   tallPathChipClass,
 } from '@dth/ui'
 import { SceneValidationTable } from '#/components/scene-compat.tsx'
@@ -175,7 +176,7 @@ export function DetectedFilesWizard({
           saved it.
         </p>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <StatusIndicator tone="error" className="flex">{error}</StatusIndicator>}
       <div className="flex items-center gap-2">
         {items.length > 1 && (
           <>

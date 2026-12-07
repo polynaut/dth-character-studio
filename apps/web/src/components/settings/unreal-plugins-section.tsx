@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, FolderOpen, Plus, X } from 'lucide-react'
+import { FolderOpen, Plus, X } from 'lucide-react'
 
-import { Button, InfoPopup, Input, useRefetchOnFocus } from '@dth/ui'
+import { Button, InfoPopup, Input, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
 import { scanUnrealPlugins } from '#/lib/rom/api.ts'
 import { isZippedPlugin, pluginVersionLabel } from '#/lib/unreal-install.ts'
 import { pickFolder } from '#/lib/desktop.ts'
@@ -188,14 +188,11 @@ export function UnrealPluginsSection({
               </ul>
             )}
             {scannedEmpty && (
-              <p className="flex items-start gap-1.5 pl-1 text-xs text-warning">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  No Unreal plugin found here — expected a <span className="font-mono">.uplugin</span>{' '}
+              <StatusIndicator tone="warning" size="sm" className="flex pl-1">
+                No Unreal plugin found here — expected a <span className="font-mono">.uplugin</span>{' '}
                   (or a <span className="font-mono">.zip</span> holding one) in this folder or up to
                   three levels below it.
-                </span>
-              </p>
+              </StatusIndicator>
             )}
           </div>
         )

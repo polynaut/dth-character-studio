@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2, Wand } from 'lucide-react'
 
-import { Button, Checkbox, Modal, Pressable } from '@dth/ui'
+import { Button, Checkbox, Modal, Pressable, StatusIndicator } from '@dth/ui'
 import houdiniLogo from '#/assets/houdini-logo.svg'
 import unrealLogo from '#/assets/unreal-logo.svg'
 import { Portrait } from '#/components/portrait.tsx'
@@ -189,7 +189,7 @@ export function WaitForDazCloseModal({
               : 'Daz Studio didn’t pick the export up — it’s probably still closing. As soon as the process is gone, Daz Studio starts again by itself and runs the export. Closing this keeps the batch queued (the header button aborts it).'}
         </span>
       </p>
-      {problem && <p className="mt-2 text-sm text-destructive">{problem}</p>}
+      {problem && <StatusIndicator tone="error" className="flex mt-2">{problem}</StatusIndicator>}
     </Modal>
   )
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Loader2, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, Modal } from '@dth/ui'
+import { Button, InfoPopup, Modal, StatusIndicator } from '@dth/ui'
 import {
   noteHoudiniRefreshUndone,
   refreshTargetPaths,
@@ -160,7 +160,7 @@ function SweepReport({ report }: { report: MaterialUtilReport }) {
               </p>
             ) : (
               <>
-                <p className="text-destructive">{entry.error}</p>
+                <StatusIndicator tone="error" size="sm" className="flex">{entry.error}</StatusIndicator>
                 {entry.availableTools.length > 0 && (
                   <p className="text-muted-foreground">
                     On the DazToHue shelf hython could see: {entry.availableTools.join(', ')}.

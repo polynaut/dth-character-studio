@@ -8,6 +8,7 @@ import {
   EditableTitle,
   Field,
   Input,
+  Notice,
   PathChip,
   Pressable,
   Select,
@@ -16,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
   SidePanel,
+  StatusIndicator,
   Switch,
   Tabs,
   TabsContent,
@@ -23,7 +25,6 @@ import {
   TabsTrigger,
   Tag,
   tallPathChipClass,
-  Notice,
 } from '@dth/ui'
 import { LANDSCAPE_LIFT, Portrait } from '#/components/portrait.tsx'
 import { ScenePreview } from '#/components/scene-preview.tsx'
@@ -740,7 +741,7 @@ function ProjectCharactersPage() {
               </p>
             )}
 
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <StatusIndicator tone="error" className="flex">{error}</StatusIndicator>}
 
             {/* An outside scene offers both actions — Copy & Create primary,
                 Link & Create beside it. An in-project scene has nothing to

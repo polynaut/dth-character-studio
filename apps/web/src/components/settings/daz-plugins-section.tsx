@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  AlertTriangle,
   CircleCheck,
   Download,
   FolderOpen,
@@ -17,6 +16,7 @@ import {
   Input,
   Notice,
   PathChip,
+  StatusIndicator,
   useRefetchOnFocus,
 } from '@dth/ui'
 import { InstallReportList } from '#/components/install-controls.tsx'
@@ -69,9 +69,9 @@ function runnerLine(target: DazPluginTarget): { text: string; tone: 'ok' | 'pend
 function StateCell({ state }: { state: { text: string; tone: 'ok' | 'pending' | 'none' } }) {
   if (state.tone === 'ok') {
     return (
-      <span className="flex items-center gap-1 text-success">
-        <CircleCheck className="size-3.5 shrink-0" /> {state.text}
-      </span>
+      <StatusIndicator tone="success" icon={CircleCheck}>
+        {state.text}
+      </StatusIndicator>
     )
   }
   return (
@@ -247,10 +247,9 @@ export function DazPluginsSection({
         below && <span className="min-w-0 truncate">· {below}</span>
       )}
       {source.pathHint && source.pathHint !== source.flavor && (
-        <span className="flex items-center gap-1 text-warning">
-          <AlertTriangle className="size-3 shrink-0" />
+        <StatusIndicator tone="warning" size="sm">
           the folder says {FLAVOR_LABEL[source.pathHint]} — the DLL name wins
-        </span>
+        </StatusIndicator>
       )}
     </li>
   )
@@ -348,10 +347,9 @@ export function DazPluginsSection({
                 </ul>
               )}
               {scannedEmpty && (
-                <p className="flex items-start gap-1.5 pl-1 text-xs text-warning">
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  <span>No Exporter DLL in this folder (or one level below it).</span>
-                </p>
+                <StatusIndicator tone="warning" size="sm" className="flex pl-1">
+                  No Exporter DLL in this folder (or one level below it).
+                </StatusIndicator>
               )}
             </div>
           )
@@ -368,10 +366,9 @@ export function DazPluginsSection({
         {state?.emptyFolders
           .filter((folder) => emptyIndexOf(folder) === -1)
           .map((folder) => (
-            <p key={folder} className="flex items-start gap-1.5 text-xs text-warning">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-              <span>No Exporter DLL in {displayPath(folder)} (or one level below it).</span>
-            </p>
+            <StatusIndicator key={folder} tone="warning" size="sm" className="flex">
+              No Exporter DLL in {displayPath(folder)} (or one level below it).
+            </StatusIndicator>
           ))}
       </div>
 
@@ -379,12 +376,18 @@ export function DazPluginsSection({
       <div className="space-y-2">
         <p className="text-sm font-medium mt-10">Installed in</p>
         {loadError && (
-          <div className="flex items-center gap-2 text-sm text-destructive">
-            <span>Couldn&apos;t read the Daz installations: {loadError}</span>
-            <Button variant="outline" size="xs" className="shrink-0" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
+          <Notice
+            tone="error"
+            size="sm"
+            title="Couldn't read the Daz installations"
+            action={
+              <Button variant="outline" size="xs" onClick={() => void load()}>
+                Retry
+              </Button>
+            }
+          >
+            {loadError}
+          </Notice>
         )}
         {!loadError && state?.noTargets && (
           <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">

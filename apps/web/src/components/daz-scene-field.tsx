@@ -16,6 +16,7 @@ import {
   PathChip,
   Pressable,
   RemoveAssetDialog,
+  StatusIndicator,
   tallPathChipClass,
   useModifierHeld,
   useRefetchOnFocus,
@@ -1609,7 +1610,7 @@ export function DazSceneField({
           </div>
         </div>
       )}
-      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+      {error && <StatusIndicator tone="error" className="flex mt-2">{error}</StatusIndicator>}
 
       {pending && (
         <Modal
@@ -1629,7 +1630,7 @@ export function DazSceneField({
               onChange={(e) => setSubfolder(e.target.value)}
             />
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <StatusIndicator tone="error" className="flex">{error}</StatusIndicator>}
           <div className="flex justify-end gap-2">
             <Button variant="outline" disabled={busy} onClick={() => void applyLink(pending, false)}>
               Link in place
@@ -1668,7 +1669,7 @@ export function DazSceneField({
             </div>
             {addValidation}
             {replaceOldBlock}
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <StatusIndicator tone="error" className="flex">{error}</StatusIndicator>}
             <div className="flex justify-end gap-2">
               <Button variant="outline" disabled={busy} onClick={() => setPendingAdd('')}>
                 Cancel

@@ -6,7 +6,7 @@
  * there, this is only what the drawer shows. Nothing here changed in the move.
  */
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Loader2, Play } from 'lucide-react'
+import { Loader2, Play } from 'lucide-react'
 import { toast } from 'sonner'
 
 import {
@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
   SidePanel,
+  StatusIndicator,
 } from '@dth/ui'
 import dthLogo from '#/assets/dth-logo.webp'
 import { RunnerGateNotice } from '#/components/runner-gate-notice.tsx'
@@ -1258,25 +1259,20 @@ export function DthExportPanel({
                 re-pick what a PREVIOUS run had written; a read-only version of
                 the same list is the same clutter without the lie. */}
             {unrealSendable && sendSets === null && houdiniMode !== 'skip' && (
-              <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warning">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  The studio doesn&apos;t know yet which export sets these Houdini projects write,
+              <StatusIndicator tone="warning" size="sm" className="flex mt-1.5">
+                The studio doesn&apos;t know yet which export sets these Houdini projects write,
                   so nothing is pre-selected and <strong>everything</strong> in the export folder
                   that a ticked project already holds would be re-imported. <strong>Rescan</strong>{' '}
                   them (Utils drawer) and it will send only what this run makes.
-                </span>
-              </p>
+              </StatusIndicator>
             )}
             {/* The one editor state the studio cannot resolve: something is
                 running, its project is unreadable, and it might be the very
                 target — so nothing will be auto-opened for the send. Said at
                 the START of the process on purpose; the send is minutes away. */}
             {unidentifiedTargets.length > 0 && (
-              <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warning">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  An Unreal editor is already running, and the studio can&apos;t tell which project
+              <StatusIndicator tone="warning" size="sm" className="flex mt-1.5">
+                An Unreal editor is already running, and the studio can&apos;t tell which project
                   it has open. If it isn&apos;t{' '}
                   <strong>
                     {unidentifiedTargets
@@ -1286,8 +1282,7 @@ export function DthExportPanel({
                   , the import will sit queued when this run gets there — the studio won&apos;t open
                   a project next to an editor it can&apos;t identify. Open the right project
                   yourself, or close the editor before the export finishes.
-                </span>
-              </p>
+              </StatusIndicator>
             )}
             {/* Only ever a REASON the send can't happen. The line that used to sit
                 here in the normal case ("Queued for import when the whole export

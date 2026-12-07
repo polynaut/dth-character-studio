@@ -21,20 +21,38 @@ export const toneIcon: Record<Exclude<Tone, 'neutral'>, LucideIcon> = {
   info: Info,
 }
 
-/** Inline status line: a tone-coloured icon and text. Pass `icon={null}` for text only. */
+/**
+ * Inline status line: a tone-coloured icon and text. Pass `icon={null}` for
+ * text only. `size="sm"` is for dense panels. `className` is for placement
+ * (margins, `flex` to take a line of its own); the icon stays on the first
+ * line when the text wraps.
+ */
 export function StatusIndicator({
   tone,
   icon,
+  size = 'default',
+  className,
   children,
 }: {
   tone: Tone
   icon?: LucideIcon | null
+  size?: 'default' | 'sm'
+  className?: string
   children: ReactNode
 }) {
   const Icon = icon === undefined ? (tone === 'neutral' ? null : toneIcon[tone]) : icon
+  const sm = size === 'sm'
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-sm', toneText[tone])}>
-      {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
+    <span
+      data-slot="status-indicator"
+      className={cn(
+        'inline-flex items-start gap-1.5',
+        sm ? 'text-xs' : 'text-sm',
+        toneText[tone],
+        className,
+      )}
+    >
+      {Icon && <Icon className={cn('shrink-0', sm ? 'size-3.5 mt-px' : 'size-4 mt-0.5')} aria-hidden />}
       <span className="min-w-0 break-words">{children}</span>
     </span>
   )
