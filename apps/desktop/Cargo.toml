@@ -97,7 +97,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 # transitively. That duplication is theirs to converge; don't churn this pin (or
 # the lock) trying to collapse them.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_NetworkManagement_WNet",
   # Focusing another app's window after "Open in …" (see foreground.rs).
