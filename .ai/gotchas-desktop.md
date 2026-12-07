@@ -839,3 +839,23 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   unseen, never be counted as absent. When adding a `cfg`-stubbed probe, ask
   what its empty answer will MEAN to a future caller — the zero costs nothing
   until someone treats it as a fact.
+- **The global `listen()` of `@tauri-apps/api/event` also receives events
+  `emit_to` addressed to ANOTHER window.** Measured on the MCP bridge with two
+  windows open: both got every `mcp-request`, both answered, the first answer
+  won — so a call routed to the project's window was answered by the Home
+  window about half the time. A per-window event must be listened to on the
+  window itself: `getCurrentWebviewWindow().listen(…)`. A unit test with a
+  faked event layer cannot see this; only two real windows can.
+- **Dropping a `tiny_http::Server` does not free its port before the drop
+  returns** — the listener closes on tiny_http's own thread a moment later. An
+  immediate bind of the same port fails with os error 10048 (measured:
+  replacing the MCP access token left the server down). Restart on the same
+  port through `mcp::restart_server`, which retries for a few seconds. The
+  first test for this retried IN THE TEST, so it passed while the command it
+  stood for did not retry at all — test the call the command makes.
+- **`open_project_window` returns when the window is CREATED, not when its page
+  has loaded.** A caller that talks to the new window right away finds nobody
+  listening yet (measured: `show_character` straight after `open_project`
+  landed in the Home window and answered "that project is not open").
+  `McpState::pick_window` therefore waits for a window that shows the project
+  but has not announced itself, instead of falling back to another one.

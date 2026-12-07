@@ -26,7 +26,7 @@ use std::io::Read;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -124,6 +124,7 @@ pub(crate) struct Running {
     token: String,
     server: Arc<tiny_http::Server>,
     stop: Arc<AtomicBool>,
+    accept: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Drop for Running {
@@ -132,6 +133,39 @@ impl Drop for Running {
         // Wakes the accept loop's blocking recv so the thread sees the flag now
         // rather than at its next timeout.
         self.server.unblock();
+        // Wait for it, so this handle's `server` is the last reference and the
+        // listener starts closing when the drop returns — not up to one
+        // timeout later.
+        if let Some(accept) = self.accept.take() {
+            let _ = accept.join();
+        }
+    }
+}
+
+/// How long a call waits for a just-opened project window to start listening.
+const WINDOW_READY_WAIT: Duration = Duration::from_secs(20);
+
+/// How long a restart waits for the previous listener to let go of its port.
+const REBIND_WAIT: Duration = Duration::from_secs(3);
+
+/// [`start_server`] on a port a server of ours held a moment ago. Dropping a
+/// [`Running`] only ASKS the listener to close: tiny_http closes the socket on
+/// its own thread, so an immediate bind of the same port fails with "address
+/// in use" (measured — replacing the access token left the server down, os
+/// error 10048). Nobody else can own the port in that window, so retrying is
+/// safe, and a failure past the wait is reported like any other.
+pub(crate) fn restart_server(
+    port: u16,
+    token: &str,
+    version: &str,
+    dispatch: &Dispatch,
+) -> Result<Running, String> {
+    let deadline = Instant::now() + REBIND_WAIT;
+    loop {
+        match start_server(port, token, version, Arc::clone(dispatch)) {
+            Err(_) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+            result => return result,
+        }
     }
 }
 
@@ -157,7 +191,7 @@ pub(crate) fn start_server(
     let accept_stop = Arc::clone(&stop);
     let token_owned = token.to_string();
     let version_owned = version.to_string();
-    std::thread::Builder::new()
+    let accept = std::thread::Builder::new()
         .name("dth-mcp-accept".into())
         .spawn(move || {
             while !accept_stop.load(Ordering::SeqCst) {
@@ -180,7 +214,7 @@ pub(crate) fn start_server(
         })
         .map_err(|e| format!("could not start the server thread: {e}"))?;
 
-    Ok(Running { port: bound, token: token.to_string(), server, stop })
+    Ok(Running { port: bound, token: token.to_string(), server, stop, accept: Some(accept) })
 }
 
 fn header<'a>(request: &'a tiny_http::Request, name: &str) -> Option<&'a str> {
@@ -409,16 +443,29 @@ impl McpState {
     /// whose saves the call must not race), else any window that is listening.
     fn pick_window(&self, app: &tauri::AppHandle, project_dir: Option<&str>) -> Option<String> {
         use tauri::Manager;
-        let ready = lock(&self.ready).clone();
-        let alive = |label: &String| ready.contains(label) && app.get_webview_window(label).is_some();
         if let Some(dir) = project_dir {
             let projects = app.state::<crate::windows::WindowProjects>();
-            if let Some(label) = crate::windows::window_showing_project_dir(&projects, dir) {
-                if alive(&label) {
+            // A window that shows the project but is not listening yet was
+            // opened a moment ago (`open_project` returns when the window is
+            // created, not when its page has loaded). Wait for it: handing the
+            // call to another window meanwhile answers "that project is not
+            // open" to the very call that follows open_project (measured).
+            let deadline = Instant::now() + WINDOW_READY_WAIT;
+            while let Some(label) = crate::windows::window_showing_project_dir(&projects, dir) {
+                if app.get_webview_window(&label).is_none() {
+                    break;
+                }
+                if lock(&self.ready).contains(&label) {
                     return Some(label);
                 }
+                if Instant::now() >= deadline {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(50));
             }
         }
+        let ready = lock(&self.ready).clone();
+        let alive = |label: &String| ready.contains(label) && app.get_webview_window(label).is_some();
         // Deterministic: the same window answers every project-less call.
         let mut labels: Vec<String> = ready.iter().filter(|l| alive(l)).cloned().collect();
         labels.sort();
@@ -485,8 +532,9 @@ pub fn mcp_configure(
             None => !config.enabled,
         };
         if !unchanged {
-            // Stop first: a restart on the SAME port must release it before the
-            // new bind.
+            // Stop first. A restart on the SAME port (a new token) then has to
+            // wait for the old listener to let go — `restart_server`.
+            let same_port = server.as_ref().is_some_and(|running| running.port == config.port);
             *server = None;
             *lock(&state.last_error) = String::new();
             if config.enabled {
@@ -498,7 +546,12 @@ pub fn mcp_configure(
                         handle.state::<McpState>().dispatch_to_window(&handle, kind, params)
                     });
                     let version = app.package_info().version.to_string();
-                    match start_server(config.port, &config.token, &version, dispatch) {
+                    let started = if same_port {
+                        restart_server(config.port, &config.token, &version, &dispatch)
+                    } else {
+                        start_server(config.port, &config.token, &version, dispatch)
+                    };
+                    match started {
                         Ok(running) => *server = Some(running),
                         Err(e) => *lock(&state.last_error) = e,
                     }
@@ -685,23 +738,16 @@ mod tests {
     }
 
     #[test]
-    fn dropping_the_handle_frees_the_port() {
+    fn a_restart_on_the_same_port_binds_again() {
+        // What replacing the access token in Settings does: stop, then start on
+        // the port just released. The call under test is the ONE the command
+        // makes — an earlier version of this test retried in the test itself,
+        // which hid that the command did not.
         let server = start_server(0, TOKEN, "1", echo_dispatch()).unwrap();
         let port = server.port;
         drop(server);
-        // The accept loop notices within its 500ms poll; a restart on the same
-        // port (a token change in Settings) must then bind again.
-        let mut rebound = None;
-        for _ in 0..40 {
-            match start_server(port, TOKEN, "1", echo_dispatch()) {
-                Ok(server) => {
-                    rebound = Some(server);
-                    break;
-                }
-                Err(_) => std::thread::sleep(Duration::from_millis(50)),
-            }
-        }
-        assert!(rebound.is_some(), "the port was never released");
+        let restarted = restart_server(port, "another-token", "1", &echo_dispatch());
+        assert_eq!(restarted.map(|running| running.port), Ok(port));
     }
 
     #[test]

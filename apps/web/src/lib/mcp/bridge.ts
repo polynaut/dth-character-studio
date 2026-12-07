@@ -1,5 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { z } from 'zod'
 
 import { applyMcpSettings, getActiveProjectDir } from '#/lib/rom/api.ts'
@@ -62,7 +62,11 @@ export async function startMcpBridge(router: BridgeRouter): Promise<void> {
     activeProjectDir: getActiveProjectDir,
   }
   try {
-    await listen(REQUEST_EVENT, (event) => {
+    // The WINDOW's own listener, not the global `listen`: a global listener
+    // also receives events the native side addressed to another window
+    // (measured — with two windows open both answered, and whichever was
+    // first won, so a call landed in a window showing the wrong project).
+    await getCurrentWebviewWindow().listen(REQUEST_EVENT, (event) => {
       const request = requestSchema.safeParse(event.payload)
       if (!request.success) return
       const { id, kind, params } = request.data

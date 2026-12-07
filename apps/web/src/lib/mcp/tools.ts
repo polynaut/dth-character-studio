@@ -12,7 +12,7 @@ import {
 
 import * as api from '#/lib/rom/api.ts'
 import { characterSaveBlocker, saveBlockerMessage } from '#/lib/character-save-blockers.ts'
-import { dirOf, normalizePathLower } from '#/lib/path.ts'
+import { dirOf, normalizePath, normalizePathLower } from '#/lib/path.ts'
 import { openEditorFor } from './open-editor.ts'
 
 import type { Character } from '@dth/rom'
@@ -83,9 +83,12 @@ const characterArg = z
 
 const scope = z.object({ project: projectArg, character: characterArg })
 
-/** A project argument → the folder path the api layer keys on. */
+/** A project argument → the folder path the api layer keys on, in the app's
+ *  own spelling (forward slashes): the path becomes a route param and a cache
+ *  key, and a second spelling of one folder is a second project to both. */
 function projectDir(project: string): string {
-  return project.trim().toLowerCase().endsWith('.dcsp') ? dirOf(project.trim()) : project.trim()
+  const path = normalizePath(project.trim())
+  return path.toLowerCase().endsWith('.dcsp') ? dirOf(path) : path
 }
 
 /** Resolve a character reference (id, else exact name) to its definition. */
@@ -151,6 +154,14 @@ async function generateReport(projectId: string, id: string, includeContent: boo
       bytes: file.content.length,
       ...(includeContent ? { content: file.content } : {}),
     })),
+    // The api generates NOTHING for a scene-less character, and reports that as
+    // an empty success — which reads as "generated" to a caller that cannot
+    // see the locked editor.
+    ...(result.files.length === 0 && !result.scriptsError
+      ? {
+          note: 'Nothing was generated: the character has no Daz scene linked. Set scenePath with update_character first.',
+        }
+      : {}),
   }
 }
 

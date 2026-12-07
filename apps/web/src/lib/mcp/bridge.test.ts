@@ -1,19 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The window's end of the bridge, against a fake native layer: a request event
-// goes in, exactly one `mcp_respond` comes out. (The real event round trip —
+// goes in, exactly one `mcp_respond` comes out. The real event round trip —
 // Rust `emit_to` → this listener → Rust `mcp_respond` — only exists in the
-// desktop app and is not covered here.)
+// desktop app; it cannot be covered here and was run by hand (see "Live runs"
+// in .ai/architecture.md → The MCP server). Two of the three bugs that run
+// found sit exactly in the part this fake replaces.
 
 const native = vi.hoisted(() => ({
   invoke: vi.fn(),
   handler: null as null | ((event: { payload: unknown }) => void),
 }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => true }))
-vi.mock('@tauri-apps/api/event', () => ({
-  listen: vi.fn(async (_name: string, handler: (event: { payload: unknown }) => void) => {
-    native.handler = handler
-    return () => {}
+vi.mock('@tauri-apps/api/webviewWindow', () => ({
+  getCurrentWebviewWindow: () => ({
+    listen: vi.fn(async (_name: string, handler: (event: { payload: unknown }) => void) => {
+      native.handler = handler
+      return () => {}
+    }),
   }),
 }))
 vi.mock('#/lib/rom/api.ts', () => ({

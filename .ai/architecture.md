@@ -334,6 +334,20 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
   argument names (`windows::window_showing_project_dir`), else any window whose
   bridge announced itself (`mcp_bridge_ready`). A closing window fails what it
   still owes at once (`McpState::window_closed`), not at the 300 s timeout.
+  A window that shows the project but is still loading is WAITED for (it was
+  just opened by `open_project`). The window listens on ITSELF
+  (`getCurrentWebviewWindow().listen`) — a global listener also receives what
+  was addressed to another window (`gotchas-desktop.md`).
+- **Live runs.** The unit tests fake the event layer on both sides, so the real
+  round trip is only ever verified by hand: a dev build under its own
+  identifier (`tauri dev --config` with another `identifier` + dev port — its
+  own app-data folder and its own single-instance lock, so it runs beside the
+  installed studio and never touches the real `settings.json`), driven over
+  HTTP, with the webview driven by Playwright over CDP
+  (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<n>`, then
+  `chromium.connectOverCDP`). Last run 2026-12-07: all ten tools, the Settings
+  card, the open-editor refusal/adoption, and Claude Code as the client. It
+  found three bugs no test had (the three MCP entries in `gotchas-desktop.md`).
 - **Tools wrap the `api/` functions the routes call** — never a parallel
   implementation. `update_character` runs the editor's own save rules
   (`lib/character-save-blockers.ts`, shared with `useCharacterDraft`) and then

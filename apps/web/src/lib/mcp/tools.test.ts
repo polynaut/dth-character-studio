@@ -157,6 +157,28 @@ describe('character references', () => {
     expect(api.fetchCharactersWithProblems).toHaveBeenCalledWith({ data: { projectId: PROJECT } })
   })
 
+  it('hands the api the app spelling of a backslash project path', async () => {
+    // A second spelling of one folder is a second project to the route params
+    // and the caches keyed on them (measured: show_character navigated to a
+    // backslash URL beside the app's forward-slash one).
+    api.fetchCharacter.mockResolvedValue(character())
+    const ctx = context()
+    await call('show_character', { project: String.raw`D:\Work\Lara`, character: 'lara-1' }, ctx)
+    expect(ctx.navigate).toHaveBeenCalledWith({ projectId: PROJECT, characterId: 'lara-1' })
+  })
+
+  it('says so when a scene-less character generated nothing', async () => {
+    api.fetchCharacter.mockResolvedValue(character())
+    api.generateCharacterFiles.mockResolvedValue({
+      outDir: PROJECT,
+      scriptsDir: null,
+      scriptsError: null,
+      files: [],
+    })
+    const result = await call('generate_character_files', { project: PROJECT, character: 'lara-1' })
+    expect(result.json.note).toMatch(/no Daz scene linked/)
+  })
+
   it('refuses an ambiguous name and lists the ids', async () => {
     api.fetchCharacter.mockResolvedValue(null)
     api.fetchCharactersWithProblems.mockResolvedValue({
