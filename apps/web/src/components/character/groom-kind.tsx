@@ -54,7 +54,7 @@ export function GroomKindTag({ kind }: { kind: GroomKind }): ReactNode {
   return (
     <span
       title={`Guessed type: ${label}`}
-      className={`inline-block shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${badge}`}
+      className={`inline-block shrink-0 rounded px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide ${badge}`}
     >
       {label}
     </span>

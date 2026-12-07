@@ -67,6 +67,14 @@ jobs:
       # moved the number.
       - name: Lint (oxlint, type-aware — --deny-warnings, so the tree stays at zero)
         run: pnpm lint
+      # The design system audit is at zero, and this keeps it there: a palette
+      # class, a colour literal, a raw control or a one-off duration in product
+      # code fails the check. It was a written rule first ("keep it at zero") and
+      # drift walked back in within a day of reaching zero (#1050). An exception
+      # is named at the site with `ds-allow: <reason>`, which a reviewer reads in
+      # the diff. Rules: packages/ui/README.md.
+      - name: Design system audit (no drift)
+        run: pnpm audit:design-system --check
       - name: Typecheck
         run: pnpm -r typecheck
       - name: Test

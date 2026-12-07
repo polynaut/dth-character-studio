@@ -102,7 +102,7 @@ export function SceneLabel({
         </span>
       ) : eyebrow ? (
         <span className="flex min-w-0 flex-col justify-center gap-0.5 leading-none">
-          <span className="text-[10px] font-semibold tracking-wider uppercase opacity-70">
+          <span className="text-3xs font-semibold tracking-wider uppercase opacity-70">
             {eyebrow}
           </span>
           <span className="flex min-w-0 items-center gap-1">

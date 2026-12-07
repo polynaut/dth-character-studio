@@ -1,6 +1,6 @@
-import { Loader2, RefreshCw, Pencil } from 'lucide-react'
+import { RefreshCw, Pencil } from 'lucide-react'
 
-import { Button, InfoPopup, Notice, PathChip, Switch } from '@dth/ui'
+import { Button, EmptyState, InfoPopup, Notice, PathChip, Switch } from '@dth/ui'
 import { InstallCard } from '#/components/settings/install-card.tsx'
 import { displayPath } from '#/lib/path.ts'
 import { exportOnlyCandidateKeys } from '#/lib/daz-install.ts'
@@ -130,15 +130,15 @@ export function DazInstallSection({
       )}
 
       {loading ? (
-        <p className="flex items-center gap-2 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Reading the DAZ Install Manager…
-        </p>
+        <EmptyState busy>
+          Reading the DAZ Install Manager…
+        </EmptyState>
       ) : apps.length === 0 ? (
-        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+        <EmptyState>
           {scan?.dimFound
             ? 'The DAZ Install Manager is here, but lists no installed Daz Studio. Set the paths below yourself.'
             : 'No DAZ Install Manager settings found on this machine — set the paths below yourself.'}
-        </p>
+        </EmptyState>
       ) : (
         <div className="flex flex-wrap gap-3">
           {apps.map((app) => (

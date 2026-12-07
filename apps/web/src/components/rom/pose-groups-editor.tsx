@@ -24,6 +24,7 @@ import type { Gender, RomGroup, RomPose, RomSection } from '@dth/rom'
 import { GroupCard } from './group-card.tsx'
 
 import type { SectionOverrideCtl } from './group-card.tsx'
+import { EmptyState } from '@dth/ui'
 
 export type { SectionOverrideCtl } from './group-card.tsx'
 
@@ -273,10 +274,10 @@ export const PoseGroupsEditor = memo(function PoseGroupsEditor({
           />
         ))}
         {display.length === 0 && (
-          <p className="rounded-lg border border-dashed px-4 py-4 text-center text-sm text-muted-foreground">
+          <EmptyState className="px-4 py-4 text-center">
             No groups yet — e.g. one group per driver bone, or left/right/centre groups for
             mirrored poses.
-          </p>
+          </EmptyState>
         )}
       </div>
       {createPortal(

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { PaintBucket } from 'lucide-react'
 
-import { Button, Checkbox, cn, Modal, Pressable } from '@dth/ui'
+import { Button, Checkbox, cn, EmptyState, Modal, Pressable } from '@dth/ui'
 import { fetchAllCharacters } from '#/lib/rom/api.ts'
 import { fillSectionsFrom, filledSections, sectionContentSummary } from '#/lib/fill-sections.ts'
 import { SECTION_LABELS } from '@dth/rom'
@@ -210,9 +210,9 @@ export function FillFromCharacterDialog({
           </p>
           {all === null && <p className="text-sm text-muted-foreground">Loading characters…</p>}
           {all !== null && candidates.length === 0 && (
-            <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+            <EmptyState>
               No other {target.genesis} {target.gender} characters found in your projects.
-            </p>
+            </EmptyState>
           )}
           {candidates.length > 0 && (
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">

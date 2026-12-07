@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FolderOpen, Plus, X } from 'lucide-react'
 
-import { Button, InfoPopup, Input, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
+import { Button, EmptyState, InfoPopup, Input, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
 import { scanUnrealPlugins } from '#/lib/rom/api.ts'
 import { isZippedPlugin, pluginVersionLabel } from '#/lib/unreal-install.ts'
 import { pickFolder } from '#/lib/desktop.ts'
@@ -123,11 +123,11 @@ export function UnrealPluginsSection({
       </div>
 
       {folders.length === 0 && (
-        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+        <EmptyState>
           No plugin folder yet — add one holding an Unreal plugin, a set of plugins, or a
           multi-build bridge folder (one subfolder per UE version). The install dialog on a
           project&apos;s Unreal card then offers the builds matching that project&apos;s engine.
-        </p>
+        </EmptyState>
       )}
       {folders.map((folder, i) => {
         const plugins = foundIn(folder)

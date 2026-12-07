@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 
 import {
   Button,
+  EmptyState,
   InfoPopup,
   Input,
   Notice,
@@ -296,11 +297,11 @@ export function DazPluginsSection({
           </Button>
         </div>
         {folders.length === 0 && (
-          <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+          <EmptyState>
             No release folder yet — add the folder holding the Exporter DLLs (or the one holding a
             folder per Daz Studio version). The Runner plugin below needs none; it ships with the
             app.
-          </p>
+          </EmptyState>
         )}
         {folders.map((folder, i) => {
           // What the scan found IN this entry, right under its field — the
@@ -390,10 +391,10 @@ export function DazPluginsSection({
           </Notice>
         )}
         {!loadError && state?.noTargets && (
-          <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+          <EmptyState>
             No Daz Studio installation detected — activate one above, or set the Daz Studio install
             folder, and the plugins go there.
-          </p>
+          </EmptyState>
         )}
         {state && state.targets.length > 0 && (
           <div className="overflow-x-auto">

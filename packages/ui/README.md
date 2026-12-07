@@ -14,6 +14,10 @@ The audit (`pnpm audit:design-system`, or the site's Audit page) scans product c
 - Any other exception is marked where it is: a `ds-allow: <reason>` comment on the line or the line above. The audit lists these separately (`pnpm audit:design-system --allowed`). Use it for a rendered material (the switch knob) or a native control the kit has no counterpart for, not to skip a token.
 - The site's Foundations pages read `:root` directly. There is no second token list to keep in step.
 
+## Type sizes
+
+Tailwind's scale, plus two steps below `text-xs`: `text-2xs` (11px) and `text-3xs` (10px) for chips, badges and dense table labels. No `text-[11px]`.
+
 ## Motion
 
 - Durations are tokens: `--duration-fast` (160ms, hover and colour changes), `--duration-base` (300ms, overlays, panels, things changing place), `--duration-slow` (500ms, progress settling). In a class, `duration-(--duration-base)`, not `duration-300`. A bare `transition-colors` at Tailwind's default is fine on controls.

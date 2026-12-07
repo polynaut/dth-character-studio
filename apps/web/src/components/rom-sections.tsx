@@ -789,7 +789,7 @@ export const RomSections = memo(function RomSections({
                 <span className={`font-medium ${headText}`}>{SECTION_LABELS[section]}</span>
                 {missingPresetAsset && (
                   <span
-                    className="rounded bg-destructive/15 px-1.5 py-0.5 text-[11px] font-medium text-destructive"
+                    className="rounded bg-destructive/15 px-1.5 py-0.5 text-2xs font-medium text-destructive"
                     title={`The installed DTH release ships no ${SECTION_LABELS[section]} preset for ${genesis} — generation will fail. Disable this section or switch it to a custom asset.`}
                   >
                     no {genesis} asset

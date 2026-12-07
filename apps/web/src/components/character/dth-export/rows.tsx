@@ -236,12 +236,12 @@ function SetChips({
     // `data-sets`/`data-set` are the smoke's hook on the run's shape before it
     // starts — the same role `data-task` plays on the pipeline list once it has.
     <div data-sets={tone} className="mt-1 flex flex-wrap items-center gap-1">
-      <span className="text-[11px] leading-4 text-muted-foreground">{caption}</span>
+      <span className="text-2xs leading-4 text-muted-foreground">{caption}</span>
       {names.map((name) => (
         <span
           key={name}
           data-set={name}
-          className={`max-w-full truncate rounded border px-1.5 py-px text-[11px] leading-4 ${
+          className={`max-w-full truncate rounded border px-1.5 py-px text-2xs leading-4 ${
             tone === 'houdini'
               ? 'border-houdini-orange/40 bg-houdini-orange/10 text-houdini-orange'
               : 'border-unreal-blue/40 bg-unreal-blue/10 text-unreal-blue'

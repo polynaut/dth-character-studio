@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { ChevronDown, ChevronRight, FileText, FolderOpen, Loader2 } from 'lucide-react'
 
-import { Button, Modal, PathChip, Pressable, StatusIndicator } from '@dth/ui'
+import { Button, EmptyState, Modal, PathChip, Pressable, StatusIndicator } from '@dth/ui'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import {
   MultipleDazInstancesError,
@@ -300,11 +300,11 @@ export function ScanCsvPickerDialog({
         several ROM sections.
       </p>
       {scans !== null && scans.length === 0 && (
-        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+        <EmptyState>
           No scans yet — pick a scene above and the studio makes the first one. (Running{' '}
           <code>Scripts › DTH-Character-Studio › Scan_Frames</code> by hand in Daz Studio still
           works, and lands here too.)
-        </p>
+        </EmptyState>
       )}
       {scans !== null && scans.length > 0 && (
         <ul className="max-h-72 space-y-1 overflow-y-auto">

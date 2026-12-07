@@ -1,6 +1,6 @@
-import { Loader2, Pencil, RefreshCw } from 'lucide-react'
+import { Pencil, RefreshCw } from 'lucide-react'
 
-import { Button, InfoPopup, Notice, PathChip } from '@dth/ui'
+import { Button, EmptyState, InfoPopup, Notice, PathChip } from '@dth/ui'
 import { InstallCard } from '#/components/settings/install-card.tsx'
 import { displayPath } from '#/lib/path.ts'
 import houdiniLogo from '#/assets/houdini-logo.svg'
@@ -92,14 +92,14 @@ export function HoudiniInstallSection({
       )}
 
       {loading ? (
-        <p className="flex items-center gap-2 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Looking for installed Houdini versions…
-        </p>
+        <EmptyState busy>
+          Looking for installed Houdini versions…
+        </EmptyState>
       ) : installs.length === 0 ? (
-        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+        <EmptyState>
           No installed Houdini found on this machine — set the folders below yourself. (Houdini
           is optional; everything on the Daz side works without it.)
-        </p>
+        </EmptyState>
       ) : (
         <div className="flex flex-wrap gap-3">
           {installs.map((install) => (

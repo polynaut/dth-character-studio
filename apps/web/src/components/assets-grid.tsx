@@ -112,7 +112,7 @@ export function AssetsGrid({
                   </div>
                 )}
                 <div className="mt-auto flex items-center gap-1 pt-2">
-                  <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-3xs text-muted-foreground">
                     {asset.linked ? 'linked' : asset.subfolder ? `.assets/${asset.subfolder}` : '.assets'}
                   </span>
                   <Button

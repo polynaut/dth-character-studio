@@ -141,9 +141,9 @@ export function DedupReportList({
               return (
                 <li key={paths.join('|')} className="rounded-md border bg-background/40 p-2">
                   <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="rounded bg-muted px-1 py-0.5 text-[10px]">{sources}</span>
+                    <span className="rounded bg-muted px-1 py-0.5 text-3xs">{sources}</span>
                     {d.kind === 'version' && (
-                      <span className="rounded bg-warning-subtle px-1 py-0.5 text-[10px] font-medium text-warning">
+                      <span className="rounded bg-warning-subtle px-1 py-0.5 text-3xs font-medium text-warning">
                         same product, different version
                       </span>
                     )}
@@ -222,7 +222,7 @@ export function DedupReportList({
                         <span key={l}>
                           {idx > 0 && <span className="text-muted-foreground"> ↔ </span>}
                           {l}
-                          <span className="ml-1 rounded bg-muted px-1 py-0.5 text-[10px] font-normal text-muted-foreground">
+                          <span className="ml-1 rounded bg-muted px-1 py-0.5 text-3xs font-normal text-muted-foreground">
                             {sourceOf.get(l)}
                           </span>
                         </span>

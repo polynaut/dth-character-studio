@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 
-import { Button, InfoPopup, PathChip, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
+import { Button, EmptyState, InfoPopup, PathChip, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
 import { detectUnrealEngines } from '#/lib/rom/api.ts'
 import { displayPath } from '#/lib/path.ts'
 import unrealLogo from '#/assets/unreal-logo.svg'
@@ -87,11 +87,11 @@ export function UnrealInstallSection() {
       </div>
 
       {installs.length === 0 && (
-        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+        <EmptyState>
           {loading
             ? 'Looking for installed Unreal Engines…'
             : 'No Unreal Engine detected — the Epic Games launcher registers each install. Linked Unreal projects can still take DTH content and plugins; only checking a plugin build against the engine it was built for needs a detected engine.'}
-        </p>
+        </EmptyState>
       )}
       {installs.length > 0 && (
         <ul className="space-y-2">
