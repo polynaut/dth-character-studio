@@ -1,4 +1,6 @@
 ---
+'@dth/web': patch
+'@dth/ui': patch
 ---
 
-Design system site: screens for error and warning states. Development only.
+Warning and error lines that sit beside other text in a row are now level with that text; they were a little too high.
