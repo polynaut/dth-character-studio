@@ -44,3 +44,23 @@ export async function waitFor(cond: () => unknown): Promise<void> {
   }
   throw new Error(`waitFor: ${cond.toString()} not met within ${TIMEOUT_MS}ms`)
 }
+
+/** Type into a text input found by CSS selector, the way a user would (React sees the change). */
+export async function typeInto(root: HTMLElement, selector: string, value: string): Promise<void> {
+  await waitFor(() => root.ownerDocument.querySelector(selector))
+  const input = root.ownerDocument.querySelector<HTMLInputElement>(selector)!
+  // React tracks the value through its own setter; the prototype's reaches the DOM underneath it.
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/** Wait for `text` to be on the page and scroll the element that holds it into view. */
+export async function scrollToText(root: HTMLElement, text: string): Promise<void> {
+  const holder = () =>
+    // The last match in document order is the innermost holder.
+    [...root.ownerDocument.querySelectorAll<HTMLElement>('p, span, li, div')]
+      .filter((el) => el.getClientRects().length > 0 && el.textContent?.includes(text))
+      .at(-1)
+  await waitFor(holder)
+  holder()!.scrollIntoView({ block: 'center' })
+}

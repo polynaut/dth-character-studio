@@ -16,4 +16,15 @@ export default defineScreens('Tools', [
       dazInstallFolder: 'C:/Program Files/DAZ 3D/DAZStudio4 64-bit',
     },
   },
+  {
+    id: 'tools-scan-no-library',
+    title: 'Tools: Scan & index without a Daz library',
+    description: 'An error line says what to set first; the scan cannot start.',
+    route: '/tools',
+    seed: { demo: true, activeProjectFile: P.dcsp, extraScene: true },
+    tune: (seed) => {
+      const path = `${P.appData}/settings.json`
+      seed.files[path] = JSON.stringify({ ...JSON.parse(seed.files[path] ?? '{}'), dazLibraryFolder: '' })
+    },
+  },
 ])
