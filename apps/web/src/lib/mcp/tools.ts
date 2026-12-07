@@ -726,7 +726,7 @@ const TOOLS: Array<Tool> = [
     name: 'start_export',
     title: 'Start a DTH Export run',
     description:
-      'Start a DTH Export run of a character — the same run the app’s “DTH Export” panel starts: Daz Studio builds the ROM and exports the chosen scenes, then each chosen Houdini project runs its DazToHue export, then the result is handed to the chosen Unreal projects. It launches Daz Studio / Houdini on this machine and runs for minutes; the call returns as soon as the run is armed. Follow it with get_export_status (its `run` field) and stop it with stop_export. Everything but project and character is optional: scenes default to the ones the mode has outstanding work for, Houdini projects to the linked ones that import those scenes, and nothing is sent to Unreal unless unrealProjects names a project. Pass dryRun: true to get the resolved plan without starting anything. Refused while the character has unsaved changes in the app, while a run or a job file is already live, or when the Daz Runner plugin is missing.',
+      'Start a DTH Export run of a character — the same run the app’s “DTH Export” panel starts: Daz Studio builds the ROM and exports the chosen scenes, then each chosen Houdini project runs its DazToHue export, then the result is handed to the chosen Unreal projects. It launches Daz Studio / Houdini on this machine and runs for minutes; the call returns as soon as the run is armed. The project must be open in a studio window (open_project) — that window drives the run. Follow it with get_export_status (its `run` field) and stop it with stop_export. Everything but project and character is optional: scenes default to the ones the mode has outstanding work for, Houdini projects to the linked ones that import those scenes, and nothing is sent to Unreal unless unrealProjects names a project. Pass dryRun: true to get the resolved plan without starting anything. Refused while the character has unsaved changes in the app, while a run or a job file is already live, or when the Daz Runner plugin is missing.',
     input: z.object({
       project: projectArg,
       character: characterArg,
@@ -755,7 +755,7 @@ const TOOLS: Array<Tool> = [
       dryRun: z.boolean().default(false).describe('Resolve and return the plan; start nothing.'),
     }),
     annotations: {},
-    run: async ({ project, character, dryRun, ...request }) => {
+    run: async ({ project, character, dryRun, ...request }, context) => {
       const projectId = projectDir(project)
       const current = await resolveCharacter(project, character)
       const info = await requireProject(projectId)
@@ -772,6 +772,17 @@ const TOOLS: Array<Tool> = [
       }
       if (dryRun) return { started: false, dryRun: true, plan: planned, notes: plan.notes }
 
+      // The run is driven by the window that answers this call, so it has to
+      // be the project's own window: that is where its character pages render
+      // from the same controller. Started from a Home window, the run would be
+      // invisible there — and the project's window, opened later, would take
+      // the same job file for a run of its own that a reload left behind.
+      const shown = await context.activeProjectDir()
+      if (normalizePathLower(shown) !== normalizePathLower(projectId)) {
+        throw new Error(
+          'That project is not open in a studio window. Call open_project with its .dcsp file first, then try again.',
+        )
+      }
       // The app's own gates, in the order its button and panel apply them.
       const editor = openEditorFor(projectId, current.id)
       if (editor?.isBusy()) {
@@ -829,7 +840,7 @@ const TOOLS: Array<Tool> = [
           : {}),
         plan: planned,
         notes: plan.notes,
-        next: 'The run continues on its own. Poll get_export_status and read its `run` field; `run.said` carries the finish report.',
+        next: 'The run continues on its own. Poll get_export_status: `run` is the live run (null once it is over) and `said` carries its finish report.',
       }
     },
   }),

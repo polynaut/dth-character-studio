@@ -673,6 +673,15 @@ describe('the export run tools', () => {
     })
   })
 
+  it('needs the project open in the answering window — a dry run does not', async () => {
+    const home = context({ activeProjectDir: vi.fn(async () => '') })
+    const result = await call('start_export', args, home)
+    expect(result.isError).toBe(true)
+    expect(result.text).toMatch(/not open in a studio window/)
+    expect(runs.launchExportRun).not.toHaveBeenCalled()
+    expect((await call('start_export', { ...args, dryRun: true }, home)).isError).toBe(false)
+  })
+
   it('dryRun returns the plan and starts nothing', async () => {
     const result = await call('start_export', { ...args, dryRun: true })
     expect(result.json).toMatchObject({ started: false, dryRun: true, plan: { mode: 'rom-export' } })

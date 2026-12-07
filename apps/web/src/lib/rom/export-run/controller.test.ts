@@ -92,7 +92,7 @@ const finished = (characterId: string, overrides: Record<string, unknown> = {}) 
 
 /** Let every pending promise chain settle (the polls are several awaits deep). */
 async function settle() {
-  for (let i = 0; i < 20; i += 1) await Promise.resolve()
+  await vi.advanceTimersByTimeAsync(0)
   await vi.advanceTimersByTimeAsync(0)
 }
 
