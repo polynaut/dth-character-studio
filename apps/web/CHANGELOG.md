@@ -1,5 +1,24 @@
 # @dth/web
 
+## 0.93.0
+
+### Minor Changes
+
+- [#1033](https://github.com/polynaut/dth-character-studio/pull/1033) [`d2273d3`](https://github.com/polynaut/dth-character-studio/commit/d2273d3368d746a49544f934d54e488ea93ba564) Thanks [@polynaut](https://github.com/polynaut)! - Added a design system site for development (`pnpm design-system`) with the foundations, a demo of every kit component and the app's screens, plus status colour tokens and the new kit components `StatusIndicator`, `Notice`, `ToolCard`, `Page`, `Section`, `Checkbox` and `Pressable`. The app now follows it: Cancel buttons have an outline, buttons that only open a delete confirmation are outlined red instead of filled, warning and error boxes share one look with an icon, disabled buttons are readable, and panel and selection animations respect the reduced-motion setting.
+
+### Patch Changes
+
+- [#1055](https://github.com/polynaut/dth-character-studio/pull/1055) [`0a7e4a5`](https://github.com/polynaut/dth-character-studio/commit/0a7e4a5ef601dfc59fa3231284a046a6e6bd051e) Thanks [@polynaut](https://github.com/polynaut)! - Warning and error lines that sit beside other text in a row are now level with that text; they were a little too high.
+
+- [#1056](https://github.com/polynaut/dth-character-studio/pull/1056) [`a6208ae`](https://github.com/polynaut/dth-character-studio/commit/a6208aeb986a02c6e621f2b5f3e621899e3fd6e1) Thanks [@polynaut](https://github.com/polynaut)! - Tidied the last hand-built pieces of the interface onto the shared design system: section cards, empty and loading boxes, and small text sizes. Three kit components the app never used (`Page`, `PageHeader`, `ToolCard`) are removed. On Settings, Rescan now sits at the right edge of its card, like every other section action. Otherwise nothing should look different apart from slightly more space under two headings on the character page.
+
+- [#1063](https://github.com/polynaut/dth-character-studio/pull/1063) [`3c525e9`](https://github.com/polynaut/dth-character-studio/commit/3c525e9932f4ca6f797832d1865085d555e3aefa) Thanks [@polynaut](https://github.com/polynaut)! - The hint shown while you drag a file over the window or a panel is now much larger and easier to read.
+
+- [#1052](https://github.com/polynaut/dth-character-studio/pull/1052) [`74ddf61`](https://github.com/polynaut/dth-character-studio/commit/74ddf6110a1991a07fbd5da58d4d964b46414c5f) Thanks [@polynaut](https://github.com/polynaut)! - Error and warning lines across the app now share one look: an icon in front of the text, and error text in the lighter, more readable red. Errors that offer a Retry are shown as a notice box.
+- Updated dependencies [[`0a7e4a5`](https://github.com/polynaut/dth-character-studio/commit/0a7e4a5ef601dfc59fa3231284a046a6e6bd051e), [`a6208ae`](https://github.com/polynaut/dth-character-studio/commit/a6208aeb986a02c6e621f2b5f3e621899e3fd6e1), [`3c525e9`](https://github.com/polynaut/dth-character-studio/commit/3c525e9932f4ca6f797832d1865085d555e3aefa), [`d2273d3`](https://github.com/polynaut/dth-character-studio/commit/d2273d3368d746a49544f934d54e488ea93ba564), [`74ddf61`](https://github.com/polynaut/dth-character-studio/commit/74ddf6110a1991a07fbd5da58d4d964b46414c5f)]:
+  - @dth/ui@0.93.0
+  - @dth/rom@0.93.0
+
 ## 0.92.8
 
 ### Patch Changes
