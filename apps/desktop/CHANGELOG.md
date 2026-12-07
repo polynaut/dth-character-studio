@@ -1,5 +1,19 @@
 # @dth/desktop
 
+## 0.93.0
+
+### Minor Changes
+
+- [#1053](https://github.com/polynaut/dth-character-studio/pull/1053) [`beafa88`](https://github.com/polynaut/dth-character-studio/commit/beafa881fd3649d3fdfffd5461ffaf6df1dbfbce) Thanks [@polynaut](https://github.com/polynaut)! - MCP server: an agent can now start a DTH Export for a character, follow its progress and stop it. It is the same run the DTH Export panel starts and shows up on the character's page; nothing is sent to Unreal unless the agent names the project.
+
+  A DTH Export now keeps going when you leave the character's page — the Houdini projects and the Unreal send behind the Daz batch used to wait until you came back to it. Its finish report then names the character.
+
+- [#1053](https://github.com/polynaut/dth-character-studio/pull/1053) [`beafa88`](https://github.com/polynaut/dth-character-studio/commit/beafa881fd3649d3fdfffd5461ffaf6df1dbfbce) Thanks [@polynaut](https://github.com/polynaut)! - MCP server: an agent can now rename and delete characters, rename the project and change its project settings. Anything that removes files only happens when the call says so explicitly.
+
+  Renaming a character from its own page works again when its Daz scene lives inside the character folder — the page was blocking the rename itself, with "a file inside it is open in another program".
+
+- [#1050](https://github.com/polynaut/dth-character-studio/pull/1050) [`9732756`](https://github.com/polynaut/dth-character-studio/commit/9732756576d5effcdd30d39a25b6944a5dd3ada6) Thanks [@polynaut](https://github.com/polynaut)! - The studio now has its own MCP server, so an AI agent such as Claude Code can work with the running app: list projects and characters, look up which frame a pose lands on, change a character (saved and generated exactly like pressing Save) and bring a character up on screen. It is off by default — switch it on under Settings → General → MCP server, which also shows the command that connects Claude Code. It listens on this computer only and needs an access token. Starting an export from an agent is not part of this yet.
+
 ## 0.92.8
 
 ### Patch Changes
