@@ -239,12 +239,8 @@ export function DthExportAction({
           projectId={projectId}
           character={character}
           unrealProjects={unrealProjects}
+          run={run}
           onClose={() => setOpen(false)}
-          // The three ways a run starts — all armed in the controller, which
-          // owns everything that follows.
-          onExported={run.begin}
-          onHoudiniQueue={run.beginHoudiniQueue}
-          onUnrealOnly={run.beginUnrealOnly}
         />
       )}
       {view.dazClosing && (

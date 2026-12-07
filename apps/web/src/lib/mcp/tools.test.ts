@@ -28,8 +28,30 @@ const api = vi.hoisted(() => ({
   deleteCharacter: vi.fn(),
   saveProjectSettings: vi.fn(),
   renameProject: vi.fn(),
+  fetchExportRunnerGate: vi.fn(),
 }))
 vi.mock('#/lib/rom/api.ts', () => api)
+// The run controller and the start logic have suites of their own
+// (lib/rom/export-run); here they are stand-ins, so these tests pin what the
+// TOOLS add: the gates, the argument handling, what a caller reads back.
+const runs = vi.hoisted(() => ({
+  exportRunController: vi.fn(),
+  exportRunOutcomes: vi.fn(),
+  liveExportRun: vi.fn(),
+  isUnrealOnlyRun: vi.fn(),
+  launchExportRun: vi.fn(),
+  planExportRun: vi.fn(),
+}))
+vi.mock('#/lib/rom/export-run/controller.ts', () => ({
+  exportRunController: runs.exportRunController,
+  exportRunOutcomes: runs.exportRunOutcomes,
+  liveExportRun: runs.liveExportRun,
+}))
+vi.mock('#/lib/rom/export-run/start.ts', () => ({
+  isUnrealOnlyRun: runs.isUnrealOnlyRun,
+  launchExportRun: runs.launchExportRun,
+  planExportRun: runs.planExportRun,
+}))
 
 const { callTool, listTools, mergePatch, UnknownToolError } = await import('./tools.ts')
 const { markExportRun, registerOpenEditor } = await import('./open-editor.ts')
@@ -64,6 +86,8 @@ async function call(name: string, args: unknown, ctx: ToolContext = context()) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  runs.liveExportRun.mockReturnValue(null)
+  runs.exportRunOutcomes.mockReturnValue([])
   api.generateCharacterFiles.mockResolvedValue({
     outDir: `${PROJECT}/.dcsmeta/characters/Lara`,
     scriptsDir: 'L:/Scripts/DTH-Character-Studio/Lara/Lara',
@@ -88,6 +112,8 @@ describe('listTools', () => {
       'update_project_settings',
       'rename_project',
       'generate_character_files',
+      'start_export',
+      'stop_export',
       'open_project',
       'show_character',
     ])
@@ -570,6 +596,220 @@ describe('show_character', () => {
     const result = await call('show_character', { project: PROJECT, character: 'lara-1' }, ctx)
     expect(result.isError).toBe(true)
     expect(ctx.navigate).not.toHaveBeenCalled()
+  })
+})
+
+describe('the export run tools', () => {
+  const SCENE = `${PROJECT}/Lara/daz3d/Lara.duf`
+  const selection = {
+    mode: 'rom-export',
+    scenes: [SCENE],
+    houdiniProjects: [],
+    houdiniMode: 'export-selected',
+    unrealProjects: [],
+    unrealSets: [],
+    unrealLocated: undefined,
+  }
+  /** A stand-in for the character's run controller, in a given state. */
+  function liveRun(view: Record<string, unknown> = {}) {
+    const controller = {
+      getSnapshot: () => ({
+        pending: null,
+        progress: null,
+        houdini: null,
+        unrealRun: null,
+        pipeline: null,
+        interrupting: false,
+        interrupted: false,
+        dazClosing: false,
+        ...view,
+      }),
+      loadHipSets: vi.fn(async () => {}),
+      abort: vi.fn(async () => ({ ok: true, message: 'aborted' })),
+      interrupt: vi.fn(async () => ({ ok: true, message: 'stopping' })),
+    }
+    return controller
+  }
+
+  beforeEach(() => {
+    api.fetchCharacter.mockResolvedValue(
+      character({ scenePath: SCENE, exportPath: `${PROJECT}/Lara/export` }),
+    )
+    api.fetchProject.mockResolvedValue({ id: PROJECT, name: 'Lara', unrealProjects: [] })
+    api.fetchExporterJobFiles.mockResolvedValue([])
+    api.fetchExportRunnerGate.mockResolvedValue({ blocked: false })
+    runs.liveExportRun.mockReturnValue(null)
+    runs.exportRunOutcomes.mockReturnValue([])
+    runs.exportRunController.mockReturnValue(liveRun())
+    runs.planExportRun.mockResolvedValue({ ok: true, selection, notes: ['a note'] })
+    runs.isUnrealOnlyRun.mockReturnValue(false)
+    runs.launchExportRun.mockResolvedValue({
+      outcome: 'started',
+      leg: 'daz',
+      scenes: 1,
+      dazWasRunning: false,
+    })
+  })
+
+  const args = { project: PROJECT, character: 'lara-1' }
+
+  it('start_export plans, passes the app’s gates and arms the run', async () => {
+    const result = await call('start_export', { ...args, scenes: [SCENE] })
+    expect(result.isError).toBe(false)
+    expect(runs.planExportRun).toHaveBeenCalledWith(
+      PROJECT,
+      expect.objectContaining({ id: 'lara-1' }),
+      [],
+      { mode: 'rom-export', scenes: [SCENE] },
+    )
+    expect(runs.exportRunController).toHaveBeenCalledWith(PROJECT, 'lara-1', 'Lara')
+    expect(runs.launchExportRun).toHaveBeenCalledWith(expect.anything(), selection)
+    expect(result.json).toMatchObject({
+      started: true,
+      firstLeg: 'daz',
+      daz: 'Daz Studio was started',
+      plan: { scenes: [SCENE] },
+      notes: ['a note'],
+    })
+  })
+
+  it('dryRun returns the plan and starts nothing', async () => {
+    const result = await call('start_export', { ...args, dryRun: true })
+    expect(result.json).toMatchObject({ started: false, dryRun: true, plan: { mode: 'rom-export' } })
+    expect(runs.launchExportRun).not.toHaveBeenCalled()
+    expect(runs.exportRunController).not.toHaveBeenCalled()
+  })
+
+  it('refuses what the plan refuses, in the plan’s words', async () => {
+    runs.planExportRun.mockResolvedValue({ ok: false, message: 'Nothing to run: no scene.' })
+    const result = await call('start_export', args)
+    expect(result.isError).toBe(true)
+    expect(result.text).toContain('Nothing to run: no scene.')
+    expect(runs.launchExportRun).not.toHaveBeenCalled()
+  })
+
+  it('refuses while the character has unsaved changes in the app', async () => {
+    const unregister = registerOpenEditor({
+      projectId: PROJECT,
+      characterId: 'lara-1',
+      isBusy: () => true,
+      adopt: vi.fn(),
+    })
+    const result = await call('start_export', args)
+    unregister()
+    expect(result.isError).toBe(true)
+    expect(result.text).toMatch(/unsaved changes/)
+    expect(runs.launchExportRun).not.toHaveBeenCalled()
+  })
+
+  it('refuses over a live run, a live job file, and a missing Runner', async () => {
+    runs.liveExportRun.mockReturnValue(liveRun())
+    expect((await call('start_export', args)).text).toMatch(/already in progress/)
+    runs.liveExportRun.mockReturnValue(null)
+
+    api.fetchExporterJobFiles.mockResolvedValue([
+      { kind: 'running', fileName: 'running_dth_jobs.json', mayBeLive: true },
+    ])
+    expect((await call('start_export', args)).text).toMatch(/being worked by Daz Studio/)
+    api.fetchExporterJobFiles.mockResolvedValue([])
+
+    api.fetchExportRunnerGate.mockResolvedValue({
+      blocked: true,
+      reason: 'not-installed',
+      bundledVersion: '1.4.0',
+      installedVersion: '',
+    })
+    expect((await call('start_export', args)).text).toMatch(/Runner plugin is not installed/)
+    expect(runs.launchExportRun).not.toHaveBeenCalled()
+  })
+
+  it('a run that skips Daz needs neither a free Runner nor the plugin', async () => {
+    runs.planExportRun.mockResolvedValue({
+      ok: true,
+      selection: { ...selection, mode: 'houdini-only' },
+      notes: [],
+    })
+    runs.launchExportRun.mockResolvedValue({ outcome: 'started', leg: 'houdini' })
+    api.fetchExportRunnerGate.mockResolvedValue({ blocked: true, reason: 'not-installed' })
+    const result = await call('start_export', { ...args, mode: 'houdini-only' })
+    expect(result.json).toMatchObject({ started: true, firstLeg: 'houdini' })
+    expect(api.fetchExporterJobFiles).not.toHaveBeenCalled()
+  })
+
+  it('reports a refusal at the handoff as an error', async () => {
+    runs.launchExportRun.mockResolvedValue({
+      outcome: 'refused',
+      message: 'No saved ROM animation for Lara.',
+    })
+    const result = await call('start_export', args)
+    expect(result.isError).toBe(true)
+    expect(result.text).toContain('No saved ROM animation for Lara.')
+  })
+
+  it('stop_export aborts a job Daz has not claimed, and interrupts one it has', async () => {
+    const waiting = liveRun({ pending: true })
+    runs.liveExportRun.mockReturnValue(waiting)
+    expect((await call('stop_export', args)).json).toEqual({ stopped: 'aborted', message: 'aborted' })
+    expect(waiting.interrupt).not.toHaveBeenCalled()
+
+    const working = liveRun({ progress: { state: 'running' } })
+    runs.liveExportRun.mockReturnValue(working)
+    expect((await call('stop_export', args)).json).toEqual({
+      stopped: 'interrupting',
+      message: 'stopping',
+    })
+    expect(working.abort).not.toHaveBeenCalled()
+  })
+
+  it('stop_export says so when this window drives no run, or only the Unreal wait is left', async () => {
+    expect((await call('stop_export', args)).text).toMatch(/No export run of this character/)
+    runs.liveExportRun.mockReturnValue(liveRun({ unrealRun: { state: 'running' } }))
+    expect((await call('stop_export', args)).text).toMatch(/Unreal editor’s hands/)
+  })
+
+  it('get_export_status carries the live run and what it said', async () => {
+    api.fetchExecuteScenes.mockResolvedValue([])
+    api.fetchRomRunLog.mockResolvedValue(null)
+    runs.liveExportRun.mockReturnValue(
+      liveRun({
+        houdini: { state: 'running' },
+        pipeline: {
+          status: 'Houdini; Baking textures 3/12',
+          percent: 62,
+          kind: 'houdini',
+          tasks: [
+            { id: 'a', kind: 'daz', label: 'Lara', detail: 'ROM + Export', status: 'done' },
+            { id: 'b', kind: 'houdini', label: 'Lara', context: 'Lara.hip', status: 'active' },
+          ],
+        },
+      }),
+    )
+    runs.exportRunOutcomes.mockReturnValue([
+      { atMs: Date.UTC(2026, 11, 7, 9, 0, 0), kind: 'warning', title: 'Exported with warnings', body: 'x' },
+    ])
+    const result = await call('get_export_status', args)
+    expect(result.json.run).toEqual({
+      leg: 'houdini',
+      status: 'Houdini; Baking textures 3/12',
+      percent: 62,
+      tasks: [
+        { kind: 'daz', label: 'Lara', detail: 'ROM + Export', status: 'done' },
+        { kind: 'houdini', label: 'Lara', where: 'Lara.hip', status: 'active' },
+      ],
+      interrupting: false,
+    })
+    expect(result.json.said).toEqual([
+      { at: '2026-12-07T09:00:00.000Z', kind: 'warning', title: 'Exported with warnings', body: 'x' },
+    ])
+    // A question never creates a controller — that would adopt a run.
+    expect(runs.exportRunController).not.toHaveBeenCalled()
+  })
+
+  it('a rename is refused while a run is driven with no page on screen', async () => {
+    runs.liveExportRun.mockReturnValue(liveRun())
+    const result = await call('rename_character', { ...args, newName: 'Kira' })
+    expect(result.isError).toBe(true)
+    expect(result.text).toMatch(/run of this character is in progress/)
   })
 })
 

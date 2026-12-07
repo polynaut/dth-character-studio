@@ -13,7 +13,13 @@ import {
 import * as api from '#/lib/rom/api.ts'
 import { characterSaveBlocker, saveBlockerMessage } from '#/lib/character-save-blockers.ts'
 import { dirOf, normalizePath, normalizePathLower } from '#/lib/path.ts'
-import { exportRunningFor, openEditorFor, openEditorIn } from './open-editor.ts'
+import {
+  exportRunController,
+  exportRunOutcomes,
+  liveExportRun,
+} from '#/lib/rom/export-run/controller.ts'
+import { isUnrealOnlyRun, launchExportRun, planExportRun } from '#/lib/rom/export-run/start.ts'
+import { exportRunningFor as exportRunOnScreen, openEditorFor, openEditorIn } from './open-editor.ts'
 
 import type { Character } from '@dth/rom'
 
@@ -30,12 +36,55 @@ import type { Character } from '@dth/rom'
 // refuses until the call carries the matching confirm flag, and the refusal
 // names what would be lost.
 //
-// What is deliberately NOT here yet: starting or aborting an export run. The
-// Daz → Houdini → Unreal continuation is orchestrated by the character page's
-// export button (components/character/dth-export.tsx), not by the api layer,
-// so a tool that called `executeCharacterJobs` on its own would start a batch
-// nothing supervises. `get_export_status` reads what is on disk; the control
-// half is tracked as its own piece of work.
+// An export run is driven by the character's run controller
+// (lib/rom/export-run/controller.ts) — the same object the character page's
+// export button renders from. `start_export` arms a run on it, `stop_export`
+// asks it to stop, and `get_export_status` reads it WITHOUT creating one:
+// creating a controller adopts a run a reload left behind, which a question
+// must never do.
+
+/** A run of this character is live in this window — on its page, or driven
+ *  with no page at all. */
+function exportRunningFor(projectId: string, characterId: string): boolean {
+  return exportRunOnScreen(projectId, characterId) || liveExportRun(projectId, characterId) !== null
+}
+
+/** The run this window is driving for a character, as a caller without a
+ *  screen reads it — null when there is none. */
+function liveRunReport(projectId: string, characterId: string) {
+  const run = liveExportRun(projectId, characterId)
+  if (!run) return null
+  const view = run.getSnapshot()
+  const leg =
+    view.pending === true && !view.progress
+      ? 'daz-waiting'
+      : view.progress
+        ? 'daz'
+        : view.houdini
+          ? 'houdini'
+          : view.unrealRun && view.unrealRun.state !== 'finished'
+            ? 'unreal'
+            : 'between-legs'
+  return {
+    leg,
+    status: view.pipeline?.status ?? '',
+    percent: view.pipeline?.percent ?? 0,
+    tasks: (view.pipeline?.tasks ?? []).map((task) => ({
+      kind: task.kind,
+      label: task.label,
+      ...(task.detail ? { detail: task.detail } : {}),
+      ...(task.context ? { where: task.context } : {}),
+      status: task.status,
+    })),
+    interrupting: view.interrupting || view.interrupted || view.progress?.interrupted === true,
+    ...(view.dazClosing
+      ? {
+          waitingForDazToClose:
+            'Daz Studio was running but did not pick the job up (it is probably closing). The character page’s dialog restarts it — open the page with show_character, or stop the run.',
+        }
+      : {}),
+  }
+}
 
 /** What a tool may ask of the window it runs in. Injected, so the table stays
  *  testable without a router. */
@@ -302,7 +351,7 @@ const TOOLS: Array<Tool> = [
     name: 'get_export_status',
     title: 'Get export status',
     description:
-      "Where a character's exports stand, read from disk: per linked scene whether it changed since its last export and whether a Daz export exists; the Daz job files currently waiting or claimed; and the findings of the last ROM run. Read-only — it does not start, adopt or stop a run.",
+      "Where a character's exports stand. From disk: per linked scene whether it changed since its last export and whether a Daz export exists; the Daz job files currently waiting or claimed; the findings of the last ROM run. From this app window: `run` — the export run it is driving for this character right now (which leg, the status line, percent, one task per scene / Houdini network / Unreal import), or null — and `said`, what that run or the last one reported (the finish report, warnings, refusals). Read-only — it does not start, adopt or stop a run.",
     input: scope,
     annotations: { readOnlyHint: true },
     run: async ({ project, character }) => {
@@ -315,7 +364,18 @@ const TOOLS: Array<Tool> = [
         // Daz-written file, which a status question must never do.
         api.fetchRomRunLog({ data: { projectId, id, ingest: false } }),
       ])
-      return { scenes, jobFiles, lastRomRun }
+      return {
+        scenes,
+        jobFiles,
+        lastRomRun,
+        run: liveRunReport(projectId, id),
+        said: exportRunOutcomes(projectId, id).map((one) => ({
+          at: new Date(one.atMs).toISOString(),
+          kind: one.kind,
+          title: one.title,
+          ...(one.body ? { body: one.body } : {}),
+        })),
+      }
     },
   }),
 
@@ -659,6 +719,154 @@ const TOOLS: Array<Tool> = [
       const report = await generateReport(projectId, id, includeContent)
       context.invalidate()
       return report
+    },
+  }),
+
+  tool({
+    name: 'start_export',
+    title: 'Start a DTH Export run',
+    description:
+      'Start a DTH Export run of a character — the same run the app’s “DTH Export” panel starts: Daz Studio builds the ROM and exports the chosen scenes, then each chosen Houdini project runs its DazToHue export, then the result is handed to the chosen Unreal projects. It launches Daz Studio / Houdini on this machine and runs for minutes; the call returns as soon as the run is armed. Follow it with get_export_status (its `run` field) and stop it with stop_export. Everything but project and character is optional: scenes default to the ones the mode has outstanding work for, Houdini projects to the linked ones that import those scenes, and nothing is sent to Unreal unless unrealProjects names a project. Pass dryRun: true to get the resolved plan without starting anything. Refused while the character has unsaved changes in the app, while a run or a job file is already live, or when the Daz Runner plugin is missing.',
+    input: z.object({
+      project: projectArg,
+      character: characterArg,
+      mode: z
+        .enum(['rom-export', 'export-only', 'rom-only', 'hair-only', 'houdini-only'])
+        .default('rom-export')
+        .describe(
+          'What Daz does: rom-export = build the ROM and export (the default); export-only = export the saved ROM animation; rom-only = build the ROM, export nothing; hair-only = export the hair items only; houdini-only = skip Daz and run Houdini on the last Daz export.',
+        ),
+      scenes: z
+        .array(z.string().min(1))
+        .optional()
+        .describe('Linked Daz scenes (.duf paths) to run. Omit for the scenes with outstanding work.'),
+      houdiniProjects: z
+        .array(z.string().min(1))
+        .optional()
+        .describe('Linked Houdini projects (.hip paths) to export. Omit for the ones importing the chosen scenes.'),
+      houdiniMode: z
+        .enum(['export-selected', 'skip'])
+        .optional()
+        .describe('skip = run no Houdini; with unrealProjects that re-sends the last export as it is on disk.'),
+      unrealProjects: z
+        .array(z.string().min(1))
+        .optional()
+        .describe('Linked Unreal projects (.uproject paths) to hand the export to. Omit to send nothing.'),
+      dryRun: z.boolean().default(false).describe('Resolve and return the plan; start nothing.'),
+    }),
+    annotations: {},
+    run: async ({ project, character, dryRun, ...request }) => {
+      const projectId = projectDir(project)
+      const current = await resolveCharacter(project, character)
+      const info = await requireProject(projectId)
+      const plan = await planExportRun(projectId, current, info.unrealProjects, request)
+      if (!plan.ok) throw new Error(plan.message)
+      const { selection } = plan
+      const planned = {
+        mode: selection.mode,
+        scenes: selection.scenes,
+        houdiniMode: selection.houdiniMode,
+        houdiniProjects: selection.houdiniProjects,
+        unrealProjects: selection.unrealProjects,
+        unrealSets: selection.unrealSets,
+      }
+      if (dryRun) return { started: false, dryRun: true, plan: planned, notes: plan.notes }
+
+      // The app's own gates, in the order its button and panel apply them.
+      const editor = openEditorFor(projectId, current.id)
+      if (editor?.isBusy()) {
+        throw new Error(
+          `“${current.name}” is open in the app with unsaved changes (or a save in progress) — the export runs the generated scripts on disk. Save or discard them there first.`,
+        )
+      }
+      if (!current.scenePath) throw new Error('No primary Daz scene is linked — link one before exporting.')
+      if (selection.mode !== 'rom-only' && !current.exportPath.trim()) {
+        throw new Error(
+          'This character has no export directory (it has no folder of its own) — move it into a folder first.',
+        )
+      }
+      if (liveExportRun(projectId, current.id)) {
+        throw new Error(
+          'An export run of this character is already in progress — read it with get_export_status, or stop it with stop_export.',
+        )
+      }
+      const usesDaz = !isUnrealOnlyRun(selection) && selection.mode !== 'houdini-only'
+      if (usesDaz) {
+        // The Runner is ONE resource: a job file already waiting or being
+        // worked belongs to another run, and a new handoff would replace it.
+        const jobFiles = await api.fetchExporterJobFiles()
+        const live = jobFiles.filter((file) => file.kind === 'pending' || file.mayBeLive)
+        if (live.length > 0) {
+          throw new Error(
+            `A Daz job file is already ${live[0].kind === 'pending' ? 'waiting for Daz Studio' : 'being worked by Daz Studio'} (${live[0].fileName}) — wait for that run, or clear it in the app first.`,
+          )
+        }
+        const gate = await api.fetchExportRunnerGate().catch(() => ({ blocked: false as const }))
+        if (gate.blocked) {
+          throw new Error(
+            gate.reason === 'no-install-folder'
+              ? 'No Daz Studio install is configured — set it in the app’s Settings first.'
+              : gate.reason === 'not-installed'
+                ? 'The DTH Runner plugin is not installed in Daz Studio — install it from the app’s Settings → General first.'
+                : `The DTH Runner plugin in Daz Studio (${gate.installedVersion}) is older than the bundled one (${gate.bundledVersion}) — update it in the app’s Settings → General first.`,
+          )
+        }
+      }
+
+      const run = exportRunController(projectId, current.id, current.name)
+      // The task rows name each Houdini project's networks from the stored
+      // scans — the panel reads them when it opens; nothing opened here.
+      await run.loadHipSets()
+      const launch = await launchExportRun(run, selection)
+      if (launch.outcome === 'refused') {
+        throw new Error([launch.message, launch.description].filter(Boolean).join('\n'))
+      }
+      return {
+        started: true,
+        firstLeg: launch.leg,
+        ...(launch.leg === 'daz'
+          ? { daz: launch.dazWasRunning ? 'handed to the running Daz Studio' : 'Daz Studio was started' }
+          : {}),
+        plan: planned,
+        notes: plan.notes,
+        next: 'The run continues on its own. Poll get_export_status and read its `run` field; `run.said` carries the finish report.',
+      }
+    },
+  }),
+
+  tool({
+    name: 'stop_export',
+    title: 'Stop a DTH Export run',
+    description:
+      'Stop the export run of a character that this app window is driving. A job Daz Studio has not picked up yet is aborted (the job file is deleted, nothing runs). A run that is being worked is interrupted: it stops at its next safe point — the step in progress finishes first — and the Houdini projects and Unreal sends still queued never start. An import already handed to the Unreal editor cannot be stopped from here. Returns what was done; the run’s own report follows in get_export_status.',
+    input: scope,
+    annotations: { destructiveHint: true },
+    run: async ({ project, character }) => {
+      const projectId = projectDir(project)
+      const current = await resolveCharacter(project, character)
+      const run = liveExportRun(projectId, current.id)
+      if (!run) {
+        throw new Error(
+          'No export run of this character is being driven by this app window. If one is running (get_export_status shows a job file), it was started in another window or before a restart — open the character with show_character so the window picks it up, then stop it.',
+        )
+      }
+      const view = run.getSnapshot()
+      if (view.pending === true && !view.progress && !view.houdini) {
+        const result = await run.abort()
+        if (!result.ok) throw new Error(result.message)
+        return { stopped: 'aborted', message: result.message }
+      }
+      if (view.progress || view.houdini) {
+        const result = await run.interrupt()
+        if (!result.ok) throw new Error(result.message)
+        return { stopped: 'interrupting', message: result.message }
+      }
+      if (view.unrealRun && view.unrealRun.state !== 'finished') {
+        throw new Error(
+          'The export legs are done and the import is in the Unreal editor’s hands — it cannot be stopped from the studio.',
+        )
+      }
+      throw new Error('The run is between steps — ask again in a moment.')
     },
   }),
 
