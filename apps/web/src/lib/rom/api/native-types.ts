@@ -254,6 +254,19 @@ export const housekeepingResultSchema = z.object({
   filesFailed: z.number().optional(),
 })
 
+// --- the studio's MCP server (mcp.rs `McpStatus`) ------------------------------
+
+/** Whether the MCP server is listening, and why not when it was asked to
+ *  (mirrors Rust `McpStatus`). */
+export const mcpStatusSchema = z.object({
+  running: z.boolean(),
+  /** 0 when not running. */
+  port: z.number(),
+  /** '' unless a start failed — a port already in use, most of the time. */
+  error: z.string(),
+})
+export type McpStatus = z.infer<typeof mcpStatusSchema>
+
 // --- character export zip (character_zip.rs `ExportZipReport`) ----------------
 
 /** What packing a character export zip did (mirrors Rust `ExportZipReport`).

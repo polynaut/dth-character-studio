@@ -21,6 +21,7 @@ mod houdini_material;
 mod housekeeping;
 mod install;
 mod junction;
+mod mcp;
 mod poses;
 mod procs;
 mod report;
@@ -42,6 +43,9 @@ pub fn run() {
     let mut builder = tauri::Builder::default()
         // Window label → the `.dcsp` it's showing; read by `active_project_file`.
         .manage(WindowProjects::default())
+        // The MCP server (off until Settings turns it on) + the windows that
+        // can answer it — see mcp.rs.
+        .manage(mcp::McpState::default())
         // A closed window's label→project mapping is stale the moment it's gone —
         // drop it so the label is reusable and the map can't grow for the session.
         .on_window_event(|window, event| {
@@ -49,6 +53,9 @@ pub fn run() {
                 use tauri::Manager;
                 let projects = window.app_handle().state::<WindowProjects>();
                 lock_windows(&projects).remove(window.label());
+                // …and it can answer no MCP call any more: fail what it still
+                // owes now, not at the timeout.
+                window.app_handle().state::<mcp::McpState>().window_closed(window.label());
             }
         })
         .plugin(tauri_plugin_dialog::init())
@@ -209,7 +216,11 @@ pub fn run() {
             character_zip::read_character_zip_manifest,
             character_zip::list_character_zip_entries,
             character_zip::read_character_zip_entry,
-            character_zip::extract_character_zip
+            character_zip::extract_character_zip,
+            mcp::mcp_configure,
+            mcp::mcp_status,
+            mcp::mcp_bridge_ready,
+            mcp::mcp_respond
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
