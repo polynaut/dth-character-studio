@@ -5,6 +5,7 @@ import { FolderOpen, PaintBucket, UserPlus, X } from 'lucide-react'
 import {
   Button,
   cn,
+  DropOverlay,
   EditableTitle,
   Field,
   Input,
@@ -515,10 +516,10 @@ function ProjectCharactersPage() {
   return (
     <main data-filedrop-id={dropId} className="relative min-h-screen p-8 pb-24">
       {dropOver && (
-        <div className="pointer-events-none fixed inset-4 z-[60] flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10 text-base font-medium text-primary">
+        <DropOverlay>
           Drop a Daz scene (.duf) to create a character — or a character export (.dcsc.zip) to
           import one
-        </div>
+        </DropOverlay>
       )}
       {importer.dialog}
       <header className="mb-8 flex items-start justify-between gap-4">

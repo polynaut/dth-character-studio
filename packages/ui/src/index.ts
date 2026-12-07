@@ -51,6 +51,7 @@ export { StatusIndicator } from './components/status-indicator.tsx'
 export type { Tone } from './components/status-indicator.tsx'
 export { Notice } from './components/notice.tsx'
 export { EmptyState } from './components/empty-state.tsx'
+export { DropOverlay } from './components/drop-overlay.tsx'
 export { Section } from './components/section.tsx'
 
 // Hooks

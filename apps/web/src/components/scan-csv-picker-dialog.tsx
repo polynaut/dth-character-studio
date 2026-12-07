@@ -249,18 +249,15 @@ export function ScanCsvPickerDialog({
         )}
         {scanError && <StatusIndicator tone="error" className="flex mt-2">{scanError}</StatusIndicator>}
         {run ? (
-          <div className="mt-2 rounded-md border border-dashed p-2">
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" />
-              {run.dazWasRunning
-                ? 'Daz Studio is opening the scene and scanning its frames — this takes a moment.'
-                : 'Starting Daz Studio, then opening the scene and scanning its frames — this takes a moment.'}
-            </p>
+          <EmptyState size="sm" busy className="mt-2 p-2">
+            {run.dazWasRunning
+              ? 'Daz Studio is opening the scene and scanning its frames — this takes a moment.'
+              : 'Starting Daz Studio, then opening the scene and scanning its frames — this takes a moment.'}
             {/* The run is out at a Daz nobody is watching, and it opens no
                 dialog there by design — so after a while the silence needs a
                 name, not more spinner. */}
             {waitedMs >= SLOW_SCAN_MS && (
-              <p className="mt-1.5 text-xs text-muted-foreground">
+              <p className="mt-1.5">
                 Still nothing back. Daz Studio runs this scan with no dialogs, so it looks
                 idle either way — but if it never opened the scene, the <strong>Runner
                 plugin</strong> is most likely not installed (Settings → the same one DTH
@@ -272,7 +269,7 @@ export function ScanCsvPickerDialog({
                 Cancel scan
               </Button>
             </div>
-          </div>
+          </EmptyState>
         ) : (
           scenePath && (
             <div className="mt-2 flex justify-end">

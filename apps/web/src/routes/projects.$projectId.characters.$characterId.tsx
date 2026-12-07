@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 
-import { Notice, Section, Tabs, TabsList, TabsTrigger, useRefetchOnFocus } from '@dth/ui'
+import { DropOverlay, Notice, Section, Tabs, TabsList, TabsTrigger, useRefetchOnFocus } from '@dth/ui'
 import { GuideLink } from '#/components/guide-link.tsx'
 import {
   fetchCharacter,
@@ -526,9 +526,9 @@ function CharacterPage({ onImportRemount }: { onImportRemount: () => void }) {
   return (
     <main data-filedrop-id={zipDropId} className="p-8 pb-24">
       {zipDropOver && (
-        <div className="pointer-events-none fixed inset-4 z-[60] flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10 text-base font-medium text-primary">
+        <DropOverlay>
           Drop a character export (.dcsc.zip) to overwrite “{initial.name}”
-        </div>
+        </DropOverlay>
       )}
       {importer.dialog}
       {folderMoveDialog}

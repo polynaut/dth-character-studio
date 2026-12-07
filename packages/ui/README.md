@@ -68,7 +68,9 @@ In a modal footer, Cancel is the first child of the right-aligned row, left of t
 - `StatusIndicator`: an inline line, a tone-coloured icon and text. `size="sm"` in dense panels (where the surrounding text is `text-xs`). It is inline; pass `className="flex"` where it replaces a paragraph, plus margins. No hand-built `<p className="text-destructive">`.
 - An error with a Retry button is a `Notice` with an `action`, not a status line.
 - `Notice`: a tinted callout that needs reading or has an action.
-- `EmptyState`: the dashed box that stands where a list or a result would be. `busy` while it loads. No hand-built `border-dashed` paragraph.
+- `EmptyState`: the dashed box that stands where a list, a card or a result would be. `busy` while it loads, `tone="error"` when the file or folder it stands for is missing. It may hold a path, a button or a second paragraph. No hand-built `border-dashed` box.
+- `DropOverlay`: the dashed overlay while a file is dragged over a drop target. `cover="page"` for the window, `cover="area"` for one panel (`FileDropZone` uses it).
+- Dashed borders that stay hand-built: the image upload target, the "Export only" switch frame and the missing-scene rows of the project scan. They are controls or list rows, not placeholders.
 
 Tones: `success`, `warning`, `error`, `info`, `neutral`.
 

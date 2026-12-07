@@ -9,6 +9,7 @@ import { SceneCopyDialog } from '#/components/scene-copy-dialog.tsx'
 import { CardReorderContext, SortableCard } from '#/components/sortable-cards.tsx'
 import {
   Button,
+  EmptyState,
   InfoPopup,
   Input,
   Label,
@@ -634,7 +635,7 @@ export function HoudiniProjectsField({
                   id={hip}
                   gripClass="top-1/2 left-1.5 -translate-y-1/2 drop-shadow-none"
                 >
-                  <div className="flex items-center gap-3 rounded-lg border border-dashed border-destructive/50 p-3 pl-9 text-sm text-muted-foreground">
+                  <EmptyState tone="error" className="flex items-center gap-3 pl-9">
                     <span>
                       <code>{hip.split(/[\\/]/).pop()}</code> is missing on disk — deleted or
                       moved outside the studio?
@@ -647,7 +648,7 @@ export function HoudiniProjectsField({
                     >
                       Unlink
                     </Button>
-                  </div>
+                  </EmptyState>
                 </SortableCard>
               ) : (
                 <SortableCard key={hip} id={hip}>

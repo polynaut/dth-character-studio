@@ -8,6 +8,7 @@ import { MultipleDazModal } from '#/components/multiple-daz-modal.tsx'
 import { Portrait } from '#/components/portrait.tsx'
 import {
   Button,
+  EmptyState,
   InfoPopup,
   Input,
   Label,
@@ -1460,7 +1461,7 @@ export function DazSceneField({
       </Label>
       {linked ? (
         folderMissing ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-destructive/50 p-3 text-sm text-muted-foreground">
+          <EmptyState tone="error" className="flex flex-wrap items-center gap-3">
             <span>
               The Daz scenes folder {sceneDirChip} is missing — renamed or moved outside the
               studio?
@@ -1473,7 +1474,7 @@ export function DazSceneField({
             >
               <FolderInput /> {busy ? 'Relinking…' : 'Relink folder'}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <>
             {/* Copyable path to the scenes' folder, above the cards. The chip's
@@ -1525,12 +1526,12 @@ export function DazSceneField({
                     )}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-3 rounded-lg border border-dashed border-destructive/50 p-3 py-8 text-sm text-muted-foreground">
+                  <EmptyState tone="error" className="flex items-center gap-3 py-8">
                     Primary scene missing.
                     <Button variant="outline" size="sm" disabled={busy} onClick={() => void onPick()}>
                       <Link2 /> Relink
                     </Button>
-                  </div>
+                  </EmptyState>
                 )}
                 {character.extraScenes.map((scene) => (
                   <SortableCard key={scene} id={scene}>
@@ -1586,7 +1587,7 @@ export function DazSceneField({
         // and THIS is the page's one live control. It shows exactly where to
         // save the scene (the subfolder seeded at creation) and links it — the
         // page unlocks the moment the primary lands.
-        <div className="space-y-3 rounded-lg border border-dashed p-4 py-6 text-sm text-muted-foreground">
+        <EmptyState className="space-y-3 py-6">
           <p>
             No Daz scene yet. Save your scene (.duf) from Daz Studio into this character&apos;s
             scenes folder, then link it here — or drop the file anywhere on this panel:
@@ -1608,7 +1609,7 @@ export function DazSceneField({
               <Link2 /> {busy ? 'Linking…' : 'Link Daz scene'}
             </Button>
           </div>
-        </div>
+        </EmptyState>
       )}
       {error && <StatusIndicator tone="error" className="flex mt-2">{error}</StatusIndicator>}
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { useFileDrop } from '#/lib/file-drop.ts'
-import { cn } from '@dth/ui'
+import { cn, DropOverlay } from '@dth/ui'
 
 /** Stable default for the `accept` prop — a fresh `[]` literal default would be a
  *  new reference every render (and churn useFileDrop's deps). */
@@ -40,14 +40,9 @@ export function FileDropZone({
         // Floats just outside the content (negative inset) so the dashed border
         // has breathing room without nudging the wrapped layout. Parents have
         // their own padding, so it stays clear of neighbours.
-        <div
-          className={cn(
-            'pointer-events-none absolute -inset-2 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10 text-sm font-medium text-primary',
-            overlayClassName,
-          )}
-        >
+        <DropOverlay cover="area" className={overlayClassName}>
           {label}
-        </div>
+        </DropOverlay>
       )}
     </div>
   )
