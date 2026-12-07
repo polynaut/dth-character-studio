@@ -59,6 +59,8 @@ In a modal footer, Cancel is the first child of the right-aligned row, left of t
 
 - `Section`: a titled card. Title, `info` (the "i" popup, labelled from the title), `description`, `actions` on the right. Every card on Settings, Tools and the character page is one. `size="lg"` for the character page's main blocks. No hand-built `rounded-lg border bg-card p-5`.
 - A card whose child draws its own header (a title with an inline Rescan) is a `Section` with no title.
+- The page itself is the app's: its sticky header is `FormHeader` (`apps/web/src/components/form-header.tsx`) on Settings and Tools and the character editor's own header. The kit has no page or page-header component.
+- A linked file (Daz scene, Houdini project, Unreal project) is a `LinkedAssetCard`. There is no second card for tools.
 
 ## Which status display
 
@@ -66,7 +68,6 @@ In a modal footer, Cancel is the first child of the right-aligned row, left of t
 - An error with a Retry button is a `Notice` with an `action`, not a status line.
 - `Notice`: a tinted callout that needs reading or has an action.
 - `EmptyState`: the dashed box that stands where a list or a result would be. `busy` while it loads. No hand-built `border-dashed` paragraph.
-- `ToolCard`'s `attention` state is colour-only. Pair it with a `StatusIndicator` or `Notice` that says what needs attention.
 
 Tones: `success`, `warning`, `error`, `info`, `neutral`.
 

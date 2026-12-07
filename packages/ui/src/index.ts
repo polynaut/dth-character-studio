@@ -51,8 +51,7 @@ export { StatusIndicator } from './components/status-indicator.tsx'
 export type { Tone } from './components/status-indicator.tsx'
 export { Notice } from './components/notice.tsx'
 export { EmptyState } from './components/empty-state.tsx'
-export { ToolCard } from './components/tool-card.tsx'
-export { Page, PageHeader, Section } from './components/page.tsx'
+export { Section } from './components/section.tsx'
 
 // Hooks
 export { useModifierHeld } from './hooks/use-modifier-held.ts'
