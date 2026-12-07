@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
-import { Button, cn, InfoPopup, Notice } from '@dth/ui'
+import { Button, cn, Notice, Section } from '@dth/ui'
 import { ensureNetworkDrives, fetchKnownDrives, forgetNetworkDrive, uncForPath } from '#/lib/rom/api.ts'
 
 /**
@@ -73,14 +73,15 @@ export function NetworkDrivesSection() {
   }
 
   return (
-    <section className="rounded-lg border bg-card p-5">
-      <h2 className="mb-3 flex w-fit items-center gap-1 font-semibold">
-        Network drives
-        <InfoPopup label="Network drives — more information">
+    <Section
+      title="Network drives"
+      info={
+        <>
           Mapped drives are remembered as you pick paths and re-mapped on startup, so the app keeps
           working after relaunching as administrator.
-        </InfoPopup>
-      </h2>
+        </>
+      }
+    >
       <div className="space-y-3">
         {loadError && (
           <Notice
@@ -121,6 +122,6 @@ export function NetworkDrivesSection() {
           {busy ? 'Mapping…' : 'Re-map missing now'}
         </Button>
       </div>
-    </section>
+    </Section>
   )
 }

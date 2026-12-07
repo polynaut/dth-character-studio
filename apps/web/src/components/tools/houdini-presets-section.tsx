@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react'
 
-import { Button } from '@dth/ui'
+import { Button, Section } from '@dth/ui'
 import { FolderField, InstallReportList } from '#/components/install-controls.tsx'
 
 import type { InstallReport } from '#/lib/rom/api.ts'
@@ -28,16 +28,17 @@ export function HoudiniPresetsSection({
   onInstall: () => void
 }) {
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-5">
-      <div>
-        <h2 className="font-semibold">Houdini presets</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+    <Section
+      title="Houdini presets"
+      description={
+        <>
           Your Houdini <span className="font-mono">my_presets</span>. Merges into the folder in
           your Houdini documents folder (set in the DazToHue tab) — adds/updates files without
           deleting the folder first — and wires it into{' '}
           <span className="font-mono">houdini.env</span> (SHARED_PRESETS + HOUDINI_PATH).
-        </p>
-      </div>
+        </>
+      }
+    >
       {/* No "i" popup — the placeholder and the section subtitle say it all. */}
       <FolderField
         label="Houdini presets source"
@@ -55,6 +56,6 @@ export function HoudiniPresetsSection({
         </Button>
       </div>
       {report && <InstallReportList report={report} onClose={onCloseReport} />}
-    </section>
+    </Section>
   )
 }

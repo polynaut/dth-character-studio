@@ -17,6 +17,7 @@ import {
   Input,
   Notice,
   PathChip,
+  Section,
   StatusIndicator,
   useRefetchOnFocus,
 } from '@dth/ui'
@@ -256,7 +257,7 @@ export function DazPluginsSection({
   )
 
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-5">
+    <Section>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="flex items-center gap-1 font-semibold">
           Daz Studio plugins
@@ -488,6 +489,6 @@ export function DazPluginsSection({
       )}
 
       <PostInstallElevationNotice report={report} />
-    </section>
+    </Section>
   )
 }

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, Notice, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
+import { Button, InfoPopup, Notice, Section, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
 import {
   clearExporterJobFiles,
   ExporterJobFilesChangedError,
@@ -169,11 +169,10 @@ export function HousekeepingSection() {
   }
 
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-5">
-      <div>
-        <h2 className="flex w-fit items-center gap-1 font-semibold">
-          Storage &amp; housekeeping
-          <InfoPopup label="Storage & housekeeping — more information">
+    <Section
+      title="Storage & housekeeping"
+      info={
+        <>
             The studio ages out its own generated data so it can't fill your disk.
             Per-scene <strong>product-scan</strong> files are deleted automatically once
             they're older than <strong>{PRODUCT_SCAN_RETENTION_DAYS} days</strong> (also on
@@ -183,12 +182,14 @@ export function HousekeepingSection() {
             reproduce one). Dropped <strong>note media</strong> no notes reference anymore
             is removed after <strong>{NOTE_MEDIA_RETENTION_DAYS} days</strong> (saving notes
             already cleans up after an hour).
-          </InfoPopup>
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        </>
+      }
+      description={
+        <>
           Reclaim space from the studio's own generated data.
-        </p>
-      </div>
+        </>
+      }
+    >
 
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" onClick={() => void onCleanupNow()} disabled={cleanupBusy}>
@@ -299,6 +300,6 @@ export function HousekeepingSection() {
           </>
         )}
       </div>
-    </section>
+    </Section>
   )
 }

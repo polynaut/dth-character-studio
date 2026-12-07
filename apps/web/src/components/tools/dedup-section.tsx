@@ -1,4 +1,4 @@
-import { Button, InfoPopup } from '@dth/ui'
+import { Button, Section } from '@dth/ui'
 import { GuideLink } from '#/components/guide-link.tsx'
 import { FolderField } from '#/components/install-controls.tsx'
 import { DedupReportList } from '#/components/tools/dedup-report-list.tsx'
@@ -38,23 +38,24 @@ export function DedupSection({
   onApply: () => void
 }) {
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-5">
-      <div>
-        <h2 className="flex w-fit items-center gap-1 font-semibold">
-          Deduplicate
-          <InfoPopup label="Deduplicate — more information">
+    <Section
+      title="Deduplicate"
+      info={
+        <>
             Finds <strong>duplicate assets</strong> and <strong>conflicting shared files</strong>{' '}
             in your downloads — Apply only <strong>quarantines</strong> redundant copies (a
             reversible move, nothing is rewritten).{' '}
             <GuideLink href="https://polynaut.github.io/dth-character-studio/guide/tools.html#deduplicate">
               Open guide
             </GuideLink>
-          </InfoPopup>
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        </>
+      }
+      description={
+        <>
           Scan first to preview; nothing is changed until you Apply.
-        </p>
-      </div>
+        </>
+      }
+    >
       <FolderField
         label="Quarantine folder"
         value={quarantineFolder}
@@ -106,6 +107,6 @@ export function DedupSection({
           onClose={onCloseReport}
         />
       )}
-    </section>
+    </Section>
   )
 }
