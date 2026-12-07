@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 
-import { InfoPopup, Notice, Tabs, TabsList, TabsTrigger, useRefetchOnFocus } from '@dth/ui'
+import { Notice, Section, Tabs, TabsList, TabsTrigger, useRefetchOnFocus } from '@dth/ui'
 import { GuideLink } from '#/components/guide-link.tsx'
 import {
   fetchCharacter,
@@ -575,7 +575,7 @@ function CharacterPage({ onImportRemount }: { onImportRemount: () => void }) {
       </Tabs>
 
       {activeTab === 'notes' && (
-        <section className="mb-8 rounded-lg border bg-card p-5">
+        <Section className="mb-8">
           {/* Freeform character notes (markdown + dropped media) — background,
               art direction, references. Stored as <Name>.notes.md next to the
               definition; media in the project's .dcsmeta/media. */}
@@ -584,7 +584,7 @@ function CharacterPage({ onImportRemount }: { onImportRemount: () => void }) {
             characterId={initial.id}
             placeholder={`Describe ${character.name}'s background in markdown — drop images or other files right into the editor…`}
           />
-        </section>
+        </Section>
       )}
 
       <div className={onProductsTab || activeTab === 'notes' ? 'hidden' : undefined}>
@@ -602,7 +602,7 @@ function CharacterPage({ onImportRemount }: { onImportRemount: () => void }) {
             character&apos;s scenes folder and link it below to unlock everything.
         </Notice>
       )}
-      <section className="mb-8 rounded-lg border bg-card p-5 pt-7">
+      <Section className="mb-8 pt-7">
         {/* Wide scenes column beside a narrow identity sidebar. */}
         <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
           <div className="min-w-0 flex-1 space-y-4">
@@ -664,7 +664,7 @@ function CharacterPage({ onImportRemount }: { onImportRemount: () => void }) {
             </SceneLock>
           </div>
         </div>
-      </section>
+      </Section>
       </div>
 
       {project?.dazProductsEnabled && (
@@ -705,10 +705,11 @@ function CharacterPage({ onImportRemount }: { onImportRemount: () => void }) {
           transforms below. The route owns the layout (stacked, half width on
           lg like the panels always were); the field components each render one
           list. */}
-      <section className="mb-8 rounded-lg border bg-card p-5">
-        <h2 className="mb-3 flex w-fit items-center gap-1 text-xl font-semibold">
-          Advanced options
-          <InfoPopup label="Advanced options — more information">
+      <Section
+        size="lg"
+        title="Advanced options"
+        info={
+          <>
             Morphs set at frame 0 — each is set to its value at frame 0 of the ROM, on every
             node that carries it; one row like a clothing &quot;Expand All&quot; reaches
             whichever outfit pieces the open scene wears, and a scene without the morph simply
@@ -717,8 +718,11 @@ function CharacterPage({ onImportRemount }: { onImportRemount: () => void }) {
             <GuideLink href="https://polynaut.github.io/dth-character-studio/guide/04-first-character.html#advanced-options">
               open the guide
             </GuideLink>
-          </InfoPopup>
-        </h2>
+          </>
+        }
+        className="mb-8"
+      >
+        <div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="space-y-6">
             <FrameZeroFields
@@ -739,7 +743,8 @@ function CharacterPage({ onImportRemount }: { onImportRemount: () => void }) {
             />
           </div>
         </div>
-      </section>
+        </div>
+      </Section>
 
       <ScriptsSection character={character} scriptsPath={scriptsPath} finalExportDir={finalExportDir} />
       </SceneLock>
