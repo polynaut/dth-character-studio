@@ -22,6 +22,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  StatusIndicator,
   useModifierHeld,
   useRefetchOnFocus,
 } from '@dth/ui'
@@ -689,7 +690,7 @@ export function HoudiniProjectsField({
           <Sparkles /> Generate project
         </Button>
       </div>
-      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+      {error && <StatusIndicator tone="error" className="flex mt-2">{error}</StatusIndicator>}
 
       {pendingAdd.length > 0 && (
         <SceneCopyDialog
@@ -1022,10 +1023,10 @@ function GenerateProjectDialog({
             A real click-time collision still shows — that path returns early
             and `finally` clears busy. */}
         {taken && !busy && (
-          <p className="mt-1 text-xs text-destructive">
+          <StatusIndicator tone="error" size="sm" className="mt-1 flex">
             A project with this name already exists — choose another name, or remove the
             existing project first.
-          </p>
+          </StatusIndicator>
         )}
       </div>
       {/* Only worth asking when there IS a choice: one linked scene has exactly

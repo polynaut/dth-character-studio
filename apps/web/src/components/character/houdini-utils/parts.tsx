@@ -7,9 +7,9 @@
  * the selection, these only render what a run produced.
  */
 import type { ReactNode } from 'react'
-import { AlertTriangle, Loader2, RefreshCw, Undo2 } from 'lucide-react'
+import { Loader2, RefreshCw, Undo2 } from 'lucide-react'
 
-import { Button, Checkbox, InfoPopup, Label } from '@dth/ui'
+import { Button, Checkbox, InfoPopup, Label, Notice, StatusIndicator } from '@dth/ui'
 import type {
   DimOwner,
   MaterialNodeInfo,
@@ -107,9 +107,9 @@ export function GeneralTab({
           Opening the project in Houdini — this takes a moment per file.
         </p>
       ) : scan.error ? (
-        <p className="rounded-md border border-destructive/50 p-3 text-xs text-destructive">
+        <Notice tone="error" size="sm">
           {scan.error}
-        </p>
+        </Notice>
       ) : scan.projects.length === 0 ? (
         // The drawer always HAS a project — it is the card its button was
         // pressed on — so "none linked" would be a false explanation. Nothing
@@ -122,7 +122,7 @@ export function GeneralTab({
           {scan.projects.map((project) => (
             <ProjectCard key={project.hipPath} project={project}>
               {!project.ok ? (
-                <p className="text-xs text-destructive">{project.error}</p>
+                <StatusIndicator tone="error" size="sm" className="flex">{project.error}</StatusIndicator>
               ) : (
                 <ul className="space-y-2.5">
                   {defaultsRowsFor(project, charFolder).map((row) => (
@@ -196,10 +196,9 @@ export function CheckRow({
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-medium">{label}</span>
         {warn ? (
-          <span className="flex shrink-0 items-center gap-1 text-warning">
-            <AlertTriangle className="size-3 shrink-0" />
+          <StatusIndicator tone="warning" size="sm" className="shrink-0">
             {verdict}
-          </span>
+          </StatusIndicator>
         ) : (
           <span className="shrink-0 text-muted-foreground">{verdict}</span>
         )}
@@ -495,7 +494,7 @@ export function PrefillReport({
               </>
             ) : (
               <>
-                <p className="text-destructive">{entry.error}</p>
+                <StatusIndicator tone="error" size="sm" className="flex">{entry.error}</StatusIndicator>
                 <RestoreOffer
                   hipPath={entry.hipPath}
                   backupPath={entry.backupPath}
@@ -551,7 +550,7 @@ export function RefreshReport({
               </p>
             ) : (
               <>
-                <p className="text-destructive">{entry.error}</p>
+                <StatusIndicator tone="error" size="sm" className="flex">{entry.error}</StatusIndicator>
                 {entry.availableTools.length > 0 && (
                   <p className="text-muted-foreground">
                     On the DazToHue shelf hython could see: {entry.availableTools.join(', ')}.
@@ -619,20 +618,17 @@ export function RepathReport({
                   </p>
                 ))}
                 {entry.foreign.length > 0 && (
-                  <p className="flex items-start gap-1 text-warning">
-                    <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                    <span>
-                      {entry.foreign.length} path{entry.foreign.length === 1 ? '' : 's'} stay
+                  <StatusIndicator tone="warning" size="sm" className="flex">
+                    {entry.foreign.length} path{entry.foreign.length === 1 ? '' : 's'} stay
                       absolute — outside your Daz library and this character&apos;s folders:{' '}
                       {entry.foreign.slice(0, 3).join(', ')}
                       {entry.foreign.length > 3 ? ` (+${entry.foreign.length - 3} more)` : ''}
-                    </span>
-                  </p>
+                  </StatusIndicator>
                 )}
               </>
             ) : (
               <>
-                <p className="text-destructive">{entry.error}</p>
+                <StatusIndicator tone="error" size="sm" className="flex">{entry.error}</StatusIndicator>
                 <RestoreOffer
                   hipPath={entry.hipPath}
                   backupPath={entry.backupPath}
@@ -689,7 +685,7 @@ export function DefaultsReport({
               </div>
             ) : (
               <>
-                <p className="text-destructive">{entry.error}</p>
+                <StatusIndicator tone="error" size="sm" className="flex">{entry.error}</StatusIndicator>
                 <RestoreOffer
                   hipPath={entry.hipPath}
                   backupPath={entry.backupPath}
@@ -753,17 +749,14 @@ export function MergePreview({
               </p>
             )}
             {entry.plan.unclaimed.length > 0 && (
-              <p className="flex items-start gap-1 text-warning">
-                <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                <span>
-                  {entry.plan.unclaimed.length} surface
+              <StatusIndicator tone="warning" size="sm" className="flex">
+                {entry.plan.unclaimed.length} surface
                   {entry.plan.unclaimed.length === 1 ? '' : 's'} the copied materials claim exist
                   on no slot here: {entry.plan.unclaimed.map(surfaceLabel).join(', ')}.{' '}
                   {entry.plan.evicted.length === 0 && entry.plan.trimmed.length === 0
                     ? 'Nothing at all matched — check both nodes are the same figure.'
                     : 'Normal if the source wears something this character does not.'}
-                </span>
-              </p>
+              </StatusIndicator>
             )}
           </li>
         ))}
@@ -801,7 +794,11 @@ export function NodePicker({
     )
   }
   if (scan.error) {
-    return <p className="rounded-md border border-destructive/50 p-3 text-xs text-destructive">{scan.error}</p>
+    return (
+      <Notice tone="error" size="sm">
+        {scan.error}
+      </Notice>
+    )
   }
   if (scan.projects.length === 0) {
     return (
@@ -815,7 +812,7 @@ export function NodePicker({
       {scan.projects.map((project) => (
         <ProjectCard key={project.hipPath} project={project}>
           {!project.ok ? (
-            <p className="text-xs text-destructive">{project.error}</p>
+            <StatusIndicator tone="error" size="sm" className="flex">{project.error}</StatusIndicator>
           ) : project.nodes.filter((n) => n.nodeType === kind).length === 0 ? (
             <p className="text-xs text-muted-foreground">
               No DazToHue {kind} nodes in this project.
@@ -985,16 +982,13 @@ export function TransferReport({
         </p>
       )}
       {report.foreignPaths.length > 0 && (
-        <p className="mb-2 flex items-start gap-1 text-xs text-warning">
-          <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-          <span>
-            {report.foreignPaths.length} texture
+        <StatusIndicator tone="warning" size="sm" className="flex mb-2">
+          {report.foreignPaths.length} texture
             {report.foreignPaths.length === 1 ? '' : 's'} live outside your Daz library and stay
             absolute — the copy is only as movable as those paths:{' '}
             {report.foreignPaths.slice(0, 3).join(', ')}
             {report.foreignPaths.length > 3 ? ` (+${report.foreignPaths.length - 3} more)` : ''}
-          </span>
-        </p>
+        </StatusIndicator>
       )}
       <ul className="space-y-2 text-xs">
         {report.targets.map((target, index) => (
@@ -1026,7 +1020,7 @@ export function TransferReport({
               </>
             ) : (
               <>
-                <p className="text-destructive">{target.error}</p>
+                <StatusIndicator tone="error" size="sm" className="flex">{target.error}</StatusIndicator>
                 {offerAt.get(target.hipPath) === index && (
                   <RestoreOffer
                     hipPath={target.hipPath}
@@ -1037,44 +1031,34 @@ export function TransferReport({
               </>
             )}
             {target.unclaimedSurfaces.length > 0 && (
-              <p className="flex items-start gap-1 text-warning">
-                <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                <span>
-                  {target.unclaimedSurfaces.length} surface
+              <StatusIndicator tone="warning" size="sm" className="flex">
+                {target.unclaimedSurfaces.length} surface
                   {target.unclaimedSurfaces.length === 1 ? '' : 's'} the copied materials claim
                   exist on no slot here:{' '}
                   {target.unclaimedSurfaces.map(surfaceLabel).join(', ')} — normal if the source
                   wears something this character does not, but a whole set means the two nodes
                   describe different figures.
-                </span>
-              </p>
+              </StatusIndicator>
             )}
             {target.missingMaterials.length > 0 && (
-              <p className="flex items-start gap-1 text-warning">
-                <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                <span>
-                  Set up first: this node still has no material named{' '}
+              <StatusIndicator tone="warning" size="sm" className="flex">
+                Set up first: this node still has no material named{' '}
                   {target.missingMaterials.map((m) => `"${m}"`).join(', ')} — add a matching slot
                   in the Materials tab (or include Material slots above), or those bakers produce
                   no texture.
-                </span>
-              </p>
+              </StatusIndicator>
             )}
             {target.missingUvSources.length > 0 && (
-              <p className="flex items-start gap-1 text-warning">
-                <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                <span>
-                  Set up first: these bakers read {target.missingUvSources.join(', ')}, which only
+              <StatusIndicator tone="warning" size="sm" className="flex">
+                Set up first: these bakers read {target.missingUvSources.join(', ')}, which only
                   a UV channel produces — tick UV channels, or build the same channel at the
                   target.
-                </span>
-              </p>
+              </StatusIndicator>
             )}
             {target.missingGroups.length > 0 && (
-              <p className="flex items-start gap-1 text-warning">
-                <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                <span>Groups not found on the target geometry: {target.missingGroups.join(', ')}</span>
-              </p>
+              <StatusIndicator tone="warning" size="sm" className="flex">
+                Groups not found on the target geometry: {target.missingGroups.join(', ')}
+              </StatusIndicator>
             )}
           </li>
         ))}

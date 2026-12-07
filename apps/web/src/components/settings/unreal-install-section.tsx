@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 
-import { Button, InfoPopup, PathChip, useRefetchOnFocus } from '@dth/ui'
+import { Button, InfoPopup, PathChip, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
 import { detectUnrealEngines } from '#/lib/rom/api.ts'
 import { displayPath } from '#/lib/path.ts'
 import unrealLogo from '#/assets/unreal-logo.svg'
@@ -102,10 +102,9 @@ export function UnrealInstallSection() {
                 <div className="font-medium">{install.name}</div>
                 <PathChip path={displayPath(install.path)} />
                 {!install.exists && (
-                  <p className="mt-1 flex items-center gap-1 text-xs text-warning">
-                    <AlertTriangle className="size-3 shrink-0" /> folder not found — the launcher
+                  <StatusIndicator tone="warning" size="sm" className="flex mt-1"> folder not found — the launcher
                     still registers this version, but its plugin builds cannot be matched
-                  </p>
+                  </StatusIndicator>
                 )}
               </div>
             </li>

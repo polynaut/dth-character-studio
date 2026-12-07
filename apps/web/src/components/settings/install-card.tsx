@@ -1,7 +1,7 @@
-import { AlertTriangle, Check } from 'lucide-react'
+import { Check } from 'lucide-react'
 
 import type { ReactNode } from 'react'
-import { Pressable } from '@dth/ui'
+import { Pressable, StatusIndicator } from '@dth/ui'
 
 /**
  * One detected application install, offered for activation.
@@ -108,15 +108,13 @@ export function InstallCard({
           {path}
         </span>
         {!exists && (
-          <span className="mt-1 flex items-center gap-1 text-xs text-warning">
-            <AlertTriangle className="size-3 shrink-0" /> folder not found
-          </span>
+          <StatusIndicator tone="warning" size="sm" className="mt-1"> folder not found
+          </StatusIndicator>
         )}
         {exists && warning ? (
-          <span className="mt-1 flex items-start gap-1 text-xs text-warning">
-            <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-            <span>{warning}</span>
-          </span>
+          <StatusIndicator tone="warning" size="sm" className="mt-1">
+            {warning}
+          </StatusIndicator>
         ) : null}
       </span>
     </Pressable>

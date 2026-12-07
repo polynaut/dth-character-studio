@@ -2,7 +2,7 @@
 
 The kit: primitives and presentational components every screen is built from. The catalog is the design system site in `apps/web/design-system` (`pnpm design-system`, http://localhost:4334).
 
-The audit (`pnpm audit:design-system`, or the site's Audit page) scans product code for palette colours, colour literals, raw controls and one-off durations. It is at zero; keep it there. Nothing in CI enforces that yet. Zero drift is not the whole rework: hand-built status boxes still wait to become `Notice` and `StatusIndicator`, and many click targets are `Pressable` where a `Button` variant may fit.
+The audit (`pnpm audit:design-system`, or the site's Audit page) scans product code for palette colours, colour literals, raw controls and one-off durations. It is at zero; keep it there. Nothing in CI enforces that yet. Zero drift is not the whole rework: many click targets are `Pressable` where a `Button` variant may fit, and a few status texts stay hand-built on purpose (the ROM run report, status words inside a sentence, list items).
 
 ## Tokens
 
@@ -47,7 +47,8 @@ In a modal footer, Cancel is the first child of the right-aligned row, left of t
 
 ## Which status display
 
-- `StatusIndicator`: an inline line, a tone-coloured icon and text.
+- `StatusIndicator`: an inline line, a tone-coloured icon and text. `size="sm"` in dense panels (where the surrounding text is `text-xs`). It is inline; pass `className="flex"` where it replaces a paragraph, plus margins. No hand-built `<p className="text-destructive">`.
+- An error with a Retry button is a `Notice` with an `action`, not a status line.
 - `Notice`: a tinted callout that needs reading or has an action.
 - `ToolCard`'s `attention` state is colour-only. Pair it with a `StatusIndicator` or `Notice` that says what needs attention.
 

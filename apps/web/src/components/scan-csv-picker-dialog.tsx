@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { ChevronDown, ChevronRight, FileText, FolderOpen, Loader2 } from 'lucide-react'
 
-import { Button, Modal, PathChip, Pressable } from '@dth/ui'
+import { Button, Modal, PathChip, Pressable, StatusIndicator } from '@dth/ui'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import {
   MultipleDazInstancesError,
@@ -247,7 +247,7 @@ export function ScanCsvPickerDialog({
             forceLabel="Scan anyway — I know this scene is right"
           />
         )}
-        {scanError && <p className="mt-2 text-sm text-destructive">{scanError}</p>}
+        {scanError && <StatusIndicator tone="error" className="flex mt-2">{scanError}</StatusIndicator>}
         {run ? (
           <div className="mt-2 rounded-md border border-dashed p-2">
             <p className="flex items-center gap-2 text-xs text-muted-foreground">

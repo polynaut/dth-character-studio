@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, cn } from '@dth/ui'
+import { Button, cn, InfoPopup, Notice } from '@dth/ui'
 import { ensureNetworkDrives, fetchKnownDrives, forgetNetworkDrive, uncForPath } from '#/lib/rom/api.ts'
 
 /**
@@ -83,12 +83,18 @@ export function NetworkDrivesSection() {
       </h2>
       <div className="space-y-3">
         {loadError && (
-          <div className="flex items-center gap-2 text-sm text-destructive">
-            <span>Couldn&apos;t read the network drives: {loadError}</span>
-            <Button variant="outline" size="xs" className="shrink-0" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
+          <Notice
+            tone="error"
+            size="sm"
+            title="Couldn't read the network drives"
+            action={
+              <Button variant="outline" size="xs" onClick={() => void load()}>
+                Retry
+              </Button>
+            }
+          >
+            {loadError}
+          </Notice>
         )}
         <ul className="space-y-2 text-sm">
           {drives.map((d) => (

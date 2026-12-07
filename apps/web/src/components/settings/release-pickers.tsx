@@ -1,4 +1,4 @@
-import { Label, Notice, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dth/ui'
+import { Label, Notice, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StatusIndicator } from '@dth/ui'
 
 import type { DthReleaseInfo } from '#/lib/rom/api.ts'
 
@@ -31,7 +31,7 @@ export function ReleasePicker({
     return <p className="mt-2 text-xs text-muted-foreground">Looking for DTH releases…</p>
   }
   if (releases.error) {
-    return <p className="mt-2 text-sm text-destructive">{releases.error}</p>
+    return <StatusIndicator tone="error" className="flex mt-2">{releases.error}</StatusIndicator>
   }
   if (releases.mode === 'single') {
     return (

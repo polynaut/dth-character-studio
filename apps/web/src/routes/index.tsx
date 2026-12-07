@@ -9,6 +9,7 @@ import {
   pathChipClass,
   Pressable,
   SidePanel,
+  StatusIndicator,
   tallPathChipClass,
 } from '@dth/ui'
 import { HeaderNav } from '#/components/header-nav.tsx'
@@ -286,7 +287,7 @@ function HomePage() {
               </Button>
             </div>
           )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <StatusIndicator tone="error" className="flex">{error}</StatusIndicator>}
         </div>
       </SidePanel>
     </main>

@@ -6,6 +6,7 @@ import {
   Label,
   Modal,
   PathChip,
+  StatusIndicator,
   Switch,
   tallPathChipClass,
 } from '@dth/ui'
@@ -114,7 +115,7 @@ export function SceneCopyDialog({
           <span className="text-sm">Delete original after copying</span>
         </div>
         {extra}
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {error ? <StatusIndicator tone="error" className="flex">{error}</StatusIndicator> : null}
         <div className="flex justify-end gap-2">
           <Button variant="outline" disabled={busy} onClick={onClose}>
             Cancel

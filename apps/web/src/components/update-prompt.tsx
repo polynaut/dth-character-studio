@@ -10,7 +10,7 @@ import {
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
 
-import { Button, closeFloatingLayers } from '@dth/ui'
+import { Button, closeFloatingLayers, StatusIndicator } from '@dth/ui'
 import { openExternal } from '#/lib/desktop.ts'
 import {
   clearUpdatePrompt,
@@ -175,7 +175,7 @@ function UpdatePromptDialog({ req, onClose }: { req: UpdatePromptRequest; onClos
             </ul>
           </div>
         ) : null}
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {error ? <StatusIndicator tone="error" className="flex">{error}</StatusIndicator> : null}
         <div className="flex justify-end gap-2">
           {/* One button, two meanings: dismiss while idle, HIDE while busy —
               the download keeps running and its outcome arrives as a toast. */}

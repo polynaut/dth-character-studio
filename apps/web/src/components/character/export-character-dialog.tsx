@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { Button, Modal, Notice, Switch } from '@dth/ui'
+import { Button, Modal, Notice, StatusIndicator, Switch } from '@dth/ui'
 
 /**
  * The Export operation's dialog: what always travels (the character folder —
@@ -76,7 +76,7 @@ export function ExportCharacterDialog({
           </p>
         </div>
       </div>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <StatusIndicator tone="error" className="flex">{error}</StatusIndicator> : null}
       <div className="flex justify-end gap-2">
         <Button variant="outline" disabled={busy} onClick={onClose}>
           Cancel

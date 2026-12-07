@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react'
-import { AlertTriangle, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, useRefetchOnFocus } from '@dth/ui'
+import { Button, InfoPopup, Notice, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
 import {
   clearExporterJobFiles,
   ExporterJobFilesChangedError,
@@ -236,17 +236,18 @@ export function HousekeepingSection() {
         </div>
 
         {jobFilesError && (
-          <div className="flex items-center gap-2 text-sm text-destructive">
-            <span>Couldn&apos;t read the job file: {jobFilesError}</span>
-            <Button
-              variant="outline"
-              size="xs"
-              className="shrink-0"
-              onClick={() => void loadJobFiles()}
-            >
-              Retry
-            </Button>
-          </div>
+          <Notice
+            tone="error"
+            size="sm"
+            title="Couldn't read the job file"
+            action={
+              <Button variant="outline" size="xs" onClick={() => void loadJobFiles()}>
+                Retry
+              </Button>
+            }
+          >
+            {jobFilesError}
+          </Notice>
         )}
 
         {!jobFilesError && jobFiles.length === 0 && (
@@ -266,14 +267,11 @@ export function HousekeepingSection() {
               ))}
             </ul>
             {jobFiles.some((file) => file.mayBeLive) && (
-              <p className="flex items-start gap-2 text-sm text-warning">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                <span>
-                  Daz Studio may be working through this batch right now — deleting it strands
+              <StatusIndicator tone="warning" className="flex">
+                Daz Studio may be working through this batch right now — deleting it strands
                   that run (it keeps going in Daz, but nothing will ever report how it ended).
                   Check whether Daz is running before you clear it.
-                </span>
-              </p>
+              </StatusIndicator>
             )}
             <div className="flex flex-wrap items-center gap-2">
               {confirmSig ? (

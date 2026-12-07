@@ -8,6 +8,7 @@ import {
   Input,
   PathChip,
   Pressable,
+  StatusIndicator,
   Switch,
   tallPathChipClass,
   Textarea,
@@ -242,7 +243,7 @@ export function AssetForm({
           </div>
         </>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <StatusIndicator tone="error" className="flex">{error}</StatusIndicator>}
     </div>
   )
 }
