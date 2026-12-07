@@ -31,6 +31,37 @@ export function registerOpenEditor(editor: OpenEditor): () => void {
   }
 }
 
+/** The mounted editor of ANY character of this project, or null — for a
+ *  change that moves every character folder under the open page. */
+export function openEditorIn(projectId: string): OpenEditor | null {
+  if (!current) return null
+  return normalizePathLower(current.projectId) === normalizePathLower(projectId) ? current : null
+}
+
+// The DTH Export run this window's character page is supervising, if any. The
+// page keeps that in component state; this mirror exists so a tool can refuse
+// what the page itself refuses mid-run (a rename or a delete would remove the
+// very files the run is writing). It knows only about a run THIS window owns.
+let exportRun: { projectId: string; characterId: string } | null = null
+
+/** Called by the character page while a run is on screen; returns the clear. */
+export function markExportRun(projectId: string, characterId: string): () => void {
+  const mark = { projectId, characterId }
+  exportRun = mark
+  return () => {
+    if (exportRun === mark) exportRun = null
+  }
+}
+
+/** Whether this window is supervising an export run of this character. */
+export function exportRunningFor(projectId: string, characterId: string): boolean {
+  return (
+    exportRun !== null &&
+    exportRun.characterId === characterId &&
+    normalizePathLower(exportRun.projectId) === normalizePathLower(projectId)
+  )
+}
+
 /** The mounted editor showing this character, or null. */
 export function openEditorFor(projectId: string, characterId: string): OpenEditor | null {
   if (!current || current.characterId !== characterId) return null

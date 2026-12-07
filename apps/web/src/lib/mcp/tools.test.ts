@@ -23,11 +23,16 @@ const api = vi.hoisted(() => ({
   generateCharacterFiles: vi.fn(),
   resolvePresetFrames: vi.fn(),
   openProject: vi.fn(),
+  fetchCharacterRenameImpact: vi.fn(),
+  applyCharacterRenameCleanup: vi.fn(),
+  deleteCharacter: vi.fn(),
+  saveProjectSettings: vi.fn(),
+  renameProject: vi.fn(),
 }))
 vi.mock('#/lib/rom/api.ts', () => api)
 
 const { callTool, listTools, mergePatch, UnknownToolError } = await import('./tools.ts')
-const { registerOpenEditor } = await import('./open-editor.ts')
+const { markExportRun, registerOpenEditor } = await import('./open-editor.ts')
 
 const PROJECT = 'D:/Work/Lara'
 
@@ -78,6 +83,10 @@ describe('listTools', () => {
       'get_export_status',
       'create_character',
       'update_character',
+      'rename_character',
+      'delete_character',
+      'update_project_settings',
+      'rename_project',
       'generate_character_files',
       'open_project',
       'show_character',
@@ -332,6 +341,208 @@ describe('update_character', () => {
       saved: true,
       generation: { error: 'Daz library is offline' },
     })
+  })
+})
+
+const PROJECT_INFO = {
+  path: PROJECT,
+  name: 'Lara',
+  dazSubdir: 'daz3d',
+  houdiniSubdir: 'houdini',
+  exportSubdir: 'export',
+  createHoudiniSubdir: true,
+  assetsEnabled: false,
+  dazProductsEnabled: false,
+  charactersSubdir: '',
+  houdiniPathStyle: 'hip',
+}
+
+const NO_IMPACT = {
+  folderAbs: `${PROJECT}/Lara`,
+  targets: [],
+  wipes: false,
+  houdiniProjects: [],
+  houdiniBlocked: '',
+}
+
+describe('rename_character', () => {
+  beforeEach(() => {
+    api.fetchCharacter.mockResolvedValue(character())
+    api.saveCharacter.mockImplementation(async ({ data }) => data.character)
+  })
+
+  it('saves the new name and generates with the old one for cleanup', async () => {
+    api.fetchCharacterRenameImpact.mockResolvedValue(NO_IMPACT)
+    const result = await call('rename_character', {
+      project: PROJECT,
+      character: 'lara-1',
+      newName: ' Kira ',
+    })
+    expect(result.json.renamed).toBe(true)
+    expect(api.saveCharacter.mock.calls[0][0].data.character.name).toBe('Kira')
+    expect(api.generateCharacterFiles).toHaveBeenCalledWith({
+      data: { projectId: PROJECT, id: 'lara-1', previousName: 'Lara' },
+    })
+    // Nothing to clear and nothing to repoint: the cleanup is not run at all.
+    expect(api.applyCharacterRenameCleanup).not.toHaveBeenCalled()
+  })
+
+  it('refuses to delete export files until told to, and names them', async () => {
+    api.fetchCharacterRenameImpact.mockResolvedValue({
+      ...NO_IMPACT,
+      wipes: true,
+      targets: [{ path: `${PROJECT}/Lara/export`, kind: 'final', files: 12, bytes: 3400 }],
+    })
+    const args = { project: PROJECT, character: 'lara-1', newName: 'Kira' }
+    const refused = await call('rename_character', args)
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toContain(`${PROJECT}/Lara/export: 12 files`)
+    expect(api.saveCharacter).not.toHaveBeenCalled()
+
+    api.applyCharacterRenameCleanup.mockResolvedValue({
+      wiped: [],
+      houdiniUpdated: [],
+      referencesUpdated: 0,
+      namesUpdated: 0,
+      warnings: [],
+    })
+    const done = await call('rename_character', { ...args, confirmClearExports: true })
+    expect(done.json.renamed).toBe(true)
+    expect(api.applyCharacterRenameCleanup).toHaveBeenCalledWith({
+      data: {
+        projectId: PROJECT,
+        id: 'lara-1',
+        previousName: 'Lara',
+        previousFolder: `${PROJECT}/Lara`,
+      },
+    })
+  })
+
+  it('is a no-op for the name the character already has', async () => {
+    const result = await call('rename_character', {
+      project: PROJECT,
+      character: 'lara-1',
+      newName: 'Lara',
+    })
+    expect(result.json.renamed).toBe(false)
+    expect(api.fetchCharacterRenameImpact).not.toHaveBeenCalled()
+  })
+
+  it('refuses while this window supervises an export run of the character', async () => {
+    const clear = markExportRun(PROJECT, 'lara-1')
+    const result = await call('rename_character', {
+      project: PROJECT,
+      character: 'lara-1',
+      newName: 'Kira',
+    })
+    clear()
+    expect(result.isError).toBe(true)
+    expect(result.text).toMatch(/run of this character is in progress/)
+    expect(api.saveCharacter).not.toHaveBeenCalled()
+  })
+})
+
+describe('delete_character', () => {
+  beforeEach(() => api.fetchCharacter.mockResolvedValue(character()))
+
+  it('needs confirm: true', async () => {
+    const result = await call('delete_character', { project: PROJECT, character: 'lara-1' })
+    expect(result.isError).toBe(true)
+    expect(api.deleteCharacter).not.toHaveBeenCalled()
+  })
+
+  it("keeps the user's scenes and Houdini projects unless told otherwise", async () => {
+    await call('delete_character', { project: PROJECT, character: 'lara-1', confirm: true })
+    expect(api.deleteCharacter).toHaveBeenCalledWith({
+      data: { projectId: PROJECT, id: 'lara-1', keepDaz: true, keepHoudini: true },
+    })
+  })
+
+  it('leaves the open page before deleting, and refuses a dirty one', async () => {
+    const order: Array<string> = []
+    api.deleteCharacter.mockImplementation(async () => void order.push('delete'))
+    const ctx = context({ navigate: vi.fn(async () => void order.push('navigate')) })
+    let busy = true
+    const unregister = registerOpenEditor({
+      projectId: PROJECT,
+      characterId: 'lara-1',
+      isBusy: () => busy,
+      adopt: vi.fn(),
+    })
+    const args = { project: PROJECT, character: 'lara-1', confirm: true }
+    expect((await call('delete_character', args, ctx)).isError).toBe(true)
+    expect(order).toEqual([])
+    busy = false
+    await call('delete_character', args, ctx)
+    unregister()
+    expect(order).toEqual(['navigate', 'delete'])
+  })
+})
+
+describe('update_project_settings', () => {
+  beforeEach(() => {
+    api.fetchProject.mockResolvedValue(PROJECT_INFO)
+    api.saveProjectSettings.mockImplementation(async ({ data }) => data)
+  })
+
+  it('changes only the fields given', async () => {
+    await call('update_project_settings', { project: PROJECT, settings: { assetsEnabled: true } })
+    expect(api.saveProjectSettings).toHaveBeenCalledWith({
+      data: {
+        projectId: PROJECT,
+        dazSubdir: 'daz3d',
+        houdiniSubdir: 'houdini',
+        exportSubdir: 'export',
+        createHoudiniSubdir: true,
+        assetsEnabled: true,
+        dazProductsEnabled: false,
+        charactersSubdir: '',
+        houdiniPathStyle: 'hip',
+      },
+    })
+  })
+
+  it('refuses an unknown setting instead of dropping it', async () => {
+    const result = await call('update_project_settings', {
+      project: PROJECT,
+      settings: { name: 'Other' },
+    })
+    expect(result.isError).toBe(true)
+    expect(api.saveProjectSettings).not.toHaveBeenCalled()
+  })
+
+  it('moves the characters folder only with confirmMoveCharacters', async () => {
+    const args = { project: PROJECT, settings: { charactersSubdir: 'assets/characters' } }
+    const refused = await call('update_project_settings', args)
+    expect(refused.isError).toBe(true)
+    expect(api.saveProjectSettings).not.toHaveBeenCalled()
+    const done = await call('update_project_settings', { ...args, confirmMoveCharacters: true })
+    expect(done.json.movedCharacters).toBe(true)
+  })
+
+  it('does not ask for the confirmation when the folder stays where it is', async () => {
+    const result = await call('update_project_settings', {
+      project: PROJECT,
+      settings: { charactersSubdir: '', dazSubdir: 'scenes' },
+    })
+    expect(result.json.movedCharacters).toBe(false)
+  })
+})
+
+describe('rename_project', () => {
+  it('reports a rename whose scripts folder could not follow as done, with the warning', async () => {
+    api.renameProject.mockRejectedValue(new Error('scripts folder is locked'))
+    api.fetchProject.mockResolvedValue({ ...PROJECT_INFO, name: 'Kira' })
+    const result = await call('rename_project', { project: PROJECT, newName: 'Kira' })
+    expect(result.json.warning).toBe('scripts folder is locked')
+  })
+
+  it('fails when the name did not change on disk', async () => {
+    api.renameProject.mockRejectedValue(new Error('folder not reachable'))
+    api.fetchProject.mockResolvedValue(PROJECT_INFO)
+    const result = await call('rename_project', { project: PROJECT, newName: 'Kira' })
+    expect(result.isError).toBe(true)
+    expect(result.text).toContain('folder not reachable')
   })
 })
 

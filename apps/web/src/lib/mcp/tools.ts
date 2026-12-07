@@ -13,7 +13,7 @@ import {
 import * as api from '#/lib/rom/api.ts'
 import { characterSaveBlocker, saveBlockerMessage } from '#/lib/character-save-blockers.ts'
 import { dirOf, normalizePath, normalizePathLower } from '#/lib/path.ts'
-import { openEditorFor } from './open-editor.ts'
+import { exportRunningFor, openEditorFor, openEditorIn } from './open-editor.ts'
 
 import type { Character } from '@dth/rom'
 
@@ -91,6 +91,13 @@ function projectDir(project: string): string {
   return path.toLowerCase().endsWith('.dcsp') ? dirOf(path) : path
 }
 
+/** The project's record, or a failure an agent can act on. */
+async function requireProject(projectId: string) {
+  const info = await api.fetchProject({ data: { projectId } })
+  if (!info) throw new Error(`No project at “${projectId}” — pass the folder holding the .dcsp file.`)
+  return info
+}
+
 /** Resolve a character reference (id, else exact name) to its definition. */
 async function resolveCharacter(project: string, ref: string): Promise<Character> {
   const projectId = projectDir(project)
@@ -142,8 +149,13 @@ export function mergePatch(target: unknown, patch: unknown): unknown {
 }
 
 /** Save + regenerate, the way the editor's Save button does, and report it. */
-async function generateReport(projectId: string, id: string, includeContent: boolean) {
-  const result = await api.generateCharacterFiles({ data: { projectId, id } })
+async function generateReport(
+  projectId: string,
+  id: string,
+  includeContent: boolean,
+  previousName?: string,
+) {
+  const result = await api.generateCharacterFiles({ data: { projectId, id, previousName } })
   return {
     outDir: result.outDir,
     scriptsDir: result.scriptsDir,
@@ -340,7 +352,7 @@ const TOOLS: Array<Tool> = [
     name: 'update_character',
     title: 'Update character',
     description:
-      "Change a character's definition and regenerate its Daz scripts and PoseAsset CSV — the editor's Save, from outside. `patch` is a JSON Merge Patch (RFC 7386) against the document get_character returns: objects merge, `null` removes a key, and an ARRAY REPLACES the whole array — to change one pose, send its section's complete `groups` array. The result is validated exactly like a Save in the app and refused with the reason when invalid. Refused while the character is open in the app with unsaved edits. Cannot rename (`name`) or re-key (`id`) a character — a rename moves folders and exports, do it in the app.",
+      "Change a character's definition and regenerate its Daz scripts and PoseAsset CSV — the editor's Save, from outside. `patch` is a JSON Merge Patch (RFC 7386) against the document get_character returns: objects merge, `null` removes a key, and an ARRAY REPLACES the whole array — to change one pose, send its section's complete `groups` array. The result is validated exactly like a Save in the app and refused with the reason when invalid. Refused while the character is open in the app with unsaved edits. Cannot rename (`name`) or re-key (`id`) a character — use rename_character.",
     input: scope.extend({
       patch: z
         .record(z.string(), z.unknown())
@@ -354,7 +366,7 @@ const TOOLS: Array<Tool> = [
         if (locked in patch && patch[locked] !== current[locked]) {
           throw new Error(
             locked === 'name'
-              ? 'Renaming is not available here — it moves the character folder and its exports. Rename it in the app.'
+              ? 'A rename moves the character folder and clears its exports — use rename_character.'
               : `“${locked}” cannot be changed.`,
           )
         }
@@ -390,6 +402,235 @@ const TOOLS: Array<Tool> = [
       }
       context.invalidate()
       return { saved: true, character: summary(saved), generation }
+    },
+  }),
+
+  tool({
+    name: 'rename_character',
+    title: 'Rename character',
+    description:
+      "Rename a character — the title rename of the app. Moves its folder, renames its generated scripts, and then deals with what the OLD name still owns: its export sets are DELETED (they name the character inside and cannot be renamed; re-export afterwards) and its linked Houdini projects are repointed to the new name. When there are export files to lose the call is refused with what they are, until repeated with `confirmClearExports: true`. Refused while the character has unsaved edits in the app or an export run in progress. Repointing runs Houdini once per linked project and can take a minute.",
+    input: scope.extend({
+      newName: z.string().trim().min(1),
+      confirmClearExports: z
+        .boolean()
+        .default(false)
+        .describe('Accept that the export files of the old name are deleted.'),
+    }),
+    annotations: { destructiveHint: true },
+    run: async ({ project, character, newName, confirmClearExports }, context) => {
+      const projectId = projectDir(project)
+      const current = await resolveCharacter(project, character)
+      if (newName === current.name) return { renamed: false, character: summary(current) }
+      if (exportRunningFor(projectId, current.id)) {
+        throw new Error(
+          'A DTH Export run of this character is in progress — rename it once the run has finished.',
+        )
+      }
+      const editor = openEditorFor(projectId, current.id)
+      if (editor?.isBusy()) {
+        throw new Error(
+          `“${current.name}” is open in the app with unsaved changes (or a save in progress). Save or discard them there first.`,
+        )
+      }
+      // Read what the rename costs while the old name's files are still where
+      // this can find them — the same order the app's dialog keeps.
+      const impact = await api.fetchCharacterRenameImpact({ data: { projectId, id: current.id } })
+      if (impact.wipes && !confirmClearExports) {
+        const lost = impact.targets
+          .filter((target) => target.files > 0)
+          .map((target) => `- ${target.path}: ${target.files} files, ${target.bytes} bytes`)
+        throw new Error(
+          [
+            `Renaming “${current.name}” deletes its exported files (they carry the old name inside and are not renamed):`,
+            ...lost,
+            impact.houdiniBlocked
+              ? `Its Houdini projects can NOT be repointed: ${impact.houdiniBlocked}`
+              : '',
+            'Repeat the call with confirmClearExports: true to go ahead.',
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        )
+      }
+      const parsed = characterSchema.safeParse({ ...current, name: newName })
+      if (!parsed.success) {
+        throw new Error(`That name is not valid:\n${z.prettifyError(parsed.error)}`)
+      }
+      const saved = await api.saveCharacter({ data: { projectId, character: parsed.data } })
+      editor?.adopt(saved)
+      let generation: Awaited<ReturnType<typeof generateReport>> | { error: string }
+      try {
+        generation = await generateReport(projectId, saved.id, false, current.name)
+      } catch (e) {
+        generation = { error: e instanceof Error ? e.message : String(e) }
+      }
+      // The rename is on disk; nothing below can fail it. Each problem comes
+      // back as a warning naming its own manual fallback.
+      let cleanup: Awaited<ReturnType<typeof api.applyCharacterRenameCleanup>> | { error: string }
+      const repointing = impact.houdiniProjects.length > 0 && !impact.houdiniBlocked
+      if (impact.wipes || repointing) {
+        try {
+          cleanup = await api.applyCharacterRenameCleanup({
+            data: {
+              projectId,
+              id: saved.id,
+              previousName: current.name,
+              previousFolder: impact.folderAbs,
+            },
+          })
+        } catch (e) {
+          cleanup = { error: e instanceof Error ? e.message : String(e) }
+        }
+      } else {
+        cleanup = { wiped: [], houdiniUpdated: [], referencesUpdated: 0, namesUpdated: 0, warnings: [] }
+      }
+      context.invalidate()
+      return {
+        renamed: true,
+        previousName: current.name,
+        character: summary(saved),
+        generation,
+        cleanup,
+        ...(impact.houdiniBlocked && impact.houdiniProjects.length > 0
+          ? { houdiniNotRepointed: impact.houdiniBlocked }
+          : {}),
+      }
+    },
+  }),
+
+  tool({
+    name: 'delete_character',
+    title: 'Delete character',
+    description:
+      "Permanently delete a character: its definition, its folder, its generated scripts and its exports. There is no undo. By default the character's Daz-scenes subfolder and its Houdini subfolder are KEPT (they hold the user's own scenes and .hip projects) — pass `deleteDazScenes` / `deleteHoudiniProjects` to remove them too. Needs `confirm: true`. Refused while the character has unsaved edits in the app or an export run in progress.",
+    input: scope.extend({
+      confirm: z.literal(true).describe('Must be true: the delete cannot be undone.'),
+      deleteDazScenes: z.boolean().default(false),
+      deleteHoudiniProjects: z.boolean().default(false),
+    }),
+    annotations: { destructiveHint: true },
+    run: async ({ project, character, deleteDazScenes, deleteHoudiniProjects }, context) => {
+      const projectId = projectDir(project)
+      const current = await resolveCharacter(project, character)
+      if (exportRunningFor(projectId, current.id)) {
+        throw new Error(
+          'A DTH Export run of this character is in progress — delete it once the run has finished.',
+        )
+      }
+      const editor = openEditorFor(projectId, current.id)
+      if (editor?.isBusy()) {
+        throw new Error(
+          `“${current.name}” is open in the app with unsaved changes (or a save in progress). Save or discard them there first.`,
+        )
+      }
+      // Leave the page BEFORE its character goes: a mounted editor of a deleted
+      // character would re-create it on its next Save.
+      if (editor) await context.navigate({ projectId })
+      await api.deleteCharacter({
+        data: {
+          projectId,
+          id: current.id,
+          keepDaz: !deleteDazScenes,
+          keepHoudini: !deleteHoudiniProjects,
+        },
+      })
+      context.invalidate()
+      return {
+        deleted: summary(current),
+        kept: {
+          dazScenes: !deleteDazScenes,
+          houdiniProjects: !deleteHoudiniProjects,
+        },
+      }
+    },
+  }),
+
+  tool({
+    name: 'update_project_settings',
+    title: 'Update project settings',
+    description:
+      "Change a project's settings (Settings → Project in the app): the subfolder names used inside each character folder (`dazSubdir`, `houdiniSubdir`, `exportSubdir`), `createHoudiniSubdir`, the opt-ins `assetsEnabled` / `dazProductsEnabled`, `houdiniPathStyle`, and `charactersSubdir`. Only the fields given change; list_characters shows the current values. Changing `charactersSubdir` PHYSICALLY MOVES every character folder to the new root and repoints the paths inside them, so it needs `confirmMoveCharacters: true` and is refused while a character of the project has unsaved edits in the app.",
+    input: z.object({
+      project: projectArg,
+      settings: z
+        .object({
+          dazSubdir: z.string(),
+          houdiniSubdir: z.string(),
+          exportSubdir: z.string(),
+          createHoudiniSubdir: z.boolean(),
+          assetsEnabled: z.boolean(),
+          dazProductsEnabled: z.boolean(),
+          charactersSubdir: z.string().describe("'' = directly in the project folder."),
+          houdiniPathStyle: z.enum(['hip', 'absolute']),
+        })
+        .partial()
+        .strict(),
+      confirmMoveCharacters: z.boolean().default(false),
+    }),
+    annotations: { destructiveHint: true, idempotentHint: true },
+    run: async ({ project, settings, confirmMoveCharacters }, context) => {
+      const projectId = projectDir(project)
+      const before = await requireProject(projectId)
+      const moves =
+        settings.charactersSubdir !== undefined &&
+        normalizePath(settings.charactersSubdir) !== normalizePath(before.charactersSubdir)
+      if (moves) {
+        if (!confirmMoveCharacters) {
+          throw new Error(
+            `Changing charactersSubdir from “${before.charactersSubdir}” to “${settings.charactersSubdir}” moves every character folder of the project. Repeat the call with confirmMoveCharacters: true to go ahead.`,
+          )
+        }
+        // An open editor holds paths into the folder that is about to move; its
+        // next Save would write the old ones back.
+        const editor = openEditorIn(projectId)
+        if (editor?.isBusy()) {
+          throw new Error(
+            'A character of this project is open in the app with unsaved changes (or a save in progress). Save or discard them there first.',
+          )
+        }
+        if (editor) await context.navigate({ projectId })
+      }
+      const saved = await api.saveProjectSettings({
+        data: {
+          projectId,
+          dazSubdir: before.dazSubdir,
+          houdiniSubdir: before.houdiniSubdir,
+          exportSubdir: before.exportSubdir,
+          createHoudiniSubdir: before.createHoudiniSubdir,
+          assetsEnabled: before.assetsEnabled,
+          dazProductsEnabled: before.dazProductsEnabled,
+          charactersSubdir: before.charactersSubdir,
+          houdiniPathStyle: before.houdiniPathStyle,
+          ...settings,
+        },
+      })
+      context.invalidate()
+      return { project: saved, movedCharacters: moves }
+    },
+  }),
+
+  tool({
+    name: 'rename_project',
+    title: 'Rename project',
+    description:
+      "Rename a project: its name, its .dcsp file and its folder of generated scripts in the Daz library. The project FOLDER keeps its name and place, so the `project` path stays valid. Returns the new .dcsp path.",
+    input: z.object({ project: projectArg, newName: z.string().trim().min(1) }),
+    annotations: { destructiveHint: true, idempotentHint: true },
+    run: async ({ project, newName }, context) => {
+      const projectId = projectDir(project)
+      let warning = ''
+      try {
+        await api.renameProject({ data: { projectId, name: newName } })
+      } catch (e) {
+        // renameProject throws AFTER a completed rename when only the scripts
+        // folder could not follow — tell the two apart by what is on disk now.
+        warning = e instanceof Error ? e.message : String(e)
+      }
+      const after = await api.fetchProject({ data: { projectId } })
+      if (after?.name !== newName) throw new Error(warning || 'The project was not renamed.')
+      context.invalidate()
+      return { project: after, ...(warning ? { warning } : {}) }
     },
   }),
 
