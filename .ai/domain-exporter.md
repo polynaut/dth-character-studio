@@ -889,7 +889,7 @@ Part of the domain reference — `.ai/domain.md` is the index.
   because no studio-side scene↔hip map exists (it lives inside the `.hip`;
   456.py only exports matching networks, so uninvolved projects no-op).
   Multiple selected projects run SEQUENTIALLY (`startHoudiniQueue` in
-  dth-export.tsx, remaining projects on a ref): the Houdini job/result files
+  `lib/rom/export-run/controller.ts`, remaining projects on a holder): the Houdini job/result files
   are per-character singletons, so two live runs would clobber each other —
   project n+1 starts only when n's watch reports finished (a dead Houdini
   drops the queue; clicking the progress button stops the WATCH and with it
