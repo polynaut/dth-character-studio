@@ -104,4 +104,33 @@ export default defineScreens('Character', [
     },
     height: 760,
   },
+  {
+    id: 'character-files-missing',
+    title: 'Character editor: linked files gone from disk',
+    description: 'The primary Daz scene and the Houdini project were deleted outside the studio: a dashed error box stands where each card was.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp, extraScene: true },
+    tune: (seed) => {
+      delete seed.files[P.scene]
+      delete seed.files[P.houdini]
+    },
+    drive: async () => {
+      await waitFor(() => document.body.textContent?.includes('Primary scene missing'))
+    },
+  },
+  {
+    id: 'character-scenes-folder-missing',
+    title: 'Character editor: Daz scenes folder gone',
+    description: 'The whole scenes folder was renamed or moved outside the studio.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp },
+    tune: (seed) => {
+      for (const path of Object.keys(seed.files)) {
+        if (path.startsWith(`${P.charFolder}/daz3d/`)) delete seed.files[path]
+      }
+    },
+    drive: async () => {
+      await waitFor(() => document.body.textContent?.includes('scenes folder'))
+    },
+  },
 ])

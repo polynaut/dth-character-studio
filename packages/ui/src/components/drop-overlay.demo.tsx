@@ -1,6 +1,6 @@
 import { DropOverlay } from '../index.ts'
 
-export const height = 260
+export const height = 280
 
 export function Page() {
   return (
@@ -14,7 +14,7 @@ export function Page() {
 export function Area() {
   return (
     <div style={{ padding: 32 }}>
-      <div style={{ position: 'relative', maxWidth: 420, padding: 16, border: '1px solid var(--border)', borderRadius: 8 }}>
+      <div style={{ position: 'relative', maxWidth: 420, minHeight: 120, padding: 16, color: 'var(--muted-foreground)', border: '1px solid var(--border)', borderRadius: 8 }}>
         Houdini projects
         <DropOverlay cover="area">Drop a .hip to link it</DropOverlay>
       </div>
