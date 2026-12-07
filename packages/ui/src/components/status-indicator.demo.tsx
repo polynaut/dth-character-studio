@@ -34,3 +34,16 @@ export function Wrapping() {
     </div>
   )
 }
+
+/** Beside other text on a shared baseline, the line's text sits on that baseline. */
+export function InABaselineRow() {
+  return (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: 16, fontSize: 14 }}>
+      <span style={{ fontWeight: 500 }}>DTH Character Studio Runner</span>
+      <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>Plugins/Runner</span>
+      <StatusIndicator tone="warning" size="sm">
+        out of date
+      </StatusIndicator>
+    </div>
+  )
+}

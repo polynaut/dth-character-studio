@@ -53,7 +53,9 @@ export function StatusIndicator({
       )}
     >
       {Icon && <Icon className={cn('shrink-0', sm ? 'size-3.5 mt-px' : 'size-4 mt-0.5')} aria-hidden />}
-      <span className="min-w-0 break-words">{children}</span>
+      {/* self-baseline: in a row aligned on the baseline, the line lends its
+          TEXT baseline to the row, not the bottom edge of the icon. */}
+      <span className="min-w-0 self-baseline break-words">{children}</span>
     </span>
   )
 }

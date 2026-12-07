@@ -1,5 +1,5 @@
 import { defineScreens } from '../../../design-system/screens.ts'
-import { clickByName, waitFor } from '../../../design-system/drive.ts'
+import { clickByName, scrollToText, waitFor } from '../../../design-system/drive.ts'
 
 const ROAMING = 'C:/Users/You/AppData/Roaming'
 const DOCS = 'C:/Users/You/Documents'
@@ -45,6 +45,24 @@ export default defineScreens('Settings', [
       await waitFor(() => document.body.textContent?.includes('Daz Studio install folder'))
       await clickByName(root, /Houdini 22\.0\.368/)
       await waitFor(() => document.body.textContent?.includes('Houdini documents'))
+    },
+  },
+  {
+    id: 'settings-houdini-docs-mismatch',
+    title: 'Settings: Houdini install without its documents folder',
+    description: 'An error line under the manual paths: the install has no matching documents folder.',
+    route: '/settings',
+    tune: (seed) => {
+      const path = `${seed.appDataDir}/settings.json`
+      seed.files[path] = JSON.stringify({
+        ...JSON.parse(seed.files[path] ?? '{}'),
+        houdiniInstallFolder: H22,
+        houdiniDocsFolder: `${DOCS}/houdini20.5`,
+      })
+      seed.files[`${H22}/bin/hython.exe`] = 'hython22'
+    },
+    drive: async (root) => {
+      await scrollToText(root, 'No matching Houdini documents folder')
     },
   },
 ])
