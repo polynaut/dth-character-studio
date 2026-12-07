@@ -141,6 +141,18 @@ export const TRIGGERS = [
     anchor: '**A local smoke result can be a LIE if another checkout holds the port.**',
   },
   {
+    id: 'mcp-window-listen',
+    path: /apps\/web\/src\/lib\/mcp\/bridge\.ts$/,
+    doc: GOTCHAS_DESKTOP,
+    anchor: 'also receives events',
+  },
+  {
+    id: 'mcp-port-release',
+    path: /apps\/desktop\/src\/mcp\.rs$/,
+    doc: GOTCHAS_DESKTOP,
+    anchor: 'does not free its port before the drop',
+  },
+  {
     id: 'smoke-mock-mtime',
     path: /apps\/web\/smoke\/(tauri-mock|fixtures)\.ts$/,
     doc: GOTCHAS_WEB,

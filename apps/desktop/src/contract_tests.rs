@@ -31,6 +31,11 @@ fn pose_asset_frames_matches_the_shared_fixture() {
 }
 
 #[test]
+fn mcp_status_matches_the_shared_fixture() {
+    round_trip::<crate::mcp::McpStatus>(include_str!("../../../contracts/mcp-status.json"));
+}
+
+#[test]
 fn houdini_installs_matches_the_shared_fixture() {
     round_trip::<Vec<crate::houdini_install::HoudiniInstall>>(include_str!(
         "../../../contracts/houdini-installs.json"

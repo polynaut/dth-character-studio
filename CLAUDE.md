@@ -95,7 +95,8 @@ Native access lives in the **`lib/` layer**, not in routes/components: primarily
 **`apps/web/src/lib/rom/{api,storage}.ts`** — barrels over the focused modules in `lib/rom/api/*`
 and `lib/rom/storage/*` — + **`lib/desktop.ts`** (the bulk of it), plus a few
 focused helpers that legitimately touch Tauri APIs — `lib/updater.ts`, `lib/file-drop.ts`,
-`lib/path.ts`, `lib/rom/migrate-projects.ts`, and the app shell (`routes/__root.tsx`, `main.tsx`).
+`lib/path.ts`, `lib/rom/migrate-projects.ts`, `lib/mcp/bridge.ts` (the studio's own MCP server —
+`.ai/architecture.md` → "The MCP server"), and the app shell (`routes/__root.tsx`, `main.tsx`).
 Each is `isTauri()`-guarded so the SPA still runs in a plain browser (native features no-op there —
 which is also what a future online deployment or a web-only e2e mock of this layer would rely on).
 UI code opens external links via `desktop.openExternal`, never `@tauri-apps/plugin-shell` directly.

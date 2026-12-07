@@ -1,0 +1,508 @@
+import { z } from 'zod'
+import {
+  activeSceneOverrides,
+  characterSchema,
+  flattenRom,
+  genderSchema,
+  genesisVersionSchema,
+  mergeSceneOverride,
+  presetFrameCount,
+  romTimeline,
+} from '@dth/rom'
+
+import * as api from '#/lib/rom/api.ts'
+import { characterSaveBlocker, saveBlockerMessage } from '#/lib/character-save-blockers.ts'
+import { dirOf, normalizePath, normalizePathLower } from '#/lib/path.ts'
+import { openEditorFor } from './open-editor.ts'
+
+import type { Character } from '@dth/rom'
+
+// THE tool table of the studio's MCP server — the one place a tool's name,
+// description, input schema and behaviour are defined. `apps/desktop/src/mcp.rs`
+// only forwards `tools/list` and `tools/call` here (via lib/mcp/bridge.ts), so
+// there is no second copy on the Rust side to drift.
+//
+// Every tool is a thin wrapper over the SAME `api/` functions the routes call:
+// an agent gets the studio's own behaviour (validation, save + generate, the
+// frame math), never a parallel implementation of it.
+//
+// What is deliberately NOT here yet: starting or aborting an export run. The
+// Daz → Houdini → Unreal continuation is orchestrated by the character page's
+// export button (components/character/dth-export.tsx), not by the api layer,
+// so a tool that called `executeCharacterJobs` on its own would start a batch
+// nothing supervises. `get_export_status` reads what is on disk; the control
+// half is tracked as its own piece of work.
+
+/** What a tool may ask of the window it runs in. Injected, so the table stays
+ *  testable without a router. */
+export interface ToolContext {
+  /** Re-run the route loaders, so the window shows what a tool changed. */
+  invalidate: () => void
+  /** Show a character's page (or, without `characterId`, the project page). */
+  navigate: (to: { projectId: string; characterId?: string }) => Promise<void>
+  /** The project folder THIS window is showing ('' = a Home window). */
+  activeProjectDir: () => Promise<string>
+}
+
+interface ToolAnnotations {
+  /** The tool changes nothing. */
+  readOnlyHint?: boolean
+  /** The tool may overwrite or remove something. */
+  destructiveHint?: boolean
+  /** Calling it twice with the same arguments changes nothing more. */
+  idempotentHint?: boolean
+}
+
+interface Tool<S extends z.ZodType = z.ZodType> {
+  name: string
+  title: string
+  description: string
+  input: S
+  annotations: ToolAnnotations
+  run: (args: z.output<S>, context: ToolContext) => Promise<unknown>
+}
+
+/** Keeps each tool's `run` argument typed from its own schema. */
+function tool<S extends z.ZodType>(definition: Tool<S>): Tool {
+  return definition
+}
+
+// --- shared inputs ---------------------------------------------------------------
+
+const projectArg = z
+  .string()
+  .min(1)
+  .describe(
+    'Absolute path of the project FOLDER (the folder holding the .dcsp file). The .dcsp path itself is accepted too.',
+  )
+
+const characterArg = z
+  .string()
+  .min(1)
+  .describe("The character's id, or its exact name (case-insensitive).")
+
+const scope = z.object({ project: projectArg, character: characterArg })
+
+/** A project argument → the folder path the api layer keys on, in the app's
+ *  own spelling (forward slashes): the path becomes a route param and a cache
+ *  key, and a second spelling of one folder is a second project to both. */
+function projectDir(project: string): string {
+  const path = normalizePath(project.trim())
+  return path.toLowerCase().endsWith('.dcsp') ? dirOf(path) : path
+}
+
+/** Resolve a character reference (id, else exact name) to its definition. */
+async function resolveCharacter(project: string, ref: string): Promise<Character> {
+  const projectId = projectDir(project)
+  const byId = await api.fetchCharacter({ data: { projectId, id: ref } })
+  if (byId) return byId
+  const { characters } = await api.fetchCharactersWithProblems({ data: { projectId } })
+  const wanted = ref.trim().toLowerCase()
+  const named = characters.filter((c) => c.name.trim().toLowerCase() === wanted)
+  if (named.length === 1) return named[0]
+  if (named.length > 1) {
+    throw new Error(
+      `${named.length} characters are named “${ref}” — pass the id instead: ${named.map((c) => c.id).join(', ')}`,
+    )
+  }
+  const known = characters.map((c) => `${c.name} (${c.id})`).join(', ')
+  throw new Error(`No character “${ref}” in this project. It has: ${known || 'no characters'}`)
+}
+
+/** The fields worth showing in a list — the full definition is `get_character`. */
+function summary(character: Character) {
+  return {
+    id: character.id,
+    name: character.name,
+    genesis: character.genesis,
+    gender: character.gender,
+    scenePath: character.scenePath,
+    extraScenes: character.extraScenes,
+    houdiniProjects: character.houdiniProjects,
+    exportPath: character.exportPath,
+    updatedAt: character.updatedAt,
+  }
+}
+
+/**
+ * RFC 7386 JSON Merge Patch: objects merge key by key, `null` removes a key,
+ * everything else (arrays included) REPLACES the target value.
+ */
+export function mergePatch(target: unknown, patch: unknown): unknown {
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return patch
+  const base: Record<string, unknown> =
+    target !== null && typeof target === 'object' && !Array.isArray(target)
+      ? { ...(target as Record<string, unknown>) }
+      : {}
+  for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {
+    if (value === null) delete base[key]
+    else base[key] = mergePatch(base[key], value)
+  }
+  return base
+}
+
+/** Save + regenerate, the way the editor's Save button does, and report it. */
+async function generateReport(projectId: string, id: string, includeContent: boolean) {
+  const result = await api.generateCharacterFiles({ data: { projectId, id } })
+  return {
+    outDir: result.outDir,
+    scriptsDir: result.scriptsDir,
+    scriptsError: result.scriptsError,
+    files: result.files.map((file) => ({
+      fileName: file.fileName,
+      target: file.target,
+      bytes: file.content.length,
+      ...(includeContent ? { content: file.content } : {}),
+    })),
+    // The api generates NOTHING for a scene-less character, and reports that as
+    // an empty success — which reads as "generated" to a caller that cannot
+    // see the locked editor.
+    ...(result.files.length === 0 && !result.scriptsError
+      ? {
+          note: 'Nothing was generated: the character has no Daz scene linked. Set scenePath with update_character first.',
+        }
+      : {}),
+  }
+}
+
+// --- the tools -------------------------------------------------------------------
+
+const TOOLS: Array<Tool> = [
+  tool({
+    name: 'studio_info',
+    title: 'Studio info',
+    description:
+      "What this DTH Character Studio is set up with: the app version, the machine's tool paths (Daz library, DTH release, Houdini, Unreal plugin folders), the recently opened projects, and the project the answering window is showing. Start here — every other tool needs a project folder, and the recents list is where to find one.",
+    input: z.object({}),
+    annotations: { readOnlyHint: true },
+    run: async (_args, context) => {
+      const [version, settings, recents, windowProject] = await Promise.all([
+        api.fetchAppVersion(),
+        api.fetchSettings(),
+        api.fetchRecents(),
+        context.activeProjectDir(),
+      ])
+      // The access token is a secret and the server's own switch is noise.
+      const { mcpToken: _token, mcpEnabled: _enabled, mcpPort: _port, ...paths } = settings
+      return {
+        version,
+        windowProject: windowProject || null,
+        recentProjects: recents.map((recent) => ({
+          name: recent.name,
+          project: dirOf(recent.path),
+          dcspFile: recent.path,
+          lastOpenedAt: recent.lastOpenedAt,
+        })),
+        settings: paths,
+      }
+    },
+  }),
+
+  tool({
+    name: 'list_characters',
+    title: 'List characters',
+    description:
+      "A project's settings and its characters (id, name, Genesis generation, gender, linked Daz scenes and Houdini projects, export folder). Also lists definitions the studio could not read, with the reason.",
+    input: z.object({ project: projectArg }),
+    annotations: { readOnlyHint: true },
+    run: async ({ project }) => {
+      const projectId = projectDir(project)
+      const [info, scan] = await Promise.all([
+        api.fetchProject({ data: { projectId } }),
+        api.fetchCharactersWithProblems({ data: { projectId } }),
+      ])
+      return {
+        project: info,
+        characters: scan.characters.map(summary),
+        problems: scan.problems,
+      }
+    },
+  }),
+
+  tool({
+    name: 'get_character',
+    title: 'Get character',
+    description:
+      'The full definition of one character: identity, linked scenes and their per-scene overrides, and the eight ROM sections (RET, JCM, FAC, EXP, GEN, PHY, FBM, MISC) with their groups, poses and morphs. This is the document update_character patches. It holds NO frame numbers — those are computed; ask get_rom_frames.',
+    input: scope,
+    annotations: { readOnlyHint: true },
+    run: ({ project, character }) => resolveCharacter(project, character),
+  }),
+
+  tool({
+    name: 'get_rom_frames',
+    title: 'Get ROM frames',
+    description:
+      "The character's ROM timeline, computed the way generation computes it: the frame blocks in order (the measured preset ROMs, then each custom section) and the frame of every custom pose. Frames are 0-based and are the same numbers in the Daz script and the Houdini PoseAsset CSV. Poses INSIDE a preset block are not itemised here — they are rows of the generated PoseAsset CSV (generate_character_files with includeContent). Pass `scene` for a linked extra scene that overrides the ROM; without it this is the base ROM. Fails, rather than guess, when a preset ROM's pose asset cannot be measured.",
+    input: scope.extend({
+      scene: z
+        .string()
+        .optional()
+        .describe('A linked extra scene (.duf path) whose ROM override to apply.'),
+    }),
+    annotations: { readOnlyHint: true },
+    run: async ({ project, character, scene }) => {
+      const base = await resolveCharacter(project, character)
+      let effective = base
+      if (scene !== undefined) {
+        const wanted = normalizePathLower(scene)
+        const override = activeSceneOverrides(base).find(
+          (o) => normalizePathLower(o.scenePath) === wanted,
+        )
+        const linked = [base.scenePath, ...base.extraScenes].some(
+          (path) => normalizePathLower(path) === wanted,
+        )
+        if (!linked) throw new Error(`That scene is not linked to “${base.name}”: ${scene}`)
+        // A linked scene without an active override simply runs the base ROM.
+        if (override) effective = mergeSceneOverride(base, override)
+      }
+      const presetFrames = await api.resolvePresetFrames(effective)
+      const segments = romTimeline(effective.sections, effective.gender, presetFrames)
+      const customStart = presetFrameCount(effective.sections, effective.gender, presetFrames)
+      const poses = flattenRom(effective.sections).map((flat) => ({
+        frame: customStart + flat.frame,
+        section: flat.section,
+        group: flat.group.label,
+        suffix: flat.group.suffix,
+        name: flat.name,
+        morphs: flat.morphs.map((morph) => ({
+          node: morph.node,
+          prop: morph.prop,
+          value: morph.value,
+        })),
+      }))
+      return {
+        character: { id: base.id, name: base.name },
+        scene: scene ?? null,
+        totalFrames: segments.reduce((last, segment) => Math.max(last, segment.end + 1), 0),
+        presetFrames,
+        segments,
+        customPoses: poses,
+      }
+    },
+  }),
+
+  tool({
+    name: 'get_export_status',
+    title: 'Get export status',
+    description:
+      "Where a character's exports stand, read from disk: per linked scene whether it changed since its last export and whether a Daz export exists; the Daz job files currently waiting or claimed; and the findings of the last ROM run. Read-only — it does not start, adopt or stop a run.",
+    input: scope,
+    annotations: { readOnlyHint: true },
+    run: async ({ project, character }) => {
+      const projectId = projectDir(project)
+      const { id } = await resolveCharacter(project, character)
+      const [scenes, jobFiles, lastRomRun] = await Promise.all([
+        api.fetchExecuteScenes({ data: { projectId, id } }),
+        api.fetchExporterJobFiles(),
+        // `ingest: false`: reading the stored copy only. Ingesting deletes the
+        // Daz-written file, which a status question must never do.
+        api.fetchRomRunLog({ data: { projectId, id, ingest: false } }),
+      ])
+      return { scenes, jobFiles, lastRomRun }
+    },
+  }),
+
+  tool({
+    name: 'create_character',
+    title: 'Create character',
+    description:
+      'Create a character in a project, optionally linked to a Daz scene (.duf) — the scene is what its scripts are generated for. Returns the new definition summary.',
+    input: z.object({
+      project: projectArg,
+      name: z.string().min(1),
+      genesis: genesisVersionSchema,
+      gender: genderSchema,
+      scenePath: z.string().optional().describe('Absolute path of the Daz scene (.duf).'),
+      relFolder: z
+        .string()
+        .optional()
+        .describe("Subfolder under the project's characters root; omit for the default."),
+    }),
+    annotations: {},
+    run: async ({ project, ...input }, context) => {
+      const projectId = projectDir(project)
+      const created = await api.createCharacter({ data: { projectId, ...input } })
+      let generation: Awaited<ReturnType<typeof generateReport>> | { error: string }
+      try {
+        generation = await generateReport(projectId, created.id, false)
+      } catch (e) {
+        // The character exists; only its files are missing — same split the
+        // editor makes between a failed save and a failed generate.
+        generation = { error: e instanceof Error ? e.message : String(e) }
+      }
+      context.invalidate()
+      return { character: summary(created), generation }
+    },
+  }),
+
+  tool({
+    name: 'update_character',
+    title: 'Update character',
+    description:
+      "Change a character's definition and regenerate its Daz scripts and PoseAsset CSV — the editor's Save, from outside. `patch` is a JSON Merge Patch (RFC 7386) against the document get_character returns: objects merge, `null` removes a key, and an ARRAY REPLACES the whole array — to change one pose, send its section's complete `groups` array. The result is validated exactly like a Save in the app and refused with the reason when invalid. Refused while the character is open in the app with unsaved edits. Cannot rename (`name`) or re-key (`id`) a character — a rename moves folders and exports, do it in the app.",
+    input: scope.extend({
+      patch: z
+        .record(z.string(), z.unknown())
+        .describe('JSON Merge Patch for the character definition.'),
+    }),
+    annotations: { destructiveHint: true, idempotentHint: true },
+    run: async ({ project, character, patch }, context) => {
+      const projectId = projectDir(project)
+      const current = await resolveCharacter(project, character)
+      for (const locked of ['id', 'name', 'schemaVersion'] as const) {
+        if (locked in patch && patch[locked] !== current[locked]) {
+          throw new Error(
+            locked === 'name'
+              ? 'Renaming is not available here — it moves the character folder and its exports. Rename it in the app.'
+              : `“${locked}” cannot be changed.`,
+          )
+        }
+      }
+      const editor = openEditorFor(projectId, current.id)
+      if (editor?.isBusy()) {
+        throw new Error(
+          `“${current.name}” is open in the app with unsaved changes (or a save in progress). Save or discard them there first — writing now would be overwritten by the next Save.`,
+        )
+      }
+      const parsed = characterSchema.safeParse(mergePatch(current, patch))
+      if (!parsed.success) {
+        throw new Error(`The patched definition is not valid:\n${z.prettifyError(parsed.error)}`)
+      }
+      const blocker = characterSaveBlocker(parsed.data)
+      if (blocker) {
+        const detail =
+          blocker.kind === 'rom'
+            ? blocker.errors.map((error) => `- ${error.section}: ${error.message}`).join('\n')
+            : ''
+        throw new Error([saveBlockerMessage(blocker), detail].filter(Boolean).join('\n'))
+      }
+      const saved = await api.saveCharacter({ data: { projectId, character: parsed.data } })
+      // The definition is on disk from here on: hand it to the open editor
+      // before generating, so a generate failure cannot leave the page showing
+      // (and later re-saving) the definition from before this call.
+      editor?.adopt(saved)
+      let generation: Awaited<ReturnType<typeof generateReport>> | { error: string }
+      try {
+        generation = await generateReport(projectId, saved.id, false)
+      } catch (e) {
+        generation = { error: e instanceof Error ? e.message : String(e) }
+      }
+      context.invalidate()
+      return { saved: true, character: summary(saved), generation }
+    },
+  }),
+
+  tool({
+    name: 'generate_character_files',
+    title: 'Generate character files',
+    description:
+      "(Re)write a character's generated files from its saved definition: the Daz scripts into the Daz library and the PoseAsset CSV into the project. With `includeContent`, also returns each file's text (the CSV lists every pose row with its frame; the scripts are large).",
+    input: scope.extend({ includeContent: z.boolean().default(false) }),
+    annotations: { idempotentHint: true },
+    run: async ({ project, character, includeContent }, context) => {
+      const projectId = projectDir(project)
+      const { id } = await resolveCharacter(project, character)
+      const report = await generateReport(projectId, id, includeContent)
+      context.invalidate()
+      return report
+    },
+  }),
+
+  tool({
+    name: 'open_project',
+    title: 'Open project',
+    description:
+      'Open a project in its own studio window (or focus the window already showing it).',
+    input: z.object({
+      dcspFile: z.string().min(1).describe("Absolute path of the project's .dcsp file."),
+    }),
+    annotations: { idempotentHint: true },
+    run: async ({ dcspFile }) => {
+      await api.openProject({ data: { path: dcspFile } })
+      return { opened: dcspFile, project: dirOf(dcspFile) }
+    },
+  }),
+
+  tool({
+    name: 'show_character',
+    title: 'Show character',
+    description:
+      "Bring a character's page up in the studio window showing its project, so the user sees what is being worked on. The project must be open in a window (open_project).",
+    input: scope,
+    annotations: { idempotentHint: true },
+    run: async ({ project, character }, context) => {
+      const projectId = projectDir(project)
+      const shown = await context.activeProjectDir()
+      if (normalizePathLower(shown) !== normalizePathLower(projectId)) {
+        throw new Error(
+          'That project is not open in a studio window. Call open_project with its .dcsp file first, then try again.',
+        )
+      }
+      const found = await resolveCharacter(project, character)
+      await context.navigate({ projectId, characterId: found.id })
+      return { shown: summary(found) }
+    },
+  }),
+]
+
+// --- the two entry points the bridge calls -----------------------------------------
+
+/** `tools/list` — every tool with its JSON-Schema input. */
+export function listTools(): {
+  tools: Array<{
+    name: string
+    title: string
+    description: string
+    inputSchema: unknown
+    annotations: ToolAnnotations
+  }>
+} {
+  return {
+    tools: TOOLS.map((definition) => ({
+      name: definition.name,
+      title: definition.title,
+      description: definition.description,
+      // `io: 'input'`: a field with a default is OPTIONAL for the caller.
+      inputSchema: z.toJSONSchema(definition.input, { io: 'input' }),
+      annotations: { title: definition.title, ...definition.annotations },
+    })),
+  }
+}
+
+/** An MCP `CallToolResult`. */
+export interface ToolResult {
+  content: Array<{ type: 'text'; text: string }>
+  isError?: boolean
+}
+
+/** Thrown for a call that names no known tool — a protocol error, not a tool
+ *  failure (the bridge answers it with `ok: false`). */
+export class UnknownToolError extends Error {}
+
+/**
+ * `tools/call`. A tool that runs and fails — bad arguments included — resolves
+ * to an `isError` result carrying the reason, which is how MCP hands a failure
+ * back to the model so it can correct itself; only an unknown tool throws.
+ */
+export async function callTool(
+  name: string,
+  args: unknown,
+  context: ToolContext,
+): Promise<ToolResult> {
+  const definition = TOOLS.find((candidate) => candidate.name === name)
+  if (!definition) throw new UnknownToolError(`unknown tool: ${name}`)
+  try {
+    const parsed = definition.input.safeParse(args ?? {})
+    if (!parsed.success) {
+      throw new Error(`Invalid arguments for ${name}:\n${z.prettifyError(parsed.error)}`)
+    }
+    const result = await definition.run(parsed.data, context)
+    return { content: [{ type: 'text', text: JSON.stringify(result ?? null, null, 2) }] }
+  } catch (e) {
+    return {
+      content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }],
+      isError: true,
+    }
+  }
+}
