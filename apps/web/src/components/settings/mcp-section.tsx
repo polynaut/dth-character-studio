@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react'
-import { AlertTriangle, Check, Copy } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, Input, Label, Switch, useRefetchOnFocus } from '@dth/ui'
+import { Button, InfoPopup, Input, Label, StatusIndicator, Switch, useRefetchOnFocus } from '@dth/ui'
 import { configureMcpServer, fetchMcpServerState } from '#/lib/rom/api.ts'
 import { useConfirm } from '#/lib/use-confirm.tsx'
 
@@ -131,14 +131,11 @@ export function McpSection() {
               Running on this computer, port {state.status.port}.
             </p>
           ) : (
-            <p className="flex items-start gap-2 text-sm text-amber-400">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              <span>
-                Not running
-                {state.status.error ? ` — ${state.status.error}` : ''}. Another program may be
-                using the port; try a different one.
-              </span>
-            </p>
+            <StatusIndicator tone="warning" className="flex">
+              Not running
+              {state.status.error ? ` — ${state.status.error}` : ''}. Another program may be
+              using the port; try a different one.
+            </StatusIndicator>
           )}
 
           <div className="flex items-end gap-3">
