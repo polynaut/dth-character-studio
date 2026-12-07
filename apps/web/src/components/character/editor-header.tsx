@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { ArrowLeft, CircleX, Pencil, Save, TriangleAlert, Undo2 } from 'lucide-react'
@@ -18,6 +18,7 @@ import {
   useStickyHeaderInset,
 } from '@dth/ui'
 import { applyCharacterRenameCleanup, fetchCharacterRenameImpact } from '#/lib/rom/api.ts'
+import { markExportRun } from '#/lib/mcp/open-editor.ts'
 import { formatBytes } from '#/lib/rom/rename-exports.ts'
 import { useConfirm } from '#/lib/use-confirm.tsx'
 import { characterSkinning, countPoses } from '@dth/rom'
@@ -172,6 +173,15 @@ export function EditorHeader({
   // Those are cleared + repointed by `applyCharacterRenameCleanup` AFTER the
   // save lands, and the dialog above asks first whenever there is anything to
   // lose.
+  // Mirror "a run is on screen" for the MCP tools (lib/mcp/open-editor.ts), so
+  // a rename or delete from outside is refused exactly when the one below is.
+  const exportRunning = exportPipeline !== null
+  const characterId = character.id
+  useEffect(
+    () => (exportRunning ? markExportRun(projectId, characterId) : undefined),
+    [exportRunning, projectId, characterId],
+  )
+
   async function onRenameCharacter(next: string) {
     // A rename mid-run would delete the very files the export is writing.
     if (exportPipeline) {

@@ -127,8 +127,27 @@ a plain browser with native features as no-ops):
   child's exit code — a silent hython death's only machine-readable witness;
   primitive `number|null` return, no fixture). **Live since v0.59** — the DTH Export
   panel's Houdini list continues a Daz batch straight into Houdini (sequential
-  multi-project queue: `startHoudiniQueue` in `components/character/dth-export.tsx`;
+  multi-project queue: `startHoudiniQueue` in `lib/rom/export-run/controller.ts`;
   see `.ai/domain.md` § the Houdini export handoff).
+- `lib/rom/export-run/` — **the DTH Export run, driven from one place.**
+  `controller.ts`: one run controller per character per window
+  (`exportRunController(projectId, characterId)`) owns the whole lifecycle that
+  used to live in the export button — the Daz watch, the Houdini queue, the
+  Unreal send, the finish report, the reload adoption. The button
+  (`components/character/dth-export.tsx`, ~270 lines) renders from its snapshot
+  via `useSyncExternalStore`; the MCP tools drive the same object. `start.ts`:
+  `launchExportRun` (the panel's Start decision — which leg starts, the
+  re-probes, the handoff) and `planExportRun` (a full selection from a partial
+  request, by the panel's defaults). `toasts.ts`: the finish/warning toasts.
+  Three rules: (1) a controller stays registered while a view is attached OR
+  it owns a run (`ownsRun()` — showing another character's batch on the button
+  is NOT owning), so a run outlives its page; (2) the registry settles only on
+  a state change (`commit` → `reconcile`), never on a timer; (3) the Daz job
+  file and the Houdini run are one slot per window and a finished read is
+  destructive, so both polls are serialized module-wide and a terminal state
+  drawn by another controller's poll is handed to the owner
+  (`pollDazRun`/`pollHoudiniRun`). Tests: `controller.test.ts`,
+  `start.test.ts`; the page's behaviour is pinned by the export smoke specs.
 - `lib/rom/run-log.ts` — pure per-scene run-log parsing/merge (log v2:
   `parseRomRunLogText`, `mergeRomRunLogs`, `unreadableRomRunLog`), consumed by
   `api/characters.ts`; tested in `lib/rom/run-log-multi-scene.test.ts`.
@@ -364,7 +383,26 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
 - **Tools wrap the `api/` functions the routes call** — never a parallel
   implementation. `update_character` runs the editor's own save rules
   (`lib/character-save-blockers.ts`, shared with `useCharacterDraft`) and then
-  save + generate.
+  save + generate. `rename_character` is the title rename's sequence
+  (`fetchCharacterRenameImpact` → save → generate with `previousName` →
+  `applyCharacterRenameCleanup`), `create_character` passes the name as
+  `relFolder` like the New-character dialog does (without it the definition
+  lands loose in the characters root).
+- **What a dialog asks in the app, an argument asks here.** A tool that removes
+  files refuses until the call carries the matching flag, and the refusal says
+  what would be lost: `confirmClearExports` (rename), `confirm` (delete),
+  `confirmMoveCharacters` (`charactersSubdir`). `delete_character` keeps the
+  Daz-scenes and Houdini subfolders unless told otherwise — the reverse of
+  asking, because scenes are the one thing that cannot be regenerated. There is
+  deliberately no `delete_project`.
+- **A tool leaves a page before removing what it shows.** Deleting the open
+  character, or moving the characters root under it, first navigates that
+  window to the project page: a mounted editor of a gone or moved character
+  re-creates it (or writes the old paths back) on its next Save.
+- **Rename/delete refuse mid-run** on either of two signals: the page's own
+  "a run is on screen" (component state in `editor-header.tsx`, mirrored into
+  `lib/mcp/open-editor.ts` via `markExportRun`) or a run the window drives with
+  no page at all (`liveExportRun`). Both know only about THIS window.
 - **A write never goes behind the open editor's back.** The editor's draft and
   baseline are React state; a definition saved underneath it would be shown
   stale and then overwritten by the next Save. `useCharacterDraft` registers
@@ -375,11 +413,29 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
   report a finished run exactly once. `get_export_status` uses only the
   on-disk readers (`fetchExecuteScenes`, `fetchExporterJobFiles`,
   `fetchRomRunLog` with `ingest: false` — ingesting DELETES the Daz-written
-  log).
-- **No tool starts or stops an export yet.** The Daz → Houdini → Unreal
-  continuation is orchestrated by the character page's export button
-  (`components/character/dth-export.tsx`), not by the api layer, so
-  `executeCharacterJobs` called on its own starts a batch nothing supervises.
+  log) plus the run controller's snapshot — and it reads the controller with
+  `liveExportRun`, which never CREATES one: a new controller adopts a run a
+  reload left behind, which a question must not do.
+- **Export runs go through the run controller** (`lib/rom/export-run/`), the
+  same object the page's button renders from. `start_export` =
+  `planExportRun` → the app's gates (unsaved edits, scene + export dir, no live
+  run, no live job file, the Runner gate) → `launchExportRun`; `stop_export`
+  aborts an unclaimed job or interrupts a worked one; the finish report is read
+  back through `get_export_status` (`said` — every toast the run raised is
+  recorded per character). `start_export` insists the project is open in the
+  ANSWERING window: the run lives in that webview, and a run armed from a Home
+  window would be invisible there, and — INFERRED from `fetchExportRunProgress`'s
+  sidecar restore, not measured — taken a second time by the project's window
+  as "a run a reload left behind". Nothing is sent to
+  Unreal unless the call names a project. Not reachable headless: the
+  wait-for-Daz-close dialog (a running Daz that never claims the job) — the
+  status says so and points at `show_character`.
+- **Live-run state of the export tools (2026-12-07):** start → status → abort,
+  a finish with the page closed, and the page picking up an agent-started run
+  were run under the isolated `tauri dev` against a stand-in `DAZStudio.exe`
+  and a hand-written "Runner finished" job file. NOT run: a real Daz batch, the
+  Houdini queue, the Unreal send, and interrupt on a worked batch through
+  these tools (unit + smoke only).
 - Every window invokes `mcp_bridge_ready` + `mcp_configure` at startup, so the
   smoke fake (`apps/web/smoke/tauri-mock.ts`) must keep answering all four
   commands or every spec asserting `unhandled == []` fails.

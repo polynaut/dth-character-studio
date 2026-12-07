@@ -839,6 +839,17 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   unseen, never be counted as absent. When adding a `cfg`-stubbed probe, ask
   what its empty answer will MEAN to a future caller — the zero costs nothing
   until someone treats it as a fact.
+- **A directory watch is an open handle, and Windows will not rename a folder
+  with a handle open anywhere below it.** The character page watches its
+  selected scene's folder (`groom-fields.tsx`), which normally sits inside the
+  character folder — so since that watch landed (2026-08-19) the page refused
+  to rename its OWN character: "a file inside it is open in another program",
+  with no other program involved. Measured 2026-12-07 on the title rename:
+  fails with the scene inside the character folder, works with it outside.
+  Every folder rename now goes through `withWatchesReleased`
+  (`lib/fs-watch.ts`), which lets go of this window's watches below the folder
+  and re-arms the ones whose path survived. A new `watchPaths` caller is
+  covered automatically; a watch armed any OTHER way is not.
 - **The global `listen()` of `@tauri-apps/api/event` also receives events
   `emit_to` addressed to ANOTHER window.** Measured on the MCP bridge with two
   windows open: both got every `mcp-request`, both answered, the first answer

@@ -13,7 +13,13 @@ import {
 import * as api from '#/lib/rom/api.ts'
 import { characterSaveBlocker, saveBlockerMessage } from '#/lib/character-save-blockers.ts'
 import { dirOf, normalizePath, normalizePathLower } from '#/lib/path.ts'
-import { openEditorFor } from './open-editor.ts'
+import {
+  exportRunController,
+  exportRunOutcomes,
+  liveExportRun,
+} from '#/lib/rom/export-run/controller.ts'
+import { isUnrealOnlyRun, launchExportRun, planExportRun } from '#/lib/rom/export-run/start.ts'
+import { exportRunningFor as exportRunOnScreen, openEditorFor, openEditorIn } from './open-editor.ts'
 
 import type { Character } from '@dth/rom'
 
@@ -26,12 +32,59 @@ import type { Character } from '@dth/rom'
 // an agent gets the studio's own behaviour (validation, save + generate, the
 // frame math), never a parallel implementation of it.
 //
-// What is deliberately NOT here yet: starting or aborting an export run. The
-// Daz → Houdini → Unreal continuation is orchestrated by the character page's
-// export button (components/character/dth-export.tsx), not by the api layer,
-// so a tool that called `executeCharacterJobs` on its own would start a batch
-// nothing supervises. `get_export_status` reads what is on disk; the control
-// half is tracked as its own piece of work.
+// A tool that removes files asks first, the way the app's dialogs do: it
+// refuses until the call carries the matching confirm flag, and the refusal
+// names what would be lost.
+//
+// An export run is driven by the character's run controller
+// (lib/rom/export-run/controller.ts) — the same object the character page's
+// export button renders from. `start_export` arms a run on it, `stop_export`
+// asks it to stop, and `get_export_status` reads it WITHOUT creating one:
+// creating a controller adopts a run a reload left behind, which a question
+// must never do.
+
+/** A run of this character is live in this window — on its page, or driven
+ *  with no page at all. */
+function exportRunningFor(projectId: string, characterId: string): boolean {
+  return exportRunOnScreen(projectId, characterId) || liveExportRun(projectId, characterId) !== null
+}
+
+/** The run this window is driving for a character, as a caller without a
+ *  screen reads it — null when there is none. */
+function liveRunReport(projectId: string, characterId: string) {
+  const run = liveExportRun(projectId, characterId)
+  if (!run) return null
+  const view = run.getSnapshot()
+  const leg =
+    view.pending === true && !view.progress
+      ? 'daz-waiting'
+      : view.progress
+        ? 'daz'
+        : view.houdini
+          ? 'houdini'
+          : view.unrealRun && view.unrealRun.state !== 'finished'
+            ? 'unreal'
+            : 'between-legs'
+  return {
+    leg,
+    status: view.pipeline?.status ?? '',
+    percent: view.pipeline?.percent ?? 0,
+    tasks: (view.pipeline?.tasks ?? []).map((task) => ({
+      kind: task.kind,
+      label: task.label,
+      ...(task.detail ? { detail: task.detail } : {}),
+      ...(task.context ? { where: task.context } : {}),
+      status: task.status,
+    })),
+    interrupting: view.interrupting || view.interrupted || view.progress?.interrupted === true,
+    ...(view.dazClosing
+      ? {
+          waitingForDazToClose:
+            'Daz Studio was running but did not pick the job up (it is probably closing). The character page’s dialog restarts it — open the page with show_character, or stop the run.',
+        }
+      : {}),
+  }
+}
 
 /** What a tool may ask of the window it runs in. Injected, so the table stays
  *  testable without a router. */
@@ -91,6 +144,13 @@ function projectDir(project: string): string {
   return path.toLowerCase().endsWith('.dcsp') ? dirOf(path) : path
 }
 
+/** The project's record, or a failure an agent can act on. */
+async function requireProject(projectId: string) {
+  const info = await api.fetchProject({ data: { projectId } })
+  if (!info) throw new Error(`No project at “${projectId}” — pass the folder holding the .dcsp file.`)
+  return info
+}
+
 /** Resolve a character reference (id, else exact name) to its definition. */
 async function resolveCharacter(project: string, ref: string): Promise<Character> {
   const projectId = projectDir(project)
@@ -142,8 +202,13 @@ export function mergePatch(target: unknown, patch: unknown): unknown {
 }
 
 /** Save + regenerate, the way the editor's Save button does, and report it. */
-async function generateReport(projectId: string, id: string, includeContent: boolean) {
-  const result = await api.generateCharacterFiles({ data: { projectId, id } })
+async function generateReport(
+  projectId: string,
+  id: string,
+  includeContent: boolean,
+  previousName?: string,
+) {
+  const result = await api.generateCharacterFiles({ data: { projectId, id, previousName } })
   return {
     outDir: result.outDir,
     scriptsDir: result.scriptsDir,
@@ -286,7 +351,7 @@ const TOOLS: Array<Tool> = [
     name: 'get_export_status',
     title: 'Get export status',
     description:
-      "Where a character's exports stand, read from disk: per linked scene whether it changed since its last export and whether a Daz export exists; the Daz job files currently waiting or claimed; and the findings of the last ROM run. Read-only — it does not start, adopt or stop a run.",
+      "Where a character's exports stand. From disk: per linked scene whether it changed since its last export and whether a Daz export exists; the Daz job files currently waiting or claimed; the findings of the last ROM run. From this app window: `run` — the export run it is driving for this character right now (which leg, the status line, percent, one task per scene / Houdini network / Unreal import), or null — and `said`, what that run or the last one reported (the finish report, warnings, refusals). Read-only — it does not start, adopt or stop a run.",
     input: scope,
     annotations: { readOnlyHint: true },
     run: async ({ project, character }) => {
@@ -299,7 +364,18 @@ const TOOLS: Array<Tool> = [
         // Daz-written file, which a status question must never do.
         api.fetchRomRunLog({ data: { projectId, id, ingest: false } }),
       ])
-      return { scenes, jobFiles, lastRomRun }
+      return {
+        scenes,
+        jobFiles,
+        lastRomRun,
+        run: liveRunReport(projectId, id),
+        said: exportRunOutcomes(projectId, id).map((one) => ({
+          at: new Date(one.atMs).toISOString(),
+          kind: one.kind,
+          title: one.title,
+          ...(one.body ? { body: one.body } : {}),
+        })),
+      }
     },
   }),
 
@@ -317,12 +393,20 @@ const TOOLS: Array<Tool> = [
       relFolder: z
         .string()
         .optional()
-        .describe("Subfolder under the project's characters root; omit for the default."),
+        .describe(
+          "Folder of the character under the project's characters root; omit for one named after the character (what the app creates).",
+        ),
     }),
     annotations: {},
     run: async ({ project, ...input }, context) => {
       const projectId = projectDir(project)
-      const created = await api.createCharacter({ data: { projectId, ...input } })
+      // The app always creates a character in a folder of its own. Without one
+      // the definition lands loose in the characters root and shares that
+      // folder's scenes/houdini/export subfolders with every other loose one
+      // (measured in the first live run: `<project>/McpLara.json`).
+      const created = await api.createCharacter({
+        data: { projectId, ...input, relFolder: input.relFolder ?? input.name },
+      })
       let generation: Awaited<ReturnType<typeof generateReport>> | { error: string }
       try {
         generation = await generateReport(projectId, created.id, false)
@@ -340,7 +424,7 @@ const TOOLS: Array<Tool> = [
     name: 'update_character',
     title: 'Update character',
     description:
-      "Change a character's definition and regenerate its Daz scripts and PoseAsset CSV — the editor's Save, from outside. `patch` is a JSON Merge Patch (RFC 7386) against the document get_character returns: objects merge, `null` removes a key, and an ARRAY REPLACES the whole array — to change one pose, send its section's complete `groups` array. The result is validated exactly like a Save in the app and refused with the reason when invalid. Refused while the character is open in the app with unsaved edits. Cannot rename (`name`) or re-key (`id`) a character — a rename moves folders and exports, do it in the app.",
+      "Change a character's definition and regenerate its Daz scripts and PoseAsset CSV — the editor's Save, from outside. `patch` is a JSON Merge Patch (RFC 7386) against the document get_character returns: objects merge, `null` removes a key, and an ARRAY REPLACES the whole array — to change one pose, send its section's complete `groups` array. The result is validated exactly like a Save in the app and refused with the reason when invalid. Refused while the character is open in the app with unsaved edits. Cannot rename (`name`) or re-key (`id`) a character — use rename_character.",
     input: scope.extend({
       patch: z
         .record(z.string(), z.unknown())
@@ -354,7 +438,7 @@ const TOOLS: Array<Tool> = [
         if (locked in patch && patch[locked] !== current[locked]) {
           throw new Error(
             locked === 'name'
-              ? 'Renaming is not available here — it moves the character folder and its exports. Rename it in the app.'
+              ? 'A rename moves the character folder and clears its exports — use rename_character.'
               : `“${locked}” cannot be changed.`,
           )
         }
@@ -394,6 +478,235 @@ const TOOLS: Array<Tool> = [
   }),
 
   tool({
+    name: 'rename_character',
+    title: 'Rename character',
+    description:
+      "Rename a character — the title rename of the app. Moves its folder, renames its generated scripts, and then deals with what the OLD name still owns: its export sets are DELETED (they name the character inside and cannot be renamed; re-export afterwards) and its linked Houdini projects are repointed to the new name. When there are export files to lose the call is refused with what they are, until repeated with `confirmClearExports: true`. Refused while the character has unsaved edits in the app or an export run in progress. Repointing runs Houdini once per linked project and can take a minute.",
+    input: scope.extend({
+      newName: z.string().trim().min(1),
+      confirmClearExports: z
+        .boolean()
+        .default(false)
+        .describe('Accept that the export files of the old name are deleted.'),
+    }),
+    annotations: { destructiveHint: true },
+    run: async ({ project, character, newName, confirmClearExports }, context) => {
+      const projectId = projectDir(project)
+      const current = await resolveCharacter(project, character)
+      if (newName === current.name) return { renamed: false, character: summary(current) }
+      if (exportRunningFor(projectId, current.id)) {
+        throw new Error(
+          'A DTH Export run of this character is in progress — rename it once the run has finished.',
+        )
+      }
+      const editor = openEditorFor(projectId, current.id)
+      if (editor?.isBusy()) {
+        throw new Error(
+          `“${current.name}” is open in the app with unsaved changes (or a save in progress). Save or discard them there first.`,
+        )
+      }
+      // Read what the rename costs while the old name's files are still where
+      // this can find them — the same order the app's dialog keeps.
+      const impact = await api.fetchCharacterRenameImpact({ data: { projectId, id: current.id } })
+      if (impact.wipes && !confirmClearExports) {
+        const lost = impact.targets
+          .filter((target) => target.files > 0)
+          .map((target) => `- ${target.path}: ${target.files} files, ${target.bytes} bytes`)
+        throw new Error(
+          [
+            `Renaming “${current.name}” deletes its exported files (they carry the old name inside and are not renamed):`,
+            ...lost,
+            impact.houdiniBlocked
+              ? `Its Houdini projects can NOT be repointed: ${impact.houdiniBlocked}`
+              : '',
+            'Repeat the call with confirmClearExports: true to go ahead.',
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        )
+      }
+      const parsed = characterSchema.safeParse({ ...current, name: newName })
+      if (!parsed.success) {
+        throw new Error(`That name is not valid:\n${z.prettifyError(parsed.error)}`)
+      }
+      const saved = await api.saveCharacter({ data: { projectId, character: parsed.data } })
+      editor?.adopt(saved)
+      let generation: Awaited<ReturnType<typeof generateReport>> | { error: string }
+      try {
+        generation = await generateReport(projectId, saved.id, false, current.name)
+      } catch (e) {
+        generation = { error: e instanceof Error ? e.message : String(e) }
+      }
+      // The rename is on disk; nothing below can fail it. Each problem comes
+      // back as a warning naming its own manual fallback.
+      let cleanup: Awaited<ReturnType<typeof api.applyCharacterRenameCleanup>> | { error: string }
+      const repointing = impact.houdiniProjects.length > 0 && !impact.houdiniBlocked
+      if (impact.wipes || repointing) {
+        try {
+          cleanup = await api.applyCharacterRenameCleanup({
+            data: {
+              projectId,
+              id: saved.id,
+              previousName: current.name,
+              previousFolder: impact.folderAbs,
+            },
+          })
+        } catch (e) {
+          cleanup = { error: e instanceof Error ? e.message : String(e) }
+        }
+      } else {
+        cleanup = { wiped: [], houdiniUpdated: [], referencesUpdated: 0, namesUpdated: 0, warnings: [] }
+      }
+      context.invalidate()
+      return {
+        renamed: true,
+        previousName: current.name,
+        character: summary(saved),
+        generation,
+        cleanup,
+        ...(impact.houdiniBlocked && impact.houdiniProjects.length > 0
+          ? { houdiniNotRepointed: impact.houdiniBlocked }
+          : {}),
+      }
+    },
+  }),
+
+  tool({
+    name: 'delete_character',
+    title: 'Delete character',
+    description:
+      "Permanently delete a character: its definition, its folder, its generated scripts and its exports. There is no undo. By default the character's Daz-scenes subfolder and its Houdini subfolder are KEPT (they hold the user's own scenes and .hip projects) — pass `deleteDazScenes` / `deleteHoudiniProjects` to remove them too. Needs `confirm: true`. Refused while the character has unsaved edits in the app or an export run in progress.",
+    input: scope.extend({
+      confirm: z.literal(true).describe('Must be true: the delete cannot be undone.'),
+      deleteDazScenes: z.boolean().default(false),
+      deleteHoudiniProjects: z.boolean().default(false),
+    }),
+    annotations: { destructiveHint: true },
+    run: async ({ project, character, deleteDazScenes, deleteHoudiniProjects }, context) => {
+      const projectId = projectDir(project)
+      const current = await resolveCharacter(project, character)
+      if (exportRunningFor(projectId, current.id)) {
+        throw new Error(
+          'A DTH Export run of this character is in progress — delete it once the run has finished.',
+        )
+      }
+      const editor = openEditorFor(projectId, current.id)
+      if (editor?.isBusy()) {
+        throw new Error(
+          `“${current.name}” is open in the app with unsaved changes (or a save in progress). Save or discard them there first.`,
+        )
+      }
+      // Leave the page BEFORE its character goes: a mounted editor of a deleted
+      // character would re-create it on its next Save.
+      if (editor) await context.navigate({ projectId })
+      await api.deleteCharacter({
+        data: {
+          projectId,
+          id: current.id,
+          keepDaz: !deleteDazScenes,
+          keepHoudini: !deleteHoudiniProjects,
+        },
+      })
+      context.invalidate()
+      return {
+        deleted: summary(current),
+        kept: {
+          dazScenes: !deleteDazScenes,
+          houdiniProjects: !deleteHoudiniProjects,
+        },
+      }
+    },
+  }),
+
+  tool({
+    name: 'update_project_settings',
+    title: 'Update project settings',
+    description:
+      "Change a project's settings (Settings → Project in the app): the subfolder names used inside each character folder (`dazSubdir`, `houdiniSubdir`, `exportSubdir`), `createHoudiniSubdir`, the opt-ins `assetsEnabled` / `dazProductsEnabled`, `houdiniPathStyle`, and `charactersSubdir`. Only the fields given change; list_characters shows the current values. Changing `charactersSubdir` PHYSICALLY MOVES every character folder to the new root and repoints the paths inside them, so it needs `confirmMoveCharacters: true` and is refused while a character of the project has unsaved edits in the app.",
+    input: z.object({
+      project: projectArg,
+      settings: z
+        .object({
+          dazSubdir: z.string(),
+          houdiniSubdir: z.string(),
+          exportSubdir: z.string(),
+          createHoudiniSubdir: z.boolean(),
+          assetsEnabled: z.boolean(),
+          dazProductsEnabled: z.boolean(),
+          charactersSubdir: z.string().describe("'' = directly in the project folder."),
+          houdiniPathStyle: z.enum(['hip', 'absolute']),
+        })
+        .partial()
+        .strict(),
+      confirmMoveCharacters: z.boolean().default(false),
+    }),
+    annotations: { destructiveHint: true, idempotentHint: true },
+    run: async ({ project, settings, confirmMoveCharacters }, context) => {
+      const projectId = projectDir(project)
+      const before = await requireProject(projectId)
+      const moves =
+        settings.charactersSubdir !== undefined &&
+        normalizePath(settings.charactersSubdir) !== normalizePath(before.charactersSubdir)
+      if (moves) {
+        if (!confirmMoveCharacters) {
+          throw new Error(
+            `Changing charactersSubdir from “${before.charactersSubdir}” to “${settings.charactersSubdir}” moves every character folder of the project. Repeat the call with confirmMoveCharacters: true to go ahead.`,
+          )
+        }
+        // An open editor holds paths into the folder that is about to move; its
+        // next Save would write the old ones back.
+        const editor = openEditorIn(projectId)
+        if (editor?.isBusy()) {
+          throw new Error(
+            'A character of this project is open in the app with unsaved changes (or a save in progress). Save or discard them there first.',
+          )
+        }
+        if (editor) await context.navigate({ projectId })
+      }
+      const saved = await api.saveProjectSettings({
+        data: {
+          projectId,
+          dazSubdir: before.dazSubdir,
+          houdiniSubdir: before.houdiniSubdir,
+          exportSubdir: before.exportSubdir,
+          createHoudiniSubdir: before.createHoudiniSubdir,
+          assetsEnabled: before.assetsEnabled,
+          dazProductsEnabled: before.dazProductsEnabled,
+          charactersSubdir: before.charactersSubdir,
+          houdiniPathStyle: before.houdiniPathStyle,
+          ...settings,
+        },
+      })
+      context.invalidate()
+      return { project: saved, movedCharacters: moves }
+    },
+  }),
+
+  tool({
+    name: 'rename_project',
+    title: 'Rename project',
+    description:
+      "Rename a project: its name, its .dcsp file and its folder of generated scripts in the Daz library. The project FOLDER keeps its name and place, so the `project` path stays valid. Returns the new .dcsp path.",
+    input: z.object({ project: projectArg, newName: z.string().trim().min(1) }),
+    annotations: { destructiveHint: true, idempotentHint: true },
+    run: async ({ project, newName }, context) => {
+      const projectId = projectDir(project)
+      let warning = ''
+      try {
+        await api.renameProject({ data: { projectId, name: newName } })
+      } catch (e) {
+        // renameProject throws AFTER a completed rename when only the scripts
+        // folder could not follow — tell the two apart by what is on disk now.
+        warning = e instanceof Error ? e.message : String(e)
+      }
+      const after = await api.fetchProject({ data: { projectId } })
+      if (after?.name !== newName) throw new Error(warning || 'The project was not renamed.')
+      context.invalidate()
+      return { project: after, ...(warning ? { warning } : {}) }
+    },
+  }),
+
+  tool({
     name: 'generate_character_files',
     title: 'Generate character files',
     description:
@@ -406,6 +719,165 @@ const TOOLS: Array<Tool> = [
       const report = await generateReport(projectId, id, includeContent)
       context.invalidate()
       return report
+    },
+  }),
+
+  tool({
+    name: 'start_export',
+    title: 'Start a DTH Export run',
+    description:
+      'Start a DTH Export run of a character — the same run the app’s “DTH Export” panel starts: Daz Studio builds the ROM and exports the chosen scenes, then each chosen Houdini project runs its DazToHue export, then the result is handed to the chosen Unreal projects. It launches Daz Studio / Houdini on this machine and runs for minutes; the call returns as soon as the run is armed. The project must be open in a studio window (open_project) — that window drives the run. Follow it with get_export_status (its `run` field) and stop it with stop_export. Everything but project and character is optional: scenes default to the ones the mode has outstanding work for, Houdini projects to the linked ones that import those scenes, and nothing is sent to Unreal unless unrealProjects names a project. Pass dryRun: true to get the resolved plan without starting anything. Refused while the character has unsaved changes in the app, while a run or a job file is already live, or when the Daz Runner plugin is missing.',
+    input: z.object({
+      project: projectArg,
+      character: characterArg,
+      mode: z
+        .enum(['rom-export', 'export-only', 'rom-only', 'hair-only', 'houdini-only'])
+        .default('rom-export')
+        .describe(
+          'What Daz does: rom-export = build the ROM and export (the default); export-only = export the saved ROM animation; rom-only = build the ROM, export nothing; hair-only = export the hair items only; houdini-only = skip Daz and run Houdini on the last Daz export.',
+        ),
+      scenes: z
+        .array(z.string().min(1))
+        .optional()
+        .describe('Linked Daz scenes (.duf paths) to run. Omit for the scenes with outstanding work.'),
+      houdiniProjects: z
+        .array(z.string().min(1))
+        .optional()
+        .describe('Linked Houdini projects (.hip paths) to export. Omit for the ones importing the chosen scenes.'),
+      houdiniMode: z
+        .enum(['export-selected', 'skip'])
+        .optional()
+        .describe('skip = run no Houdini; with unrealProjects that re-sends the last export as it is on disk.'),
+      unrealProjects: z
+        .array(z.string().min(1))
+        .optional()
+        .describe('Linked Unreal projects (.uproject paths) to hand the export to. Omit to send nothing.'),
+      dryRun: z.boolean().default(false).describe('Resolve and return the plan; start nothing.'),
+    }),
+    annotations: {},
+    run: async ({ project, character, dryRun, ...request }, context) => {
+      const projectId = projectDir(project)
+      const current = await resolveCharacter(project, character)
+      const info = await requireProject(projectId)
+      const plan = await planExportRun(projectId, current, info.unrealProjects, request)
+      if (!plan.ok) throw new Error(plan.message)
+      const { selection } = plan
+      const planned = {
+        mode: selection.mode,
+        scenes: selection.scenes,
+        houdiniMode: selection.houdiniMode,
+        houdiniProjects: selection.houdiniProjects,
+        unrealProjects: selection.unrealProjects,
+        unrealSets: selection.unrealSets,
+      }
+      if (dryRun) return { started: false, dryRun: true, plan: planned, notes: plan.notes }
+
+      // The run is driven by the window that answers this call, so it has to
+      // be the project's own window: that is where its character pages render
+      // from the same controller. Started from a Home window, the run would be
+      // invisible there — and the project's window, opened later, would take
+      // the same job file for a run of its own that a reload left behind.
+      const shown = await context.activeProjectDir()
+      if (normalizePathLower(shown) !== normalizePathLower(projectId)) {
+        throw new Error(
+          'That project is not open in a studio window. Call open_project with its .dcsp file first, then try again.',
+        )
+      }
+      // The app's own gates, in the order its button and panel apply them.
+      const editor = openEditorFor(projectId, current.id)
+      if (editor?.isBusy()) {
+        throw new Error(
+          `“${current.name}” is open in the app with unsaved changes (or a save in progress) — the export runs the generated scripts on disk. Save or discard them there first.`,
+        )
+      }
+      if (!current.scenePath) throw new Error('No primary Daz scene is linked — link one before exporting.')
+      if (selection.mode !== 'rom-only' && !current.exportPath.trim()) {
+        throw new Error(
+          'This character has no export directory (it has no folder of its own) — move it into a folder first.',
+        )
+      }
+      if (liveExportRun(projectId, current.id)) {
+        throw new Error(
+          'An export run of this character is already in progress — read it with get_export_status, or stop it with stop_export.',
+        )
+      }
+      const usesDaz = !isUnrealOnlyRun(selection) && selection.mode !== 'houdini-only'
+      if (usesDaz) {
+        // The Runner is ONE resource: a job file already waiting or being
+        // worked belongs to another run, and a new handoff would replace it.
+        const jobFiles = await api.fetchExporterJobFiles()
+        const live = jobFiles.filter((file) => file.kind === 'pending' || file.mayBeLive)
+        if (live.length > 0) {
+          throw new Error(
+            `A Daz job file is already ${live[0].kind === 'pending' ? 'waiting for Daz Studio' : 'being worked by Daz Studio'} (${live[0].fileName}) — wait for that run, or clear it in the app first.`,
+          )
+        }
+        const gate = await api.fetchExportRunnerGate().catch(() => ({ blocked: false as const }))
+        if (gate.blocked) {
+          throw new Error(
+            gate.reason === 'no-install-folder'
+              ? 'No Daz Studio install is configured — set it in the app’s Settings first.'
+              : gate.reason === 'not-installed'
+                ? 'The DTH Runner plugin is not installed in Daz Studio — install it from the app’s Settings → General first.'
+                : `The DTH Runner plugin in Daz Studio (${gate.installedVersion}) is older than the bundled one (${gate.bundledVersion}) — update it in the app’s Settings → General first.`,
+          )
+        }
+      }
+
+      const run = exportRunController(projectId, current.id, current.name)
+      // The task rows name each Houdini project's networks from the stored
+      // scans — the panel reads them when it opens; nothing opened here.
+      await run.loadHipSets()
+      const launch = await launchExportRun(run, selection)
+      if (launch.outcome === 'refused') {
+        throw new Error([launch.message, launch.description].filter(Boolean).join('\n'))
+      }
+      return {
+        started: true,
+        firstLeg: launch.leg,
+        ...(launch.leg === 'daz'
+          ? { daz: launch.dazWasRunning ? 'handed to the running Daz Studio' : 'Daz Studio was started' }
+          : {}),
+        plan: planned,
+        notes: plan.notes,
+        next: 'The run continues on its own. Poll get_export_status: `run` is the live run (null once it is over) and `said` carries its finish report.',
+      }
+    },
+  }),
+
+  tool({
+    name: 'stop_export',
+    title: 'Stop a DTH Export run',
+    description:
+      'Stop the export run of a character that this app window is driving. A job Daz Studio has not picked up yet is aborted (the job file is deleted, nothing runs). A run that is being worked is interrupted: it stops at its next safe point — the step in progress finishes first — and the Houdini projects and Unreal sends still queued never start. An import already handed to the Unreal editor cannot be stopped from here. Returns what was done; the run’s own report follows in get_export_status.',
+    input: scope,
+    annotations: { destructiveHint: true },
+    run: async ({ project, character }) => {
+      const projectId = projectDir(project)
+      const current = await resolveCharacter(project, character)
+      const run = liveExportRun(projectId, current.id)
+      if (!run) {
+        throw new Error(
+          'No export run of this character is being driven by this app window. If one is running (get_export_status shows a job file), it was started in another window or before a restart — open the character with show_character so the window picks it up, then stop it.',
+        )
+      }
+      const view = run.getSnapshot()
+      if (view.pending === true && !view.progress && !view.houdini) {
+        const result = await run.abort()
+        if (!result.ok) throw new Error(result.message)
+        return { stopped: 'aborted', message: result.message }
+      }
+      if (view.progress || view.houdini) {
+        const result = await run.interrupt()
+        if (!result.ok) throw new Error(result.message)
+        return { stopped: 'interrupting', message: result.message }
+      }
+      if (view.unrealRun && view.unrealRun.state !== 'finished') {
+        throw new Error(
+          'The export legs are done and the import is in the Unreal editor’s hands — it cannot be stopped from the studio.',
+        )
+      }
+      throw new Error('The run is between steps — ask again in a moment.')
     },
   }),
 

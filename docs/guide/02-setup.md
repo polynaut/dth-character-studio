@@ -188,7 +188,7 @@ that, per project. See
 Off by default. Switch **MCP server** on and an AI agent on this computer —
 Claude Code, or any other MCP client — can work with the studio while it is
 running: look up your projects and characters, ask which frame a pose lands on,
-change a character and regenerate its files.
+change a character and regenerate its files, and run a DTH Export.
 
 The section shows the one command that connects Claude Code; click it to copy.
 It contains an access token — treat it like a password. **Replace access token**
@@ -197,7 +197,16 @@ locks out every client set up with the old one.
 - The server listens on this computer only, and only while the studio is open.
 - A change an agent makes is saved and generated exactly like pressing **Save**,
   and is refused while that character has unsaved edits in the app.
-- Agents cannot start an export, and cannot rename or delete anything.
+- An agent can also rename or delete a character, rename the project and change
+  its project settings. Anything that removes files — deleting a character,
+  clearing the exports of a renamed one, moving the characters folder — only
+  happens when the agent's call says so explicitly, and a deleted character
+  keeps its Daz scenes and Houdini projects unless told otherwise.
+- An agent can start a **DTH Export** for a character, follow it and stop it —
+  the same run the **DTH Export** panel starts, shown on the character's page
+  like any other. The project has to be open in the studio, the character
+  saved, and nothing is sent to Unreal unless the agent names the project.
+- Agents cannot delete a project.
 
 Changes here apply at once — they don't wait for **Save**.
 

@@ -26,7 +26,6 @@ import dthLogo from '#/assets/dth-logo.webp'
 import { RunnerGateNotice } from '#/components/runner-gate-notice.tsx'
 import {
   MultipleDazInstancesError,
-  executeCharacterJobs,
   fetchCachedHoudiniScans,
   fetchExecuteScenes,
   fetchExportRunnerGate,
@@ -35,7 +34,6 @@ import {
   fetchUnrealSendPlan,
   fileExists,
   scanCharacterHoudiniProjects,
-  verifyDazExportsLanded,
 } from '#/lib/rom/api.ts'
 import { unidentifiedEditorTargets } from '#/lib/rom/unreal-jobs.ts'
 import type { UnrealEditorProbe } from '#/lib/rom/unreal-jobs.ts'
@@ -49,13 +47,14 @@ import {
 } from '#/lib/rom/execute-jobs.ts'
 import type { ExecuteSceneStatus, RunnerGate, UnrealSendPlan } from '#/lib/rom/api.ts'
 import type {
-  ExportMode,
   HoudiniProjectImports,
   HoudiniRunMode,
   RunChoice,
 } from '#/lib/rom/execute-jobs.ts'
 import { sceneHairExportEnabled } from '@dth/rom'
 import type { Character } from '@dth/rom'
+import { launchExportRun } from '#/lib/rom/export-run/start.ts'
+import type { ExportRunController } from '#/lib/rom/export-run/controller.ts'
 
 import { EMPTY_SELECTION } from './progress.tsx'
 import {
@@ -70,58 +69,18 @@ export function DthExportPanel({
   projectId,
   character,
   unrealProjects,
+  run,
   onClose,
-  onExported,
-  onHoudiniQueue,
-  onUnrealOnly,
 }: {
   projectId: string
   character: Character
   /** The project's linked `.uproject`s — the run's third leg. */
   unrealProjects: ReadonlyArray<string>
   onClose: () => void
-  /** A handoff was written — the header button flips to Abort. Carries the
-   *  run's selection (run order) for the header's task cards; `houdiniProjects`
-   *  is empty when the Houdini leg won't run exports (open-only, rom-only),
-   *  `houdiniScenes` = the scene scope that leg will export (its networks). */
-  onExported: (run: {
-    scenes: Array<string>
-    houdiniProjects: Array<string>
-    houdiniScenes: Array<string>
-    /** The Unreal projects the run finishes into ([] = none picked). */
-    unrealProjects: Array<string>
-    /** The export sets to hand over — the user's own tick list. */
-    unrealSets: Array<string>
-    /** Which of those sets each project ALREADY holds (the send plan's probe) —
-     *  what lets the run's Unreal rows say "Re-import" instead of guessing.
-     *  undefined when the probe never landed: the rows then claim a plain
-     *  "Import" and the send decides (it re-probes for real). */
-    unrealLocated: Record<string, Record<string, string>> | undefined
-    /** What the batch does to each scene — the Daz rows' subtitle. */
-    mode: ExportMode
-    /** The handoff started Daz itself (vs. handing to a running one). */
-    dazLaunched: boolean
-    /** Daz was ALREADY up, so it owes the batch a claim — the run watch waits
-     *  for it and falls back to the wait-for-close modal. Never waited on here:
-     *  that is what kept Start on "Starting..." for ten seconds. */
-    dazWasRunning: boolean
-  }) => void
-  /** A skip-Daz run handed its selection straight to Houdini (no Daz batch) —
-   *  the caller starts the sequential project queue on these scenes. */
-  onHoudiniQueue: (
-    projects: Array<string>,
-    scenes: Array<string>,
-    unrealProjects: Array<string>,
-    unrealSets: Array<string>,
-    unrealLocated: Record<string, Record<string, string>> | undefined,
-  ) => void
-  /** Neither Daz nor Houdini runs — the whole run is the Unreal send, off the
-   *  exports already on disk. */
-  onUnrealOnly: (
-    unrealProjects: Array<string>,
-    unrealSets: Array<string>,
-    unrealLocated: Record<string, Record<string, string>> | undefined,
-  ) => void
+  /** The character's run controller: Start arms the run on it (the Daz
+   *  handoff, the skip-Daz Houdini queue or the Unreal-only send — see
+   *  `launchExportRun`), and it owns everything that follows. */
+  run: ExportRunController
 }) {
   // Rows render immediately from the linked scenes; the affected-detection
   // (one stat + signature per scene) fills in and pre-checks the changed ones.
@@ -849,117 +808,28 @@ export function DthExportPanel({
       // Nobody looked, so the rows claim a plain "Import" and the send
       // decides — it re-probes for real.
       const located = sendPlan?.located
-      // Nothing to run in Daz OR Houdini: this IS the "just re-import in
-      // Unreal" case, and it is one file write away — reached through "Skip
-      // Daz", or through any mode with no scene ticked (see
-      // {@link unrealOnlyRun}).
-      if (unrealOnlyRun) {
-        onUnrealOnly(unrealTargets, chosenSets, located)
-        onClose()
-        return
-      }
-      // Skip Daz: the Houdini selection IS the run — the same machinery the
-      // after-batch continuation drives, minus the batch.
-      if (mode === 'houdini-only') {
-        // Belt and braces, the export-only re-probe's sibling: the panel's
-        // status is a snapshot, and an export folder can be cleared while it
-        // sits open — a vanished `.dth` must land back in the panel, not in
-        // a Houdini session with nothing to import. ("Export all" scopes by
-        // every linked scene instead, and the Houdini side skips gracefully.)
-        if (houdiniMode === 'export-selected') {
-          const fresh = await fetchExecuteScenes({ data: { projectId, id: character.id } })
-          const missing = scenesMissingExport('houdini-only', fresh, checked)
-          if (missing.length > 0) {
-            setStatus(fresh)
-            const names = missing.map((s) =>
-              (s.scenePath.split(/[\\/]/).pop() ?? s.scenePath).replace(/\.[^./\\]+$/, ''),
-            )
-            toast.error(
-              `No Daz export on disk for ${names.join(', ')} — run ROM + Export first, or unselect ${missing.length === 1 ? 'it' : 'them'}.`,
-            )
-            return
-          }
-          // PRESENT is not LANDED. `exportExists` above is `mtime > 0` — which
-          // a 0-byte `.dth` has too, and that is exactly what a Daz export the
-          // script engine killed mid-Alembic leaves behind (see
-          // `verifyDazExportsLanded`). "Skip Daz — use last exports" is the one
-          // mode whose entire input is what happens to be on disk, so it is the
-          // one that most needs the same verdict the after-batch continuation
-          // gets: without it the corpse a crashed export left days ago cooks
-          // into a green Houdini checkmark, which is the cascade this guard
-          // exists to stop, reached from the other end.
-          const dead = (
-            await verifyDazExportsLanded({
-              data: { projectId, id: character.id, scenes: chosenScenes, requireDth: true },
-            }).catch(() => [])
-          ).filter((set) => set.reason)
-          if (dead.length > 0) {
-            toast.error(
-              `The Daz export on disk did not land for ${dead.map((set) => set.label).join(', ')} — export ${dead.length === 1 ? 'that scene' : 'those scenes'} again before running Houdini over it.`,
-              { description: dead.map((set) => `${set.label}: ${set.reason}`).join('\n') },
-            )
-            return
-          }
-        }
-        onHoudiniQueue(chosenHips, chosenScenes, unrealTargets, chosenSets, located)
-        onClose()
-        return
-      }
-      // Belt and braces for "Export only": the panel's scene status is a
-      // snapshot from when it opened, and the selection can outlive it — a ROM
-      // animation deleted since then (in Daz, by hand) would ride the stale
-      // go-ahead into the handoff. Re-probe at the decision point; a refusal
-      // lands the fresh status in the panel (the gate's notice + disabled
-      // Start + the rows' real state) instead of a failure after the fact.
-      if (mode === 'export-only') {
-        const fresh = await fetchExecuteScenes({ data: { projectId, id: character.id } })
-        const missing = scenesMissingRomAnimation('export-only', fresh, checked)
-        if (missing.length > 0) {
-          setStatus(fresh)
-          const names = missing.map((s) =>
-            (s.scenePath.split(/[\\/]/).pop() ?? s.scenePath).replace(/\.[^./\\]+$/, ''),
-          )
-          toast.error(
-            `No saved ROM animation for ${names.join(', ')} — run a ROM build first, or unselect ${missing.length === 1 ? 'it' : 'them'}.`,
-          )
-          return
-        }
-      }
-      const result = await executeCharacterJobs({
-        // Preserve row order — the jobs run top to bottom.
-        data: {
-          projectId,
-          id: character.id,
-          scenes: chosenScenes,
-          mode,
-          // Skipping means no Houdini leg: the record must not name one, or
-          // a reloaded window would restore a continuation nobody asked for.
-          houdiniProjects: houdiniMode === 'skip' ? [] : chosenHips,
-          houdiniMode,
-          unrealProjects: unrealTargets,
-          unrealSets: chosenSets,
-        },
-      })
-      onExported({
+      // The decision itself — which leg starts, the re-probes at the decision
+      // point, the handoff — is `launchExportRun`, shared with the MCP tool.
+      const launch = await launchExportRun(run, {
+        mode,
         scenes: chosenScenes,
-        houdiniProjects: dazOnlyMode || houdiniMode === 'skip' ? [] : chosenHips,
-        // The scene scope the Houdini leg will export (→ the networks its
-        // task cards name) — the continuation recomputes the same set.
-        houdiniScenes: chosenScenes,
+        houdiniProjects: chosenHips,
+        houdiniMode,
         unrealProjects: unrealTargets,
         unrealSets: chosenSets,
         unrealLocated: located,
-        mode,
-        // Whether the handoff STARTED Daz — the status line's opening word
-        // says "opening Daz Studio" only when that is what is happening.
-        dazLaunched: result.dazLaunched,
-        // A Daz that was already up owes us a claim; the run watch waits for it
-        // (see the action's onExported). The panel does NOT — waiting here is
-        // what made Start sit on "Starting…" for ten seconds before closing.
-        dazWasRunning: result.dazWasRunning,
       })
+      if (launch.outcome === 'refused') {
+        // A refusal lands the fresh status in the panel (the gate's notice +
+        // disabled Start + the rows' real state) instead of a failure after
+        // the fact.
+        if (launch.fresh) setStatus(launch.fresh)
+        toast.error(launch.message, { description: launch.description })
+        return
+      }
       onClose()
-      const count = `${result.scenes.length} scene${result.scenes.length === 1 ? '' : 's'}`
+      if (launch.leg !== 'daz') return
+      const count = `${launch.scenes} scene${launch.scenes === 1 ? '' : 's'}`
       const what =
         mode === 'rom-only'
           ? 'queued for a ROM build'
@@ -967,7 +837,7 @@ export function DthExportPanel({
             ? 'queued for hair export'
             : 'queued for export'
       toast.success(
-        result.dazWasRunning
+        launch.dazWasRunning
           ? // The plugin polls for the job file, so a running Daz picks it up.
             `Jobs handed to the running Daz Studio — ${count} ${what}.`
           : `Started Daz Studio — ${count} ${what}.`,
