@@ -235,6 +235,9 @@ export interface TauriMockState {
   dazInstances?: number
   /** Let every command held on a `holdPaths` path proceed, and stop holding. */
   releaseHeld: () => void
+  /** Fire a native event at the page's listeners — e.g. an OS file drag
+   *  (`tauri://drag-enter`), which no browser input can produce. */
+  emit: (event: string, payload: unknown) => void
   /** Mutable: the answer `houdini_running` gives from now on. */
   houdiniRunning: boolean
   /** Mutable: the answer `houdini_job_exit_code` gives from now on. */
@@ -289,6 +292,8 @@ export function installTauriMock(seed: TauriMockSeed): void {
   const unhandled: Array<string> = []
   // The single object both the command switch and the spec hold — mutating
   // `state.houdiniRunning` from a spec is how a run goes live and then exits.
+  /** Callback ids registered per event name by `plugin:event|listen`. */
+  const listeners = new Map<string, Array<number>>()
   const state: TauriMockState = {
     files,
     /** The mtime every file reports — a spec seeding an mtime-keyed cache needs it. */
@@ -302,6 +307,11 @@ export function installTauriMock(seed: TauriMockSeed): void {
     houdiniRunning: seed.houdiniRunning ?? false,
     houdiniExitCode: seed.houdiniExitCode ?? null,
     unrealOpenProjects: seed.unrealOpenProjects ?? { editors: 0, projects: [], unknown: 0 },
+    emit: (event, payload) => {
+      for (const id of listeners.get(event) ?? []) {
+        ;(w[`_${id}`] as ((e: unknown) => void) | undefined)?.({ event, id, payload })
+      }
+    },
     releaseHeld: () => {
       holdPaths.clear()
       for (const resolve of held.splice(0)) resolve()
@@ -530,8 +540,11 @@ export function installTauriMock(seed: TauriMockSeed): void {
         return seed.appDataDir
       case 'plugin:app|version':
         return seed.version
-      case 'plugin:event|listen':
+      case 'plugin:event|listen': {
+        const event = String(args.event)
+        listeners.set(event, [...(listeners.get(event) ?? []), Number(args.handler)])
         return nextId++
+      }
       case 'plugin:event|unlisten':
       case 'plugin:event|emit':
         return null

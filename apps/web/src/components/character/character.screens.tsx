@@ -2,9 +2,11 @@ import { clickByName, typeInto, waitFor } from '../../../design-system/drive.ts'
 import { defineScreens } from '../../../design-system/screens.ts'
 
 import { P } from '../../../smoke/fixture-paths.ts'
+import type { TauriMockState } from '../../../smoke/tauri-mock.ts'
 
 const route = `/projects/${encodeURIComponent(P.project)}/characters/${P.characterId}`
 const HOUDINI = 'C:/Program Files/Side Effects Software/Houdini 22.0.368'
+const ROM_SCENE = `${P.charFolder}/daz3d/Kira_ROM_G9.duf`
 const settingsPath = `${P.appData}/settings.json`
 
 // A scan is an hython run, so the fake needs an install to run it in.
@@ -132,5 +134,76 @@ export default defineScreens('Character', [
     drive: async () => {
       await waitFor(() => document.body.textContent?.includes('scenes folder'))
     },
+  },
+  {
+    id: 'character-products',
+    title: 'Character: Products tab',
+    description: 'The Daz products a scan found in the character, with the project opted in.',
+    route: `${route}?tab=products`,
+    seed: { demo: true, activeProjectFile: P.dcsp, dazProductsEnabled: true, productScan: true },
+  },
+  {
+    id: 'character-notes',
+    title: 'Character: Notes tab',
+    route: `${route}?tab=notes`,
+    seed: { demo: true, activeProjectFile: P.dcsp },
+  },
+  {
+    id: 'character-no-scene',
+    title: 'Character editor: no Daz scene yet',
+    description: 'A character created without a scene: the dashed box is the one live control, the rest of the editor is locked.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp },
+    tune: (seed) => {
+      const file = `${P.charFolder}/Kira.json`
+      const character = JSON.parse(seed.files[file]) as Record<string, unknown>
+      seed.files[file] = JSON.stringify({ ...character, scenePath: '', sceneSettings: [], extraScenes: [] })
+      delete seed.files[P.scene]
+    },
+    drive: async () => {
+      await waitFor(() => document.body.textContent?.includes('No Daz scene yet'))
+    },
+  },
+  {
+    id: 'character-drop-overlay',
+    title: 'Character editor: a file dragged over the page',
+    description: 'The page-wide drop overlay while a character export hovers the window.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp },
+    drive: async () => {
+      await waitFor(() => document.querySelector('main[data-filedrop-id]'))
+      const dpr = window.devicePixelRatio || 1
+      // The OS drag never reaches a browser; the fake fires the native event the app listens to.
+      ;(window as unknown as { __tauriMock: TauriMockState }).__tauriMock.emit('tauri://drag-enter', {
+        paths: ['D:/Downloads/Kira.dcsc.zip'],
+        position: { x: 40 * dpr, y: 40 * dpr },
+      })
+      await waitFor(() => document.querySelector('[data-slot="drop-overlay"]'))
+    },
+    height: 760,
+  },
+  {
+    id: 'scan-frames-running',
+    title: 'Import from Daz scene: scan running',
+    description: 'The dashed busy box while Daz Studio scans the picked scene, with its Cancel.',
+    route,
+    seed: {
+      demo: true,
+      activeProjectFile: P.dcsp,
+      dialogPath: ROM_SCENE,
+      sceneAnimationFrames: { [ROM_SCENE]: 260 },
+    },
+    // The run script includes the runtime from its own folder; a saved character has it.
+    tune: (seed) => {
+      seed.files[`${P.dazLib}/Scripts/DTH-Character-Studio/.DthUtils.dsa`] = '// runtime'
+    },
+    drive: async (root) => {
+      await clickByName(root, /^FBM\s*Full Body/)
+      await clickByName(root, 'Import from Daz scene')
+      await clickByName(document.body, /Pick a scene/)
+      await clickByName(document.body, 'Start scan')
+      await waitFor(() => document.body.textContent?.includes('scanning its frames'))
+    },
+    height: 760,
   },
 ])
