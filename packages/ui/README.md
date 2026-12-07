@@ -2,7 +2,7 @@
 
 The kit: primitives and presentational components every screen is built from. The catalog is the design system site in `apps/web/design-system` (`pnpm design-system`, http://localhost:4334).
 
-The audit (`pnpm audit:design-system`, or the site's Audit page) scans product code for palette colours, colour literals, raw controls and one-off durations. It is at zero; keep it there. Nothing in CI enforces that yet. Zero drift is not the whole rework: many click targets are `Pressable` where a `Button` variant may fit, and a few status texts stay hand-built on purpose (the ROM run report, status words inside a sentence, list items).
+The audit (`pnpm audit:design-system`, or the site's Audit page) scans product code for palette colours, colour literals, raw controls and one-off durations. It is at zero, and CI keeps it there: `pnpm audit:design-system --check` runs in the validate job and fails on any hit. A real exception is named at the site with `ds-allow: <reason>`. A few status texts stay hand-built on purpose (the ROM run report, status words inside a sentence, list items).
 
 ## Tokens
 
@@ -26,7 +26,13 @@ Tailwind's scale, plus two steps below `text-xs`: `text-2xs` (11px) and `text-3x
 
 ## Icons
 
-Lucide, from `lucide-react`. 16px (`size-4`) in controls and status lines.
+Lucide, from `lucide-react`. Three sizes, by where the icon sits:
+
+- 16px (`size-4`): the default. Buttons, status lines, notices. `Button` sets it; don't repeat it.
+- 14px (`size-3.5`): dense rows and tables, icon buttons on a card, `size="sm"` status lines and notices.
+- 12px (`size-3`): inside a chip or a badge, and the small corner marks on a card.
+
+20px (`size-5`) only for a panel's close button and a report's verdict icon.
 
 ## Tooltips
 
@@ -49,11 +55,17 @@ In a modal footer, Cancel is the first child of the right-aligned row, left of t
 - `Checkbox` for checkboxes and pick-one radios, with `tone` for a tool's brand colour. `Input`, `Textarea`, `Select`, `Switch` for the rest.
 - No raw `<button>`, `<input>`, `<select>` or `<textarea>` in product code.
 
+## Which section
+
+- `Section`: a titled card. Title, `info` (the "i" popup, labelled from the title), `description`, `actions` on the right. Every card on Settings, Tools and the character page is one. `size="lg"` for the character page's main blocks. No hand-built `rounded-lg border bg-card p-5`.
+- A card whose child draws its own header (a title with an inline Rescan) is a `Section` with no title.
+
 ## Which status display
 
 - `StatusIndicator`: an inline line, a tone-coloured icon and text. `size="sm"` in dense panels (where the surrounding text is `text-xs`). It is inline; pass `className="flex"` where it replaces a paragraph, plus margins. No hand-built `<p className="text-destructive">`.
 - An error with a Retry button is a `Notice` with an `action`, not a status line.
 - `Notice`: a tinted callout that needs reading or has an action.
+- `EmptyState`: the dashed box that stands where a list or a result would be. `busy` while it loads. No hand-built `border-dashed` paragraph.
 - `ToolCard`'s `attention` state is colour-only. Pair it with a `StatusIndicator` or `Notice` that says what needs attention.
 
 Tones: `success`, `warning`, `error`, `info`, `neutral`.
