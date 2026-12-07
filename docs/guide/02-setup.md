@@ -197,7 +197,12 @@ locks out every client set up with the old one.
 - The server listens on this computer only, and only while the studio is open.
 - A change an agent makes is saved and generated exactly like pressing **Save**,
   and is refused while that character has unsaved edits in the app.
-- Agents cannot start an export, and cannot rename or delete anything.
+- An agent can also rename or delete a character, rename the project and change
+  its project settings. Anything that removes files — deleting a character,
+  clearing the exports of a renamed one, moving the characters folder — only
+  happens when the agent's call says so explicitly, and a deleted character
+  keeps its Daz scenes and Houdini projects unless told otherwise.
+- Agents cannot start an export, and cannot delete a project.
 
 Changes here apply at once — they don't wait for **Save**.
 

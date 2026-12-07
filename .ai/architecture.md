@@ -364,7 +364,26 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
 - **Tools wrap the `api/` functions the routes call** — never a parallel
   implementation. `update_character` runs the editor's own save rules
   (`lib/character-save-blockers.ts`, shared with `useCharacterDraft`) and then
-  save + generate.
+  save + generate. `rename_character` is the title rename's sequence
+  (`fetchCharacterRenameImpact` → save → generate with `previousName` →
+  `applyCharacterRenameCleanup`), `create_character` passes the name as
+  `relFolder` like the New-character dialog does (without it the definition
+  lands loose in the characters root).
+- **What a dialog asks in the app, an argument asks here.** A tool that removes
+  files refuses until the call carries the matching flag, and the refusal says
+  what would be lost: `confirmClearExports` (rename), `confirm` (delete),
+  `confirmMoveCharacters` (`charactersSubdir`). `delete_character` keeps the
+  Daz-scenes and Houdini subfolders unless told otherwise — the reverse of
+  asking, because scenes are the one thing that cannot be regenerated. There is
+  deliberately no `delete_project`.
+- **A tool leaves a page before removing what it shows.** Deleting the open
+  character, or moving the characters root under it, first navigates that
+  window to the project page: a mounted editor of a gone or moved character
+  re-creates it (or writes the old paths back) on its next Save.
+- **The export-run mirror.** "A run is on screen" is component state in
+  `editor-header.tsx`; it is mirrored into `lib/mcp/open-editor.ts`
+  (`markExportRun`) so rename/delete refuse mid-run like the title rename does.
+  It knows only about a run THIS window's page is showing.
 - **A write never goes behind the open editor's back.** The editor's draft and
   baseline are React state; a definition saved underneath it would be shown
   stale and then overwritten by the next Save. `useCharacterDraft` registers

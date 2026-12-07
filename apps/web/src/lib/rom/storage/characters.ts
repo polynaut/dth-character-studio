@@ -42,6 +42,7 @@ import {
 import { studioVersion } from './app-data'
 import { listRecents, moveCharacterMetaDir, readManifest } from './projects'
 import { stripTrailingSeparators, trimSeparators } from '#/lib/path.ts'
+import { withWatchesReleased } from '#/lib/fs-watch.ts'
 import type { Project } from './projects'
 
 // The character library: scanning a project's folder for definitions and the
@@ -386,7 +387,11 @@ async function renameCharacterPath(
   what: 'folder' | 'definition file' | 'notes file',
 ): Promise<void> {
   try {
-    await renameWithRetry(from, to)
+    // A folder is renamed with this window's OWN watches inside it let go: the
+    // open character page watches its scene folder, and that handle alone made
+    // the page refuse to rename its own character (see withWatchesReleased).
+    if (what === 'folder') await withWatchesReleased(from, () => renameWithRetry(from, to))
+    else await renameWithRetry(from, to)
   } catch (error) {
     if (!isLockedPathError(error)) throw error
     throw new Error(

@@ -141,6 +141,12 @@ export const TRIGGERS = [
     anchor: '**A local smoke result can be a LIE if another checkout holds the port.**',
   },
   {
+    id: 'watch-blocks-rename',
+    path: /apps\/web\/src\/lib\/fs-watch\.ts$|groom-fields\.tsx$/,
+    doc: GOTCHAS_DESKTOP,
+    anchor: 'A directory watch is an open handle',
+  },
+  {
     id: 'mcp-window-listen',
     path: /apps\/web\/src\/lib\/mcp\/bridge\.ts$/,
     doc: GOTCHAS_DESKTOP,

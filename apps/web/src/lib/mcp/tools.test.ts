@@ -365,6 +365,17 @@ const NO_IMPACT = {
   houdiniBlocked: '',
 }
 
+describe('create_character', () => {
+  it("creates the character in a folder of its own, like the app's dialog", async () => {
+    api.createCharacter.mockResolvedValue(character())
+    const args = { project: PROJECT, name: 'Lara', genesis: 'G9', gender: 'female' }
+    await call('create_character', args)
+    expect(api.createCharacter.mock.calls[0][0].data.relFolder).toBe('Lara')
+    await call('create_character', { ...args, relFolder: 'heroes/Lara' })
+    expect(api.createCharacter.mock.calls[1][0].data.relFolder).toBe('heroes/Lara')
+  })
+})
+
 describe('rename_character', () => {
   beforeEach(() => {
     api.fetchCharacter.mockResolvedValue(character())

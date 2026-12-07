@@ -26,6 +26,10 @@ import type { Character } from '@dth/rom'
 // an agent gets the studio's own behaviour (validation, save + generate, the
 // frame math), never a parallel implementation of it.
 //
+// A tool that removes files asks first, the way the app's dialogs do: it
+// refuses until the call carries the matching confirm flag, and the refusal
+// names what would be lost.
+//
 // What is deliberately NOT here yet: starting or aborting an export run. The
 // Daz → Houdini → Unreal continuation is orchestrated by the character page's
 // export button (components/character/dth-export.tsx), not by the api layer,
@@ -329,12 +333,20 @@ const TOOLS: Array<Tool> = [
       relFolder: z
         .string()
         .optional()
-        .describe("Subfolder under the project's characters root; omit for the default."),
+        .describe(
+          "Folder of the character under the project's characters root; omit for one named after the character (what the app creates).",
+        ),
     }),
     annotations: {},
     run: async ({ project, ...input }, context) => {
       const projectId = projectDir(project)
-      const created = await api.createCharacter({ data: { projectId, ...input } })
+      // The app always creates a character in a folder of its own. Without one
+      // the definition lands loose in the characters root and shares that
+      // folder's scenes/houdini/export subfolders with every other loose one
+      // (measured in the first live run: `<project>/McpLara.json`).
+      const created = await api.createCharacter({
+        data: { projectId, ...input, relFolder: input.relFolder ?? input.name },
+      })
       let generation: Awaited<ReturnType<typeof generateReport>> | { error: string }
       try {
         generation = await generateReport(projectId, created.id, false)

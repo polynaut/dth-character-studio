@@ -20,8 +20,94 @@
  */
 import { isTauri } from '@tauri-apps/api/core'
 
+import { normalizePathLower } from './path.ts'
+
 /** Stops the watch. Idempotent, never throws. */
 export type StopWatching = () => void
+
+interface ActiveWatch {
+  paths: ReadonlyArray<string>
+  onChange: (changed: Array<string>) => void
+  delayMs: number
+  /** The plugin's stop for the watch as currently armed; null while released. */
+  unwatch: (() => void) | null
+  /** The caller stopped it — a re-arm must not bring it back. */
+  stopped: boolean
+}
+
+/** Every watch that is armed right now — see {@link withWatchesReleased}. */
+const active = new Set<ActiveWatch>()
+
+/** Arm (or re-arm) one watch over the paths that exist. False = not armed. */
+async function arm(entry: ActiveWatch): Promise<boolean> {
+  const { exists, watch } = await import('@tauri-apps/plugin-fs')
+  const there = await Promise.all(entry.paths.map((path) => exists(path).catch(() => false)))
+  const present = entry.paths.filter((_, i) => there[i])
+  if (present.length === 0) return false
+  const unwatch = await watch(present, (event) => entry.onChange(event.paths), {
+    delayMs: entry.delayMs,
+  })
+  if (entry.stopped) {
+    unwatch()
+    return false
+  }
+  entry.unwatch = unwatch
+  return true
+}
+
+function disarm(entry: ActiveWatch): void {
+  const unwatch = entry.unwatch
+  entry.unwatch = null
+  try {
+    unwatch?.()
+  } catch {
+    // already gone with its webview — nothing left to stop
+  }
+}
+
+const fold = (path: string) => normalizePathLower(path)
+
+/**
+ * Run `work` — a rename or move of the folder `dir` — with this window's own
+ * watches inside that folder let go, and re-arm them afterwards.
+ *
+ * Windows refuses to rename a DIRECTORY while a handle is open anywhere below
+ * it, and a directory watch IS such a handle. The character page watches its
+ * selected scene's folder, which normally lives inside the character folder —
+ * so the page blocked the rename of its own character (measured 2026-12-07:
+ * the title rename failed with "a file inside it is open in another program"
+ * whenever the linked scene sat in the character folder, and worked with the
+ * scene outside it).
+ *
+ * The handle closes a moment AFTER the plugin's unwatch returns; callers use a
+ * retrying rename (`renameWithRetry`), which absorbs that. After `work` a
+ * released watch is re-armed over whichever of its paths still exist: all of
+ * them when the move failed, none when it succeeded — the owning component
+ * then arms a fresh watch on the new path through its own effect.
+ */
+export async function withWatchesReleased<T>(dir: string, work: () => Promise<T>): Promise<T> {
+  const root = fold(dir)
+  const released = [...active].filter(
+    (entry) =>
+      entry.unwatch !== null &&
+      entry.paths.some((path) => fold(path) === root || fold(path).startsWith(`${root}/`)),
+  )
+  for (const entry of released) disarm(entry)
+  try {
+    return await work()
+  } finally {
+    await Promise.all(
+      released.map(async (entry) => {
+        if (entry.stopped) return
+        try {
+          await arm(entry)
+        } catch {
+          // stays unarmed — the caller's poll / focus refetch carries on alone
+        }
+      }),
+    )
+  }
+}
 
 export async function watchPaths(
   /** Files or directories (directories non-recursively). Paths that don't
@@ -33,18 +119,14 @@ export async function watchPaths(
   { delayMs = 250 }: { delayMs?: number } = {},
 ): Promise<StopWatching | null> {
   if (!isTauri() || paths.length === 0) return null
+  const entry: ActiveWatch = { paths, onChange, delayMs, unwatch: null, stopped: false }
   try {
-    const { exists, watch } = await import('@tauri-apps/plugin-fs')
-    const there = await Promise.all(paths.map((path) => exists(path).catch(() => false)))
-    const present = paths.filter((_, i) => there[i])
-    if (present.length === 0) return null
-    const unwatch = await watch(present, (event) => onChange(event.paths), { delayMs })
+    if (!(await arm(entry))) return null
+    active.add(entry)
     return () => {
-      try {
-        unwatch()
-      } catch {
-        // already gone with its webview — nothing left to stop
-      }
+      entry.stopped = true
+      active.delete(entry)
+      disarm(entry)
     }
   } catch {
     // No watch is a supported outcome (see the header) — the caller's poll
