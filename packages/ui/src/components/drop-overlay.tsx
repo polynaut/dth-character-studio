@@ -21,8 +21,8 @@ export function DropOverlay({
     <div
       data-slot="drop-overlay"
       className={cn(
-        'pointer-events-none flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10 font-medium text-primary',
-        cover === 'page' ? 'fixed inset-4 z-[60] text-base' : 'absolute -inset-2 z-20 text-sm',
+        'pointer-events-none flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10 px-6 text-center font-semibold text-primary',
+        cover === 'page' ? 'fixed inset-4 z-[60] text-3xl' : 'absolute -inset-2 z-20 text-xl',
         className,
       )}
     >
