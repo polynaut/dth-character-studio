@@ -8,7 +8,7 @@ import { browseStart, parentDir } from '#/lib/path.ts'
 import { importPosesFromCsv } from '#/lib/rom/api.ts'
 import { morphKey } from '#/lib/rom/run-log.ts'
 
-import { Button, cn, InfoPopup, Input, Modal, OverrideMark, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from '@dth/ui'
+import { Button, cn, InfoPopup, Input, Modal, Notice, OverrideMark, Pressable, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from '@dth/ui'
 import { CsvImportDialog } from '#/components/csv-import-dialog.tsx'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import { ScanCsvPickerDialog } from '#/components/scan-csv-picker-dialog.tsx'
@@ -658,10 +658,10 @@ export const RomSections = memo(function RomSections({
     <FigureNodeContext.Provider value={figureNode}>
     <div className="space-y-2">
       {!presetFrames && (
-        <div className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+        <Notice tone="warning">
           Couldn't measure the preset ROM frame lengths from the pose assets, so absolute frame
           numbers are unavailable. Make sure the DTH release is scanned in Settings and reachable.
-        </div>
+        </Notice>
       )}
       {ROM_SECTIONS.map((section) => {
         const config = sections[section]
@@ -762,7 +762,7 @@ export const RomSections = memo(function RomSections({
               // handles itself, the Switch and OverrideMark do their own thing)
               // and the summary text beside the Switch (`data-accordion-ignore`):
               // it hugs the toggle, so a slight miss there must not flip the
-              // accordion under the pointer. The real <button> below stays the
+              // accordion under the pointer. The real <Pressable> below stays the
               // accessible control (focus, Enter/Space, aria-expanded) — this
               // handler only enlarges the pointer target.
               onClick={(e) => {
@@ -775,8 +775,7 @@ export const RomSections = memo(function RomSections({
                   surface must be focusable and Enter/Space-operable, and announce
                   its state via aria-expanded. The Switch stays OUTSIDE it — a
                   nested interactive control would be invalid HTML. */}
-              <button
-                type="button"
+              <Pressable
                 aria-expanded={isOpen}
                 onClick={() => setOpen((o) => ({ ...o, [section]: !isOpen }))}
                 className="flex min-w-0 cursor-pointer items-center gap-3 text-left"
@@ -796,7 +795,7 @@ export const RomSections = memo(function RomSections({
                     no {genesis} asset
                   </span>
                 )}
-              </button>
+              </Pressable>
               {/* The scene-gated (GEN) enable rules — an always-visible "i" beside
                   the title instead of tooltips hidden on the disabled Switch. A
                   SIBLING of the accordion button (nested buttons are invalid), and
@@ -1188,7 +1187,7 @@ export const RomSections = memo(function RomSections({
             Nothing is saved until you save the character.
           </p>
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setClearRequest(null)}>
+            <Button variant="outline" onClick={() => setClearRequest(null)}>
               Cancel
             </Button>
             <Button variant="destructive" onClick={onClearConfirmed}>

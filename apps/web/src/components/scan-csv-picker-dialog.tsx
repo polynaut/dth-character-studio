@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 
 import { ChevronDown, ChevronRight, FileText, FolderOpen, Loader2 } from 'lucide-react'
 
-import { Button, Modal } from '@dth/ui'
+import { Button, Modal, PathChip, Pressable } from '@dth/ui'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
-import { PathCode } from '#/components/path-code.tsx'
 import {
   MultipleDazInstancesError,
   abortSceneScan,
@@ -269,7 +268,7 @@ export function ScanCsvPickerDialog({
               </p>
             )}
             <div className="mt-2 flex justify-end">
-              <Button variant="ghost" size="sm" onClick={() => void cancelScan()}>
+              <Button variant="outline" size="sm" onClick={() => void cancelScan()}>
                 Cancel scan
               </Button>
             </div>
@@ -312,8 +311,7 @@ export function ScanCsvPickerDialog({
           {scans.map((scan) => (
             <li key={scan.path} className="rounded-md border">
               <div className="flex items-center">
-                <button
-                  type="button"
+                <Pressable
                   className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
                   onClick={() => onPick(scan.path)}
                 >
@@ -322,9 +320,8 @@ export function ScanCsvPickerDialog({
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {relativeTime(scan.modifiedAt)}
                   </span>
-                </button>
-                <button
-                  type="button"
+                </Pressable>
+                <Pressable
                   aria-label="Show the scan's file path"
                   className="mr-1 shrink-0 rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                   onClick={() =>
@@ -336,13 +333,13 @@ export function ScanCsvPickerDialog({
                   ) : (
                     <ChevronRight className="size-4" />
                   )}
-                </button>
+                </Pressable>
               </div>
               {expandedPath === scan.path && (
                 <div className="border-t px-3 py-2 text-xs">
                   {/* Click copies the FULL path, Alt+click reveals it — the chip
                       only displays a start…end truncation. */}
-                  <PathCode path={scan.path}>{truncatePath(scan.path)}</PathCode>
+                  <PathChip path={scan.path}>{truncatePath(scan.path)}</PathChip>
                 </div>
               )}
             </li>
@@ -350,7 +347,7 @@ export function ScanCsvPickerDialog({
         </ul>
       )}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={dismiss}>
+        <Button variant="outline" onClick={dismiss}>
           Cancel
         </Button>
         {/* Same action as the picker: drop a hand-curated CSV straight on it. */}

@@ -2,8 +2,15 @@ import { useEffect, useState } from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { FolderOpen, FolderPlus, Trash2 } from 'lucide-react'
 
-import { Button, Input, SidePanel } from '@dth/ui'
-import { PathCode, pathChipClass, tallPathChipClass } from '#/components/path-code.tsx'
+import {
+  Button,
+  Input,
+  PathChip,
+  pathChipClass,
+  Pressable,
+  SidePanel,
+  tallPathChipClass,
+} from '@dth/ui'
 import { HeaderNav } from '#/components/header-nav.tsx'
 import { formatDate } from '#/components/overview-controls.tsx'
 import { createProject, fetchRecents, forgetRecent, isDirectory, openProject } from '#/lib/rom/api.ts'
@@ -208,8 +215,7 @@ function HomePage() {
               key={recent.path}
               className="group relative rounded-lg border bg-card transition-colors hover:border-primary"
             >
-              <button
-                type="button"
+              <Pressable
                 onClick={() => void onOpen(recent.path)}
                 className="block w-full p-4 pr-12 text-left"
               >
@@ -222,15 +228,14 @@ function HomePage() {
                 <div className="mt-1 text-xs text-muted-foreground">
                   {formatDate(recent.lastOpenedAt) || 'recently opened'}
                 </div>
-              </button>
-              <button
-                type="button"
+              </Pressable>
+              <Pressable
                 title="Remove from recents"
                 onClick={() => void onForget(recent.path)}
                 className="absolute top-2.5 right-2.5 flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,color] hover:bg-muted hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
               >
                 <Trash2 className="size-4" />
-              </button>
+              </Pressable>
             </li>
           ))}
         </ul>
@@ -259,7 +264,7 @@ function HomePage() {
             </Button>
             {path && (
               // Path chip (taller, to match the button height) for the picked folder.
-              <PathCode path={displayPath(path)} className={tallPathChipClass} />
+              <PathChip path={displayPath(path)} className={tallPathChipClass} />
             )}
           </div>
           {path && (

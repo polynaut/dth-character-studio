@@ -10,7 +10,7 @@ import { useUiConfig } from '../config.tsx'
 import { isOverlayExemptPointerDown } from '../overlay-exempt.ts'
 import { isRefocusPointerDown } from '../refocus-click.ts'
 
-/** How long the slide / fade runs — keep in sync with the `duration-300` classes. */
+/** How long the slide / fade runs — keep in sync with the `duration-(--duration-base)` classes. */
 const ANIM_MS = 300
 
 /**
@@ -134,7 +134,7 @@ export function SidePanel({
     <div className="fixed inset-0 z-50">
       <div
         className={cn(
-          'absolute inset-0 bg-black/50 transition-opacity duration-300',
+          'absolute inset-0 bg-depth/50 transition-opacity duration-(--duration-base) motion-reduce:transition-none',
           shown ? 'opacity-100' : 'opacity-0',
         )}
       />
@@ -179,7 +179,7 @@ export function SidePanel({
             aria-labelledby={titleId}
             tabIndex={-1}
             className={cn(
-              'absolute inset-y-0 right-0 flex h-full w-[75vw] max-w-[1000px] flex-col border-l bg-background shadow-2xl transition-transform duration-300 ease-out outline-none',
+              'absolute inset-y-0 right-0 flex h-full w-[75vw] max-w-[1000px] flex-col border-l bg-background shadow-2xl transition-transform duration-(--duration-base) ease-out outline-none motion-reduce:transition-none',
               shown ? 'translate-x-0' : 'translate-x-full',
               className,
             )}

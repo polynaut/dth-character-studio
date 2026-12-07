@@ -8,7 +8,7 @@ import Markdown, { defaultUrlTransform } from 'react-markdown'
 import { Check, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button } from '@dth/ui'
+import { Button, Notice, Pressable } from '@dth/ui'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import { openExternal } from '#/lib/desktop.ts'
 import {
@@ -280,19 +280,17 @@ export function NotesEditor({
   // disabled editor (same red surface as the app's other inline error boxes).
   if (loadError) {
     return (
-      <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm">
-        <p className="break-all text-red-600 dark:text-red-400">
-          Couldn't load the notes: {loadError}
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-2"
-          onClick={() => setLoadNonce((n) => n + 1)}
-        >
-          Retry
-        </Button>
-      </div>
+      <Notice
+        tone="error"
+        title="Couldn't load the notes"
+        action={
+          <Button variant="outline" size="sm" onClick={() => setLoadNonce((n) => n + 1)}>
+            Retry
+          </Button>
+        }
+      >
+        {loadError}
+      </Notice>
     )
   }
 
@@ -314,6 +312,7 @@ export function NotesEditor({
             label="Drop images / media to embed"
             className="rounded-md"
           >
+            {/* ds-allow: markdown editor surface, not a form field */}
             <textarea
               ref={areaRef}
               value={text}
@@ -416,8 +415,7 @@ export function NotesEditor({
           ) : (
             // Empty: the whole box is a silent click-to-write target (the pencil
             // appears on hover; the textarea placeholder does the teaching).
-            <button
-              type="button"
+            <Pressable
               aria-label="Write notes"
               className="block h-24 w-full cursor-text"
               onClick={() => setMode('write')}

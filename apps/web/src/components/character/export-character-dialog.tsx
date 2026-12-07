@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { Button, Modal, Switch } from '@dth/ui'
+import { Button, Modal, Notice, Switch } from '@dth/ui'
 
 /**
  * The Export operation's dialog: what always travels (the character folder —
@@ -44,10 +44,10 @@ export function ExportCharacterDialog({
         project page to restore it as a new one.
       </p>
       {dirty && (
-        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm">
+        <Notice tone="warning">
           There are unsaved changes — the zip is packed from what’s on disk, so Save first to
           include them.
-        </p>
+        </Notice>
       )}
       <div className="space-y-3 rounded-md border bg-card p-3">
         <div>
@@ -78,7 +78,7 @@ export function ExportCharacterDialog({
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" disabled={busy} onClick={onClose}>
+        <Button variant="outline" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
         {/* Fire and forget on purpose — `busy`/`error` are the dialog's channel. */}

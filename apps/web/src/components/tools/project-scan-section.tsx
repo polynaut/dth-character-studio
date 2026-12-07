@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Ban, ChevronDown, ChevronRight, FileWarning, Loader2, ScanSearch } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, Label, useArmedWatch, useCoalescedRefresh, useRefetchOnFocus } from '@dth/ui'
+import { Button, Checkbox, InfoPopup, Label, Pressable, useArmedWatch, useCoalescedRefresh, useRefetchOnFocus } from '@dth/ui'
 import { MultipleDazModal } from '#/components/multiple-daz-modal.tsx'
 import { SceneTile } from '#/components/portrait.tsx'
 import { RunnerGateNotice } from '#/components/runner-gate-notice.tsx'
@@ -351,15 +351,14 @@ export function ProjectScanSection({
       {wantsScenes && plan && plan.characters.length > 0 && (
         <div className="rounded-md border">
           <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-            <button
-              type="button"
+            <Pressable
               className="flex items-center gap-1 text-sm font-medium"
               aria-expanded={picking}
               onClick={() => setPicking((p) => !p)}
             >
               {picking ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
               Scenes to scan
-            </button>
+            </Pressable>
             <span className="text-xs text-muted-foreground">
               {pickedCount === allScenes.length
                 ? `all ${plural(allScenes.length, 'scene')}`
@@ -423,9 +422,7 @@ export function ProjectScanSection({
                             data-selected={on ? 'true' : undefined}
                             title={scene}
                           >
-                            <input
-                              type="checkbox"
-                              className="size-4 shrink-0 accent-daz-green"
+                            <Checkbox tone="daz"
                               checked={on}
                               disabled={busy}
                               onChange={(e) => toggleScene(scene, e.target.checked)}
@@ -554,9 +551,7 @@ function TriStateCheckbox({
   onChange: (next: boolean) => void
 }) {
   return (
-    <input
-      type="checkbox"
-      className="size-4 shrink-0 accent-daz-green"
+    <Checkbox tone="daz"
       checked={checked}
       // Half-on reads as "not all of it yet", so clicking takes the whole
       // character IN — the same direction an unchecked box goes.
@@ -587,9 +582,8 @@ function ScanOption({
     <label
       className={`flex items-start gap-3 rounded-md border p-3${disabled ? ' opacity-50' : ' cursor-pointer'}`}
     >
-      <input
-        type="checkbox"
-        className="mt-0.5 size-4 shrink-0 accent-daz-green"
+      <Checkbox tone="daz"
+        className="mt-0.5"
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}

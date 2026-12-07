@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { PaintBucket } from 'lucide-react'
 
-import { Button, cn, Modal } from '@dth/ui'
+import { Button, Checkbox, cn, Modal, Pressable } from '@dth/ui'
 import { fetchAllCharacters } from '#/lib/rom/api.ts'
 import { fillSectionsFrom, filledSections, sectionContentSummary } from '#/lib/fill-sections.ts'
 import { SECTION_LABELS } from '@dth/rom'
@@ -226,8 +226,7 @@ export function FillFromCharacterDialog({
                       const empty = filledSections(c.sections).length === 0
                       return (
                         <li key={c.id}>
-                          <button
-                            type="button"
+                          <Pressable
                             disabled={empty}
                             onClick={() => pick(c)}
                             className={`flex w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left text-sm ${
@@ -242,7 +241,7 @@ export function FillFromCharacterDialog({
                                 empty ROM
                               </span>
                             )}
-                          </button>
+                          </Pressable>
                         </li>
                       )
                     })}
@@ -252,7 +251,7 @@ export function FillFromCharacterDialog({
             </div>
           )}
           <div className="flex">
-            <Button variant="ghost" onClick={onClose}>
+            <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
           </div>
@@ -283,9 +282,7 @@ export function FillFromCharacterDialog({
                         : undefined
                     }
                   >
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-primary"
+                    <Checkbox
                       disabled={tiedToJcm}
                       checked={tiedToJcm ? checked.has('JCM') : checked.has(section)}
                       onChange={(e) => toggle(section, e.target.checked)}
@@ -311,9 +308,7 @@ export function FillFromCharacterDialog({
                 {extrasAvailable.map((extra) => (
                   <li key={extra}>
                     <label className="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-primary"
+                      <Checkbox
                         checked={extras.has(extra)}
                         onChange={(e) => toggleExtra(extra, e.target.checked)}
                       />

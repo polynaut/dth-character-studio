@@ -75,7 +75,7 @@ export function OverrideMark({
     return (
       <span
         title="Can be overridden per Daz scene"
-        className={cn(CHIP, 'bg-white/5 text-foreground/85', className)}
+        className={cn(CHIP, 'bg-highlight/5 text-foreground/85', className)}
       >
         <CubeDotIcon className="size-4" />
       </span>
@@ -101,7 +101,7 @@ export function OverrideMark({
       {/* Revealed face: a white reset icon, inside the same persistent green chip. */}
       <span
         aria-hidden
-        className="absolute inset-0 flex items-center justify-center text-white opacity-0 transition-opacity group-hover/mark:opacity-100 group-focus/mark:opacity-100"
+        className="absolute inset-0 flex items-center justify-center text-highlight opacity-0 transition-opacity group-hover/mark:opacity-100 group-focus/mark:opacity-100"
       >
         <RotateCcw className="size-3.5" />
       </span>

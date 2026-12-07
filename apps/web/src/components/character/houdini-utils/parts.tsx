@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react'
 import { AlertTriangle, Loader2, RefreshCw, Undo2 } from 'lucide-react'
 
-import { Button, InfoPopup, Label } from '@dth/ui'
+import { Button, Checkbox, InfoPopup, Label } from '@dth/ui'
 import type {
   DimOwner,
   MaterialNodeInfo,
@@ -196,7 +196,7 @@ export function CheckRow({
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-medium">{label}</span>
         {warn ? (
-          <span className="flex shrink-0 items-center gap-1 text-amber-500">
+          <span className="flex shrink-0 items-center gap-1 text-warning">
             <AlertTriangle className="size-3 shrink-0" />
             {verdict}
           </span>
@@ -371,7 +371,7 @@ export function RefRows({
       </CheckRow>
       {/* The gate's reason belongs beside the rows it blocks, not only on the
           disabled button. */}
-      {!clean && reason !== '' && <li className="text-xs text-amber-500">{reason}</li>}
+      {!clean && reason !== '' && <li className="text-xs text-warning">{reason}</li>}
     </>
   )
 }
@@ -619,7 +619,7 @@ export function RepathReport({
                   </p>
                 ))}
                 {entry.foreign.length > 0 && (
-                  <p className="flex items-start gap-1 text-amber-500">
+                  <p className="flex items-start gap-1 text-warning">
                     <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                     <span>
                       {entry.foreign.length} path{entry.foreign.length === 1 ? '' : 's'} stay
@@ -753,7 +753,7 @@ export function MergePreview({
               </p>
             )}
             {entry.plan.unclaimed.length > 0 && (
-              <p className="flex items-start gap-1 text-amber-500">
+              <p className="flex items-start gap-1 text-warning">
                 <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                 <span>
                   {entry.plan.unclaimed.length} surface
@@ -867,7 +867,7 @@ export function ProjectCard({
     <div className="relative w-full">
       <div className="houdini-card relative rounded-lg border p-3 pl-4">
         <div className="flex items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#262626]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-well">
             <img src={houdiniLogo} alt="" aria-hidden className="size-5 object-contain" />
           </span>
           <p className="min-w-0 flex-1 truncate text-base font-medium" title={project.hipPath}>
@@ -918,10 +918,11 @@ export function MaterialNodeRow({
           : `cursor-pointer ${checked ? 'bg-houdini-orange/20' : 'hover:bg-houdini-orange/10'}`
       }`}
     >
-      <input
+      <Checkbox
         type={mode === 'multi' ? 'checkbox' : 'radio'}
         name={mode === 'single' ? 'material-source' : undefined}
-        className="mt-1 size-4 shrink-0 accent-houdini-orange"
+        tone="houdini"
+        className="mt-1"
         aria-label={primary}
         checked={checked}
         disabled={disabled}
@@ -984,7 +985,7 @@ export function TransferReport({
         </p>
       )}
       {report.foreignPaths.length > 0 && (
-        <p className="mb-2 flex items-start gap-1 text-xs text-amber-500">
+        <p className="mb-2 flex items-start gap-1 text-xs text-warning">
           <AlertTriangle className="mt-0.5 size-3 shrink-0" />
           <span>
             {report.foreignPaths.length} texture
@@ -1036,7 +1037,7 @@ export function TransferReport({
               </>
             )}
             {target.unclaimedSurfaces.length > 0 && (
-              <p className="flex items-start gap-1 text-amber-500">
+              <p className="flex items-start gap-1 text-warning">
                 <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                 <span>
                   {target.unclaimedSurfaces.length} surface
@@ -1049,7 +1050,7 @@ export function TransferReport({
               </p>
             )}
             {target.missingMaterials.length > 0 && (
-              <p className="flex items-start gap-1 text-amber-500">
+              <p className="flex items-start gap-1 text-warning">
                 <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                 <span>
                   Set up first: this node still has no material named{' '}
@@ -1060,7 +1061,7 @@ export function TransferReport({
               </p>
             )}
             {target.missingUvSources.length > 0 && (
-              <p className="flex items-start gap-1 text-amber-500">
+              <p className="flex items-start gap-1 text-warning">
                 <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                 <span>
                   Set up first: these bakers read {target.missingUvSources.join(', ')}, which only
@@ -1070,7 +1071,7 @@ export function TransferReport({
               </p>
             )}
             {target.missingGroups.length > 0 && (
-              <p className="flex items-start gap-1 text-amber-500">
+              <p className="flex items-start gap-1 text-warning">
                 <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                 <span>Groups not found on the target geometry: {target.missingGroups.join(', ')}</span>
               </p>

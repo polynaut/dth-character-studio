@@ -188,7 +188,7 @@ export function UnrealPluginsSection({
               </ul>
             )}
             {scannedEmpty && (
-              <p className="flex items-start gap-1.5 pl-1 text-xs text-amber-500">
+              <p className="flex items-start gap-1.5 pl-1 text-xs text-warning">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <span>
                   No Unreal plugin found here — expected a <span className="font-mono">.uplugin</span>{' '}

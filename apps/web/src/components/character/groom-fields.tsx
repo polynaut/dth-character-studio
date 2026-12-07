@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 
-import { Button, InfoPopup, MultiSelect, OverrideMark, cn, overrideLabelClass, useRefetchOnFocus } from '@dth/ui'
+import { Button, cn, InfoPopup, MultiSelect, Notice, overrideLabelClass, OverrideMark, useRefetchOnFocus } from '@dth/ui'
 import { groomBadge, groomPillClass } from '#/components/character/groom-kind.tsx'
 import { autoExportHair, detectedHairLabels, groomCandidates, hairDrift } from '#/lib/groom-detect.ts'
 import { watchPaths } from '#/lib/fs-watch.ts'
@@ -230,12 +230,12 @@ export function GroomFields({
         )}
       </div>
       {exporterTooOld && (
-        <p className="mb-3 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <Notice tone="error" className="mb-3">
           Your installed DTH Exporter Plugin is <strong>{exporterVersion}</strong> — hair
           exclusion needs <strong>{MIN_GROOM_EXPORTER_VERSION}+</strong> (it unparents the hidden
           hair so it stays out of the FBX). Update the plugin in Settings, or this character's
           export will bake the hair into the FBX.
-        </p>
+        </Notice>
       )}
       {!selectedScene ? (
         <p className="text-sm text-muted-foreground">Link a Daz scene to define its hair items.</p>
@@ -268,14 +268,14 @@ export function GroomFields({
             </Button>
           </div>
           {hairMismatch && (
-            <p className="mt-2 text-sm text-amber-600 dark:text-amber-500">
+            <p className="mt-2 text-sm text-warning">
               Unlisted hair: <strong>{unlistedHair.join(', ')}</strong> — it'd ride into the
               export. Pick it or hit{' '}
               <Sparkles className="inline size-3.5 -translate-y-px" aria-hidden />.
             </p>
           )}
           {missing.length > 0 && (
-            <p className="mt-2 text-sm text-amber-600 dark:text-amber-500">
+            <p className="mt-2 text-sm text-warning">
               Not found in “{sceneName}”: <strong>{missing.join(', ')}</strong> — the export
               would stop on a label that isn't in the open scene; check it against Daz's Scene
               pane.

@@ -1,6 +1,6 @@
 import { CircleX, TriangleAlert, X } from 'lucide-react'
 
-import { Button } from '@dth/ui'
+import { Button, Pressable } from '@dth/ui'
 
 import type { RomRunKeyProblem, RomRunLog, RomRunSceneRun } from '#/lib/rom/api.ts'
 import { DIALED_WALKED_KIND, morphKey } from '#/lib/rom/run-log.ts'
@@ -52,7 +52,7 @@ export function RomRunLogReport({
   return (
     <section
       className={`mb-8 rounded-lg border p-5 ${
-        blocked ? 'border-destructive/50 bg-destructive/10' : 'border-amber-500/40 bg-amber-500/10'
+        blocked ? 'border-destructive/50 bg-destructive/10' : 'border-warning-border bg-warning-subtle'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -60,7 +60,7 @@ export function RomRunLogReport({
           {blocked ? (
             <CircleX className="size-5 shrink-0 text-destructive" />
           ) : (
-            <TriangleAlert className="size-5 shrink-0 text-amber-600 dark:text-amber-500" />
+            <TriangleAlert className="size-5 shrink-0 text-warning" />
           )}
           {blocked ? (
             <>
@@ -188,7 +188,7 @@ function SceneRunProblems({
       {run.warnings.length > 0 && (
         <ul className="mt-1 space-y-1 text-sm">
           {run.warnings.map((warning, i) => (
-            <li key={i} className="text-amber-600 dark:text-amber-500">
+            <li key={i} className="text-warning">
               {warning}
             </li>
           ))}
@@ -198,8 +198,7 @@ function SceneRunProblems({
         <ul className="mt-1 max-h-56 space-y-0.5 overflow-y-auto font-mono text-xs">
           {run.failedMorphs.map((morph, i) => (
             <li key={i}>
-              <button
-                type="button"
+              <Pressable
                 onClick={() => onRevealMorph(morphKey(morph.node, morph.prop), run.scene)}
                 className="text-left hover:underline"
                 title={
@@ -210,7 +209,7 @@ function SceneRunProblems({
               >
                 frame {morph.frame} · {morph.node} / <strong>{morph.prop}</strong> —{' '}
                 {morph.reason}
-              </button>
+              </Pressable>
             </li>
           ))}
         </ul>
@@ -237,7 +236,7 @@ function SceneRunProblems({
 function KeyProblemLine({ problem }: { problem: RomRunKeyProblem }) {
   return (
     <>
-      <span className="text-amber-600 dark:text-amber-500">{problem.kind}</span>{' '}
+      <span className="text-warning">{problem.kind}</span>{' '}
       {problem.frame >= 0 ? `frame ${problem.frame}` : 'frame ?'}
       {problem.key >= 0 && ` · key ${problem.key}${problem.keys ? ` of ${problem.keys}` : ''}`} ·{' '}
       {problem.node} /{' '}

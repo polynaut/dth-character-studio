@@ -225,8 +225,8 @@ export function RefreshAssetsTab() {
             read problem. Kept distinct (amber, not a red failure) because it IS
             fixable, and the fix is a deliberate, lossy downgrade. */}
         {tooNew.length > 0 && (
-          <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
-            <p className="flex items-start gap-2 font-medium text-amber-600 dark:text-amber-500">
+          <div className="space-y-2 rounded-md border border-warning-border bg-warning-subtle p-3 text-sm">
+            <p className="flex items-start gap-2 font-medium text-warning">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
               <span>
                 {tooNew.length} character file{tooNew.length === 1 ? ' was' : 's were'} saved by a

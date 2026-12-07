@@ -2,7 +2,29 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, createFileRoute, notFound, useRouter } from '@tanstack/react-router'
 import { FolderOpen, PaintBucket, UserPlus, X } from 'lucide-react'
 
-import { Button, EditableTitle, Field, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SidePanel, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Tag, cn } from '@dth/ui'
+import {
+  Button,
+  cn,
+  EditableTitle,
+  Field,
+  Input,
+  PathChip,
+  Pressable,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SidePanel,
+  Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Tag,
+  tallPathChipClass,
+  Notice,
+} from '@dth/ui'
 import { LANDSCAPE_LIFT, Portrait } from '#/components/portrait.tsx'
 import { ScenePreview } from '#/components/scene-preview.tsx'
 import { BulkDeleteDialog } from '#/components/bulk-delete-dialog.tsx'
@@ -45,7 +67,6 @@ import { pickDufPath } from '#/lib/desktop.ts'
 import { useFileDrop } from '#/lib/file-drop.ts'
 import { PRIMARY_SCENE_SUBFOLDER } from '#/lib/scene-subfolder.ts'
 import { browseStart, dirOf, displayPath, normalizePathLower, stripTrailingSeparators } from '#/lib/path.ts'
-import { PathCode, tallPathChipClass } from '#/components/path-code.tsx'
 import { HeaderNav } from '#/components/header-nav.tsx'
 import { SceneValidationTable } from '#/components/scene-compat.tsx'
 import { UnrealProjectsBar } from '#/components/unreal-projects-field.tsx'
@@ -519,7 +540,7 @@ function ProjectCharactersPage() {
           />
           <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
             <Tag>Project</Tag>
-            <PathCode path={displayPath(project.path)} />
+            <PathChip path={displayPath(project.path)} />
           </div>
         </div>
         <HeaderNav />
@@ -560,7 +581,7 @@ function ProjectCharactersPage() {
           </Button>
           {scenePath.trim() && (
             // Path chip (taller, to match the button height) for the picked scene.
-            <PathCode path={displayPath(scenePath)} className={tallPathChipClass} />
+            <PathChip path={displayPath(scenePath)} className={tallPathChipClass} />
           )}
         </div>
 
@@ -675,7 +696,7 @@ function ProjectCharactersPage() {
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          aria-label="Reset the ROM prefill"
+                          aria-label="Reset the ROM prefill" title="Reset the ROM prefill"
                           onClick={() => setPrefill(null)}
                         >
                           <X />
@@ -815,16 +836,16 @@ function ProjectCharactersPage() {
         </TabsContent>
         <TabsContent value="characters">
           {scanProblems.length > 0 && (
-            <div
-              role="alert"
-              className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
-            >
-              <p className="font-medium">
-                {scanProblems.length === 1
+            <Notice
+              tone="warning"
+              className="mb-4"
+              title={
+                scanProblems.length === 1
                   ? '1 character file could not be read and is not shown:'
-                  : `${scanProblems.length} character files could not be read and are not shown:`}
-              </p>
-              <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                  : `${scanProblems.length} character files could not be read and are not shown:`
+              }
+            >
+              <ul className="space-y-0.5">
                 {scanProblems.map((p) => {
                   const folder = dirOf(p.path)
                   // A problem file directly at the characters root owns no
@@ -833,11 +854,10 @@ function ProjectCharactersPage() {
                   return (
                     <li key={p.path} className="flex flex-wrap items-center gap-x-2">
                       <span>
-                        <PathCode path={displayPath(p.path)} /> — {p.reason}
+                        <PathChip path={displayPath(p.path)} /> — {p.reason}
                       </span>
                       {deletable && (
-                        <button
-                          type="button"
+                        <Pressable
                           className="font-medium text-destructive underline underline-offset-2 hover:opacity-80"
                           onClick={() => {
                             setProblemDeleteError('')
@@ -845,28 +865,13 @@ function ProjectCharactersPage() {
                           }}
                         >
                           Delete character folder…
-                        </button>
+                        </Pressable>
                       )}
                     </li>
                   )
                 })}
               </ul>
-              {scanProblems.some((p) => p.tooNew) && (
-                <p className="mt-2">
-                  Saved by a newer build — update the app to open{' '}
-                  {scanProblems.filter((p) => p.tooNew).length === 1 ? 'it' : 'them'}, or{' '}
-                  <Link
-                    to="/tools"
-                    search={{ tab: 'refresh' }}
-                    className="font-medium text-primary underline underline-offset-2"
-                  >
-                    Refresh assets
-                  </Link>{' '}
-                  can reset {scanProblems.filter((p) => p.tooNew).length === 1 ? 'it' : 'them'} to
-                  this version (dropping the newer fields).
-                </p>
-              )}
-            </div>
+            </Notice>
           )}
           {characters.length === 0 ? (
             <div className="flex flex-col items-start gap-4">
@@ -1052,7 +1057,7 @@ function ProjectCharactersPage() {
           names={[problemDeleteFolder.split(/[\\/]/).pop() ?? problemDeleteFolder]}
           message={
             <>
-              Permanently deletes <PathCode path={displayPath(problemDeleteFolder)} /> with
+              Permanently deletes <PathChip path={displayPath(problemDeleteFolder)} /> with
               everything inside it — the unreadable definition plus any scenes and files in the
               folder — and the app data stored for it. This cannot be undone.
             </>

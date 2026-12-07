@@ -5,7 +5,7 @@ import { Avatar } from '#/components/avatar.tsx'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import { ImageCropEditor } from '#/components/image-crop-editor.tsx'
 import { Portrait, usePortraitSrc } from '#/components/portrait.tsx'
-import { Button, Input, Label, Modal, NumberField } from '@dth/ui'
+import { Button, Input, Label, Modal, NumberField, Pressable } from '@dth/ui'
 import { validateAvatarSource } from '#/lib/image-crop.ts'
 import {
   deleteCharacterUpload,
@@ -57,7 +57,7 @@ function HeaderFramePreview({
   offsetY: number
 }) {
   return (
-    <div className="aspect-[3/4] w-[120px] shrink-0 overflow-hidden rounded-lg border-2 border-[#2d2d2d] bg-[#262626]">
+    <div className="aspect-[3/4] w-[120px] shrink-0 overflow-hidden rounded-lg border-2 border-well-border bg-well">
       {src ? (
         <img
           src={src}
@@ -387,6 +387,7 @@ export function ImageDialog({
             <Label htmlFor="avatar-offset-y" className="shrink-0">
               Vertical offset
             </Label>
+            {/* ds-allow: native range slider; the kit has no slider */}
             <input
               id="avatar-offset-y"
               type="range"
@@ -436,8 +437,7 @@ export function ImageDialog({
         >
           {/* A real button, so the pick-a-file target works from the keyboard
               (it was a click-only div). */}
-          <button
-            type="button"
+          <Pressable
             className="flex w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-input px-4 py-6 text-center text-sm text-muted-foreground transition-colors hover:border-primary"
             onClick={() => fileInput.current?.click()}
           >
@@ -445,7 +445,7 @@ export function ImageDialog({
             <span className="mt-1 text-xs text-muted-foreground/70">
               256–2048px, any shape — you&rsquo;ll crop it to a square
             </span>
-          </button>
+          </Pressable>
         </FileDropZone>
 
         {/* Recent uploads — a rolling history so switching to a scene (or a
@@ -457,8 +457,7 @@ export function ImageDialog({
             <div className="flex flex-wrap gap-2">
               {recent.map((fileName) => (
                 <div key={fileName} className="relative">
-                  <button
-                    type="button"
+                  <Pressable
                     disabled={busy}
                     onClick={() => selectRecent(fileName)}
                     title="Use this uploaded image"
@@ -479,13 +478,12 @@ export function ImageDialog({
                       className="aspect-[3/4] w-16 rounded-md"
                       fallbackClassName="text-lg"
                     />
-                  </button>
+                  </Pressable>
                   {/* Delete ✕ — a sibling (not nested in the select button).
                       Disabled for the active image (deleting the referenced file
                       would break the avatar). Scene thumbnails have no ✕: they
                       re-derive from the scene and aren't stored uploads. */}
-                  <button
-                    type="button"
+                  <Pressable
                     disabled={busy || fileName === image || fileName === url}
                     onClick={() => void deleteRecent(fileName)}
                     title={
@@ -494,10 +492,10 @@ export function ImageDialog({
                         : 'Delete this upload'
                     }
                     aria-label="Delete this upload"
-                    className="absolute -top-1.5 -right-1.5 rounded-full border border-background bg-neutral-900 p-0.5 text-white shadow transition hover:bg-destructive disabled:pointer-events-none disabled:opacity-30"
+                    className="absolute -top-1.5 -right-1.5 rounded-full border border-background bg-popup p-0.5 text-highlight shadow transition hover:bg-destructive disabled:pointer-events-none disabled:opacity-30"
                   >
                     <X className="size-3.5" />
-                  </button>
+                  </Pressable>
                 </div>
               ))}
             </div>
@@ -511,7 +509,7 @@ export function ImageDialog({
             <p className="mb-1.5 text-sm text-muted-foreground">Primary Daz scene image:</p>
             <div className="flex flex-wrap gap-2">
               {scenes.map((scene) => (
-                <button
+                <Pressable
                   key={scene}
                   type="button"
                   disabled={busy}
@@ -527,7 +525,7 @@ export function ImageDialog({
                     className="aspect-[3/4] w-16 rounded-md"
                     fallbackClassName="text-lg"
                   />
-                </button>
+                </Pressable>
               ))}
             </div>
           </div>
@@ -553,6 +551,7 @@ export function ImageDialog({
             {busy ? 'Applying…' : 'Apply'}
           </Button>
         </div>
+      {/* ds-allow: hidden native file picker */}
       <input
         ref={fileInput}
         type="file"

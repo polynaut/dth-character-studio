@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ChevronRight, CircleCheck, CircleSlash, CircleX, FolderOpen, X } from 'lucide-react'
 
-import { Button, InfoPopup, Input, Label } from '@dth/ui'
+import { Button, InfoPopup, Input, Label, Pressable } from '@dth/ui'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import { folderFromDrop, pickFolder } from '#/lib/desktop.ts'
 import { browseStart, displayPath } from '#/lib/path.ts'
@@ -93,14 +93,13 @@ export function ReportClose({ onClose }: { onClose?: () => void }) {
   if (!onClose) return null
   return (
     <div className="mb-1 flex justify-end">
-      <button
-        type="button"
+      <Pressable
         onClick={onClose}
         title="Hide"
         className="text-muted-foreground hover:text-foreground"
       >
         <X className="size-4" />
-      </button>
+      </Pressable>
     </div>
   )
 }
@@ -111,7 +110,7 @@ function StepRow({ step, slot = true }: { step: InstallStep; slot?: boolean }) {
   const row = (
     <>
       {step.status === 'ok' ? (
-        <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+        <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />
       ) : step.status === 'error' ? (
         <CircleX className="mt-0.5 size-4 shrink-0 text-destructive" />
       ) : (
@@ -124,7 +123,7 @@ function StepRow({ step, slot = true }: { step: InstallStep; slot?: boolean }) {
         )}
         {step.detail && <span className="text-muted-foreground"> · {step.detail}</span>}
         {step.note && (
-          <span className="text-amber-600 dark:text-amber-500" title="Another asset installs these same files">
+          <span className="text-warning" title="Another asset installs these same files">
             {' '}· ⧉ {step.note}
           </span>
         )}

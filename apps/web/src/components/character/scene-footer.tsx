@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, MutableRefObject } from 'react'
 import { ChevronLeft, ChevronRight, ExternalLink, FolderOpen, Plus, X } from 'lucide-react'
 
-import { Button, cn, useModifierHeld } from '@dth/ui'
+import { Button, cn, Pressable, useModifierHeld } from '@dth/ui'
 
 import { PrimaryBadge } from '#/components/primary-badge.tsx'
 import { SceneLabel } from '#/components/character/scene-label.tsx'
@@ -109,7 +109,7 @@ export function SceneFooter({
       // aria-hidden subtree. inert removes them from focus + the a11y tree.
       inert={!show}
       className={cn(
-        'footer-3d fixed inset-x-0 bottom-0 z-20 backdrop-blur transition-transform duration-200 ease-out',
+        'footer-3d fixed inset-x-0 bottom-0 z-20 backdrop-blur transition-transform duration-(--duration-fast) ease-out motion-reduce:transition-none',
         show ? 'translate-y-0' : 'pointer-events-none translate-y-full',
       )}
     >
@@ -165,8 +165,7 @@ export function SceneFooter({
                     : 'opacity-65 hover:opacity-100 focus-within:opacity-100',
                 )}
               >
-                <button
-                  type="button"
+                <Pressable
                   onClick={() => onSelect(path)}
                   title={isSelected ? nameOf(path) : `Switch to ${nameOf(path)}`}
                   className="block rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -182,14 +181,13 @@ export function SceneFooter({
                     // icon overlaid on the card's right edge.
                     className="pr-11"
                   />
-                </button>
+                </Pressable>
                 {/* Open-in-Daz icon overlaid on the card's right edge (a SIBLING of
                     the select button, so it isn't a button nested in one). Plain
                     click opens in Daz; Alt+click reveals in Explorer — the field's
                     onOpen owns both plus the "Daz already running" warning. */}
                 {actionsRef && (
-                  <button
-                    type="button"
+                  <Pressable
                     aria-label={`Open ${nameOf(path)} in Daz`}
                     title={altHeld ? `Show ${nameOf(path)} in Explorer` : `Open ${nameOf(path)} in Daz`}
                     onClick={(e) => actionsRef.current?.open(path, e)}
@@ -198,20 +196,19 @@ export function SceneFooter({
                     className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-daz-green focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {altHeld ? <FolderOpen className="size-3.5" /> : <ExternalLink className="size-3.5" />}
-                  </button>
+                  </Pressable>
                 )}
                 {/* The primary can't be unlinked (it's also the avatar source), so
                     only extras get the ✕ — same recipe as the Unreal-dock card. */}
                 {!isPrimary && actionsRef && (
-                  <button
-                    type="button"
+                  <Pressable
                     aria-label={`Unlink ${nameOf(path)}`}
                     title="Unlink from character (the file is kept)"
                     onClick={() => actionsRef.current?.remove(path)}
                     className="absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full border bg-card text-muted-foreground opacity-0 transition-[opacity,color] group-hover/scene:opacity-100 focus-visible:opacity-100 hover:text-destructive"
                   >
                     <X className="size-3" />
-                  </button>
+                  </Pressable>
                 )}
               </div>
             )
@@ -223,24 +220,22 @@ export function SceneFooter({
             end. `fade` already tracks the scrolled-off sides. */}
         {(fade.left || fade.right) && (
           <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              aria-label="Scroll scenes left"
+            <Pressable
+              aria-label="Scroll scenes left" title="Scroll scenes left"
               disabled={!fade.left}
               onClick={() => pageRail(-1)}
               className="flex size-8 items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
             >
               <ChevronLeft className="size-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Scroll scenes right"
+            </Pressable>
+            <Pressable
+              aria-label="Scroll scenes right" title="Scroll scenes right"
               disabled={!fade.right}
               onClick={() => pageRail(1)}
               className="flex size-8 items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
             >
               <ChevronRight className="size-4" />
-            </button>
+            </Pressable>
           </div>
         )}
       </div>

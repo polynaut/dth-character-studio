@@ -13,7 +13,7 @@ import { ChevronDown, ChevronRight, GripVertical, Plus, RotateCcw, Trash2 } from
 
 import type { Row } from '@tanstack/react-table'
 
-import { Button, InfoPopup } from '@dth/ui'
+import { Button, Checkbox, InfoPopup, Pressable } from '@dth/ui'
 import { sanitizePoseName } from '@dth/rom'
 import { morphKey } from '#/lib/rom/run-log.ts'
 
@@ -108,34 +108,31 @@ function InsertFrameMenu({ onBefore, onAfter }: { onBefore: () => void; onAfter:
   }
   return (
     <span className="relative inline-flex">
-      <button
-        type="button"
+      <Pressable
         title="Insert a frame here"
         aria-label="Insert a frame here"
         className="rounded p-0.5 text-muted-foreground/50 hover:bg-muted hover:text-foreground"
         onClick={() => setOpen((o) => !o)}
       >
         <Plus className="size-3" />
-      </button>
+      </Pressable>
       {open && (
         <>
           {/* Click-away layer — any click outside the menu closes it. */}
           <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
           <div className="absolute top-1/2 left-full z-30 ml-1 w-28 -translate-y-1/2 rounded-md border bg-background p-1 shadow-md">
-            <button
-              type="button"
+            <Pressable
               className="block w-full rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
               onClick={() => pick(onBefore)}
             >
               Add before
-            </button>
-            <button
-              type="button"
+            </Pressable>
+            <Pressable
               className="block w-full rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
               onClick={() => pick(onAfter)}
             >
               Add after
-            </button>
+            </Pressable>
           </div>
         </>
       )}
@@ -329,9 +326,9 @@ export const poseColumns: Array<ColumnDef<PoseFeatures, RomPose, any>> = columnH
         (override.isAddition(row.original.id) || override.isOverridden(row.original.id))
       return (
         <span className="flex justify-center">
-          <input
-            type="checkbox"
-            className={`size-3.5 ${overridden ? 'accent-daz-green' : 'accent-primary'}`}
+          <Checkbox
+            tone={overridden ? 'daz' : 'primary'}
+            className="size-3.5"
             title="This morph scales bones — export a reference-skeleton FBX for it"
             checked={getValue()}
             onChange={(e) => meta.update(row.index, { boneScaleRef: e.target.checked })}
@@ -385,7 +382,7 @@ export const poseColumns: Array<ColumnDef<PoseFeatures, RomPose, any>> = columnH
               // The reset only ever shows on a green (overridden) row, where the plain
               // ghost accent hover washes out — so use a foreground overlay that stays
               // visible there. The icon inherits the button's text colour (currentColor).
-              className="size-7 text-daz-green hover:bg-foreground/15 hover:text-white dark:hover:bg-foreground/15"
+              className="size-7 text-daz-green hover:bg-foreground/15 hover:text-highlight dark:hover:bg-foreground/15"
               title={
                 isAddition
                   ? 'Reset this added frame — removes it (not in the primary scene)'
@@ -474,15 +471,14 @@ export function SortablePoseRow({
           {/* Drag to reorder. On a non-primary scene a reorder is a structural change
               the sparse layer can't hold, so dropping escalates the whole section to a
               scene override (its title's Reset control brings it back to the primary). */}
-          <button
-            type="button"
+          <Pressable
             className="flex cursor-grab items-center px-1 text-muted-foreground/60 hover:text-foreground active:cursor-grabbing"
             title="Drag to reorder"
             {...attributes}
             {...listeners}
           >
             <GripVertical className="size-3.5" />
-          </button>
+          </Pressable>
         </td>
         {visibleCells.map((cell) => (
           <td key={cell.id} className="px-1 py-0.5">
@@ -578,7 +574,7 @@ export function SortablePoseRow({
                     variant="ghost"
                     size="icon"
                     className="size-7 -translate-y-px text-muted-foreground hover:bg-foreground/15 hover:text-destructive dark:hover:bg-foreground/15"
-                    aria-label="Remove this morph"
+                    aria-label="Remove this morph" title="Remove this morph"
                     disabled={pose.morphs.length <= 1}
                     onClick={() => meta.removeMorphAt(row.index, morphIndex)}
                   >

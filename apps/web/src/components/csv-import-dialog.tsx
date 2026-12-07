@@ -82,7 +82,7 @@ export function CsvImportDialog({
         )}
       </p>
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
         <Button disabled={!valid || count === 0} onClick={submit}>

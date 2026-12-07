@@ -4,7 +4,14 @@ import { AlertTriangle, ChevronLeft, ChevronRight, ExternalLink, FolderOpen, Plu
 import { toast } from 'sonner'
 
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
-import { Button, RemoveAssetDialog, cn, useModifierHeld } from '@dth/ui'
+import {
+  Button,
+  cn,
+  PathChip,
+  Pressable,
+  RemoveAssetDialog,
+  useModifierHeld,
+} from '@dth/ui'
 import unrealLogo from '#/assets/unreal-logo.svg'
 import { UnrealUtilsPanel, uprojectDisplayName } from '#/components/unreal-utils-panel.tsx'
 import {
@@ -16,7 +23,6 @@ import {
 } from '#/lib/rom/api.ts'
 import { bridgeOutdated } from '#/lib/rom/unreal-jobs.ts'
 import { pickUprojectPath } from '#/lib/desktop.ts'
-import { PathCode } from '#/components/path-code.tsx'
 import { browseStart, displayPath, middleTruncatePath, normalizePath, parentDir } from '#/lib/path.ts'
 
 import type { ProjectInfo } from '#/lib/rom/api.ts'
@@ -85,13 +91,13 @@ function UnrealCard({
           {/* A real path chip: click copies the full path, Alt+click reveals it
               in Explorer. Middle-ellipsized to a character budget so the drive
               AND the .uproject name always read. */}
-          <PathCode
+          <PathChip
             path={shownPath}
             variant="secondary"
             className="text-[11px] leading-4 whitespace-nowrap"
           >
             {chipText}
-          </PathCode>
+          </PathChip>
         </span>
         {/* What this project still needs, in ONE amber mark — the Utils button
             beside it is neutral (it is a drawer, not an action), so without
@@ -105,11 +111,10 @@ function UnrealCard({
             single-flight gate: mid-write the card's scope may be about to
             change under the drawer. */}
         {needsAttention && (
-          <button
-            type="button"
+          <Pressable
             onClick={onUtils}
             disabled={disabled}
-            className="shrink-0 rounded-md p-1 text-amber-500 transition-colors hover:bg-accent disabled:opacity-50"
+            className="shrink-0 rounded-md p-1 text-warning transition-colors hover:bg-accent disabled:opacity-50"
             title={
               bridgeStale
                 ? 'The DTH Character Studio Runner in this project is older than the one this app ships — re-install it in Utils → Install (and restart the editor once).'
@@ -120,7 +125,7 @@ function UnrealCard({
             } — fix it in Utils`}
           >
             <AlertTriangle className="size-4" />
-          </button>
+          </Pressable>
         )}
         {/* Utils first, OPEN at the very right — the primary action sits at
             the card's edge. Same 🔧 and the same corner-cluster adornment as
@@ -136,12 +141,11 @@ function UnrealCard({
           disabled={disabled}
           aria-label={`Utils for ${displayName}`}
           title="Utils — install DTH content & plugins"
-          className="group/utils shrink-0 border border-transparent hover:border-white/20 hover:bg-[#333] hover:shadow-sm dark:hover:bg-[#333]"
+          className="group/utils shrink-0 border border-transparent hover:border-highlight/20 hover:bg-(--chip-adornment) hover:shadow-sm"
         >
           <Wrench className="size-3.5 text-muted-foreground transition-colors group-hover/utils:text-foreground" />
         </Button>
-        <button
-          type="button"
+        <Pressable
           onClick={onOpen}
           data-alt-reveal=""
           aria-label={`Open ${displayName} in Unreal Engine`}
@@ -149,7 +153,7 @@ function UnrealCard({
           className="shrink-0 rounded-md border p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-unreal-blue"
         >
           <OpenIcon className="size-4" />
-        </button>
+        </Pressable>
       </div>
       {/* Unreal-cyan left accent bar — painted over the card's left edge, rounded
           to follow the corners (matching the Daz / Houdini cards). */}
@@ -160,8 +164,7 @@ function UnrealCard({
       {/* Always rendered (hover only fades it in) so it stays in the tab order —
           `hidden` removed keyboard users from unlinking entirely. Same recipe as
           the Home screen's remove-from-recents button. */}
-      <button
-        type="button"
+      <Pressable
         title="Unlink from project (the file is kept)"
         aria-label={`Unlink ${displayName}`}
         disabled={disabled}
@@ -169,7 +172,7 @@ function UnrealCard({
         onClick={onRemove}
       >
         <X className="size-3" />
-      </button>
+      </Pressable>
     </div>
   )
 }
@@ -401,24 +404,22 @@ export function UnrealProjectsBar({ project }: { project: ProjectInfo }) {
                 its end. `fade` already tracks the scrolled-off sides. */}
             {(fade.left || fade.right) && (
               <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  aria-label="Scroll projects left"
+                <Pressable
+                  aria-label="Scroll projects left" title="Scroll projects left"
                   disabled={!fade.left}
                   onClick={() => pageRail(-1)}
                   className="flex size-8 items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
                 >
                   <ChevronLeft className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Scroll projects right"
+                </Pressable>
+                <Pressable
+                  aria-label="Scroll projects right" title="Scroll projects right"
                   disabled={!fade.right}
                   onClick={() => pageRail(1)}
                   className="flex size-8 items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
                 >
                   <ChevronRight className="size-4" />
-                </button>
+                </Pressable>
               </div>
             )}
           </>

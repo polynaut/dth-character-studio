@@ -1,7 +1,7 @@
 import { useContext } from 'react'
 import { X } from 'lucide-react'
 
-import { cn } from '@dth/ui'
+import { cn, Pressable } from '@dth/ui'
 
 import { MorphIndexContext } from '#/components/rom/contexts.ts'
 
@@ -71,15 +71,14 @@ export function MorphNodeInfo({
         title={scopedTitle}
       >
         {node}
-        <button
-          type="button"
+        <Pressable
           aria-label="Clear the item scope"
           title={fallbackTitle}
           className="rounded p-0.5 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
           onClick={onClear}
         >
           <X className="size-3.5" />
-        </button>
+        </Pressable>
       </span>
       {entry?.fromScene && (
         <span className="rounded bg-primary/20 px-1.5 py-0.5 text-xs text-primary">

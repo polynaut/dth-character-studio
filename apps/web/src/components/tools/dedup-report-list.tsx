@@ -1,5 +1,4 @@
-import { Button, InfoPopup } from '@dth/ui'
-import { PathCode } from '#/components/path-code.tsx'
+import { Button, InfoPopup, Notice, PathChip, Pressable } from '@dth/ui'
 import { ReportClose } from '#/components/install-controls.tsx'
 import { displayPath } from '#/lib/path.ts'
 
@@ -100,19 +99,19 @@ export function DedupReportList({
       )}
 
       {report.errors.length > 0 && (
-        <div className="rounded-md border border-red-500/40 bg-red-500/10 p-2">
-          <p className="mb-1 text-xs font-medium text-red-600 dark:text-red-400">
+        <Notice tone="error" size="sm">
+          <p className="mb-1 text-xs font-medium text-destructive-text">
             {report.errors.length} problem{report.errors.length === 1 ? '' : 's'} during the{' '}
             {report.dryRun ? 'scan' : 'apply'}
           </p>
           <ul className="space-y-0.5">
             {report.errors.map((e) => (
-              <li key={e} className="text-xs break-all text-red-600 dark:text-red-400">
+              <li key={e} className="text-xs break-all text-destructive-text">
                 {e}
               </li>
             ))}
           </ul>
-        </div>
+        </Notice>
       )}
 
       {report.duplicates.length > 0 && (
@@ -144,7 +143,7 @@ export function DedupReportList({
                   <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
                     <span className="rounded bg-muted px-1 py-0.5 text-[10px]">{sources}</span>
                     {d.kind === 'version' && (
-                      <span className="rounded bg-amber-500/15 px-1 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-500">
+                      <span className="rounded bg-warning-subtle px-1 py-0.5 text-[10px] font-medium text-warning">
                         same product, different version
                       </span>
                     )}
@@ -154,16 +153,15 @@ export function DedupReportList({
                       const isKeep = m.path === keeperPath
                       return (
                         <li key={m.path}>
-                          <button
-                            type="button"
+                          <Pressable
                             disabled={!report.dryRun || isKeep}
                             onClick={() => onChooseKeeper(paths, m.path)}
                             className={`flex w-full items-center gap-2 rounded px-1 py-0.5 text-left ${isKeep ? '' : 'hover:bg-muted/60'} disabled:cursor-default`}
                           >
                             <span
-                              className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border ${isKeep ? 'border-emerald-500' : 'border-muted-foreground/40'}`}
+                              className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border ${isKeep ? 'border-success' : 'border-muted-foreground/40'}`}
                             >
-                              {isKeep && <span className="size-1.5 rounded-full bg-emerald-500" />}
+                              {isKeep && <span className="size-1.5 rounded-full bg-success" />}
                             </span>
                             <span className={`break-all ${isKeep ? 'font-medium' : 'text-muted-foreground'}`}>
                               {m.label}
@@ -180,9 +178,9 @@ export function DedupReportList({
                                       ? ' · failed'
                                       : ''}
                             </span>
-                          </button>
+                          </Pressable>
                           {m.error && (
-                            <p className="ml-6 text-xs break-all text-red-600 dark:text-red-400">
+                            <p className="ml-6 text-xs break-all text-destructive-text">
                               {m.error}
                             </p>
                           )}
@@ -206,7 +204,7 @@ export function DedupReportList({
               Files shipped by two different products at different sizes. The install resolves these
               automatically — <strong>newer Genesis wins</strong>, then the <strong>bigger</strong>{' '}
               file — installs the winner and leaves the rest, so they never show as “to copy” (the{' '}
-              <span className="text-emerald-600 dark:text-emerald-500">◀ keeps</span> marker shows
+              <span className="text-success">◀ keeps</span> marker shows
               which). If a group is legitimately shared and you'd rather it stop appearing here,{' '}
               <strong>Accept</strong> it — the scan/install then treats those files as in-sync
               (whatever's installed stays). Files are never edited.
@@ -265,7 +263,7 @@ export function DedupReportList({
                                   {k > 0 && ' vs '}
                                   {cp.size}B{cp.inZip ? ' (zip)' : ''}
                                   {cp === winner && (
-                                    <span className="text-emerald-600 dark:text-emerald-500">
+                                    <span className="text-success">
                                       {' '}◀ keeps
                                     </span>
                                   )}
@@ -287,7 +285,7 @@ export function DedupReportList({
       {!report.dryRun && (
         <p className="text-xs text-muted-foreground">
           Quarantined {report.assetsQuarantined} asset(s) — moved to{' '}
-          <PathCode path={displayPath(report.backupDir)} />. Your downloaded files were not edited.
+          <PathChip path={displayPath(report.backupDir)} />. Your downloaded files were not edited.
           Re-scan to confirm, then delete that folder when satisfied.
         </p>
       )}

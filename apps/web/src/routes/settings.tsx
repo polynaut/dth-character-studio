@@ -4,7 +4,25 @@ import { AlertTriangle, Box, Download, Folder, Plus } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-import { Button, Field, InfoPopup, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Tabs, TabsContent, TabsList, TabsTrigger } from '@dth/ui'
+import {
+  Button,
+  Field,
+  InfoPopup,
+  Input,
+  Label,
+  Notice,
+  PathChip,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@dth/ui'
 import { FormHeader } from '#/components/form-header.tsx'
 import {
   detectDazInstalls,
@@ -28,7 +46,6 @@ import { useConfirm } from '#/lib/use-confirm.tsx'
 import { displayPath, parentDir } from '#/lib/path.ts'
 import { houdiniVersionFromInstall, matchingHoudiniDocsFolder } from '#/lib/houdini-version.ts'
 import { GuideLink } from '#/components/guide-link.tsx'
-import { PathCode } from '#/components/path-code.tsx'
 import { FolderField, InstallReportList } from '#/components/install-controls.tsx'
 import { DazInstallSection } from '#/components/settings/daz-install-section.tsx'
 import { defaultDazApp, deriveDazPaths } from '#/lib/daz-install.ts'
@@ -161,7 +178,7 @@ function ExtraDimManifestsFolders({
         type="button"
         variant="outline"
         size="sm"
-        className="mt-2 border-dashed text-muted-foreground"
+        className="mt-2"
         onClick={() => onChange([...folders, ''])}
       >
         <Plus /> Add another manifests folder
@@ -1097,13 +1114,13 @@ function SettingsPage() {
                 onChange={(version) => setSettings((s) => ({ ...s, currentDthVersion: version }))}
               />
               {pinnedMissing && (
-                <div className="mt-2 rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+                <Notice tone="warning" className="mt-2">
                   Pinned version {pinnedMissing.missing} is missing —{' '}
                   {pinnedMissing.using
                     ? `using ${pinnedMissing.using}`
                     : 'using the newest available release'}
                   . Pick a version and Save to re-pin.
-                </div>
+                </Notice>
               )}
             </div>
 
@@ -1138,7 +1155,7 @@ function SettingsPage() {
                           <>
                             {' '}
                             Generated character scripts install to{' '}
-                            <PathCode
+                            <PathChip
                               path={displayPath(`${settings.dazLibraryFolder}/Scripts/DTH-Character-Studio`)}
                             />
                             .
@@ -1151,7 +1168,7 @@ function SettingsPage() {
                 {dazDerived && (
                   <DerivedTarget value={settings.dazLibraryFolder} missing="library">
                     Generated character scripts go to{' '}
-                    <PathCode
+                    <PathChip
                       path={displayPath(`${settings.dazLibraryFolder}/Scripts/DTH-Character-Studio`)}
                     />
                     .
@@ -1379,7 +1396,7 @@ function SettingsPage() {
               {!houdiniDerived && (
                 <Button
                   variant="outline"
-                  className="w-full justify-start border-dashed text-muted-foreground"
+                  className="w-full justify-start"
                   onClick={() =>
                     setSettings((s) => ({
                       ...s,
@@ -1485,7 +1502,7 @@ function SettingsPage() {
                 </InfoPopup>
               </h2>
               {appDataFolder ? (
-                <PathCode path={displayPath(appDataFolder)} />
+                <PathChip path={displayPath(appDataFolder)} />
               ) : (
                 <p className="text-xs text-muted-foreground">Resolving…</p>
               )}
@@ -1736,7 +1753,7 @@ function DerivedTarget({
 }) {
   if (!value) {
     return (
-      <p className="flex items-start gap-1.5 text-sm text-amber-500">
+      <p className="flex items-start gap-1.5 text-sm text-warning">
         <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
         {source === 'daz' ? (
           <span>
@@ -1757,7 +1774,7 @@ function DerivedTarget({
   return (
     <div className="text-sm">
       <p>
-        Installs into <PathCode path={displayPath(value)} />
+        Installs into <PathChip path={displayPath(value)} />
       </p>
       <p className="mt-1 text-muted-foreground">
         from the {source === 'daz' ? 'Daz' : 'Houdini'} installation above. {children}
@@ -1789,11 +1806,11 @@ function DerivedFieldNote({
       <Label className="mb-1 block">{label}</Label>
       {value ? (
         <p className="text-sm text-muted-foreground">
-          <PathCode path={displayPath(value)} />
+          <PathChip path={displayPath(value)} />
           {children}
         </p>
       ) : (
-        <p className="flex items-start gap-1.5 text-sm text-amber-500">
+        <p className="flex items-start gap-1.5 text-sm text-warning">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           <span>
             The DAZ Install Manager has no value for this. Use{' '}

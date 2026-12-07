@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
 import { Check, CheckCheck, LayoutGrid, List, Trash2, X } from 'lucide-react'
 
-import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn } from '@dth/ui'
+import { Button, cn, Pressable, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dth/ui'
 
 /** Card layout for an overview. */
 export type ViewMode = 'grid' | 'list'
@@ -54,7 +54,7 @@ export function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v:
         ['grid', LayoutGrid, 'Grid view'],
         ['list', List, 'List view'],
       ] as const).map(([mode, Icon, title]) => (
-        <button
+        <Pressable
           key={mode}
           type="button"
           title={title}
@@ -68,7 +68,7 @@ export function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v:
           )}
         >
           <Icon className="size-4" />
-        </button>
+        </Pressable>
       ))}
     </div>
   )
@@ -145,8 +145,7 @@ export function SelectCheckbox({
   className?: string
 }) {
   return (
-    <button
-      type="button"
+    <Pressable
       role="checkbox"
       aria-checked={checked}
       title={checked ? 'Deselect' : 'Select'}
@@ -165,7 +164,7 @@ export function SelectCheckbox({
       )}
     >
       {checked && <Check className="size-3.5" />}
-    </button>
+    </Pressable>
   )
 }
 
@@ -205,14 +204,14 @@ export function SelectionBar({
     <div
       aria-hidden={!open}
       className={cn(
-        'fixed bottom-6 left-1/2 z-40 -translate-x-1/2 transition-[transform,opacity] duration-300 ease-out',
+        'fixed bottom-6 left-1/2 z-40 -translate-x-1/2 transition-[transform,opacity] duration-(--duration-base) ease-out motion-reduce:transition-none',
         open
           ? 'translate-y-0 opacity-100'
           : 'pointer-events-none translate-y-[calc(100%+7rem)] opacity-0',
         className,
       )}
     >
-      <div className="flex items-center gap-1 rounded-full border bg-card/95 py-2 pr-2 pl-4 shadow-lg shadow-black/25 backdrop-blur">
+      <div className="flex items-center gap-1 rounded-full border bg-card/95 py-2 pr-2 pl-4 shadow-lg shadow-depth/25 backdrop-blur">
         <span className="text-sm font-medium whitespace-nowrap">
           {count} {noun}
           {count === 1 ? '' : 's'} selected
@@ -233,7 +232,7 @@ export function SelectionBar({
           <X /> Clear
         </Button>
         <Button
-          variant="destructive"
+          variant="outline-destructive"
           size="sm"
           className="rounded-full"
           onClick={onDelete}

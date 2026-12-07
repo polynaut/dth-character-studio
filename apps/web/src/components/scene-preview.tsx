@@ -34,7 +34,7 @@ export function ScenePreview({ scenePath, badge }: { scenePath: string; badge?: 
       <img
         src={src}
         alt=""
-        className="aspect-[130/227] w-32 rounded-lg bg-[#262626] object-cover object-top"
+        className="aspect-[130/227] w-32 rounded-lg bg-well object-cover object-top"
       />
       {badge}
     </div>

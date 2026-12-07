@@ -2,9 +2,17 @@ import { useState } from 'react'
 import { FolderOpen } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, Field, Input, Switch, Textarea } from '@dth/ui'
+import {
+  Button,
+  Field,
+  Input,
+  PathChip,
+  Pressable,
+  Switch,
+  tallPathChipClass,
+  Textarea,
+} from '@dth/ui'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
-import { PathCode, tallPathChipClass } from '#/components/path-code.tsx'
 import { ScenePreview } from '#/components/scene-preview.tsx'
 import houdiniLogo from '#/assets/houdini-logo.svg'
 import { createAsset } from '#/lib/rom/api.ts'
@@ -121,7 +129,7 @@ export function AssetForm({
             ['houdini-project', 'Houdini template', 'A .hip the Utils drawer copies setups from'],
           ] as const
         ).map(([value, label, hint]) => (
-          <button
+          <Pressable
             key={value}
             type="button"
             onClick={() => setKind(value)}
@@ -131,7 +139,7 @@ export function AssetForm({
             }`}
           >
             {label}
-          </button>
+          </Pressable>
         ))}
       </div>
       {/* The same choose-row as the Character tab: button + copyable path chip.
@@ -157,7 +165,7 @@ export function AssetForm({
                 ? 'Choose Houdini project…'
                 : 'Choose Daz scene…'}
           </Button>
-          {activePath && <PathCode path={displayPath(activePath)} className={tallPathChipClass} />}
+          {activePath && <PathChip path={displayPath(activePath)} className={tallPathChipClass} />}
         </div>
       </FileDropZone>
       {activePath && (
@@ -166,7 +174,7 @@ export function AssetForm({
               the description follows full-width below the row. */}
           <div className="flex flex-wrap items-start gap-4">
             {kind === 'houdini-project' ? (
-              <span className="flex aspect-[3/4] w-24 shrink-0 items-center justify-center rounded-md bg-[#262626]">
+              <span className="flex aspect-[3/4] w-24 shrink-0 items-center justify-center rounded-md bg-well">
                 <img src={houdiniLogo} alt="" aria-hidden className="size-10 object-contain" />
               </span>
             ) : (

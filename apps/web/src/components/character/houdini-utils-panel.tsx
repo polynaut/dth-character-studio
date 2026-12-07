@@ -15,9 +15,12 @@ import {
 
 import {
   Button,
+  Checkbox,
   InfoPopup,
   Label,
   Modal,
+  Notice,
+  Pressable,
   Select,
   SelectContent,
   SelectItem,
@@ -1342,7 +1345,7 @@ export function HoudiniUtilsPanel({
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {templates.map((template) => (
-                      <button
+                      <Pressable
                         key={template.id}
                         type="button"
                         title={template.description || template.scenePath}
@@ -1364,7 +1367,7 @@ export function HoudiniUtilsPanel({
                           className="size-4 shrink-0 object-contain"
                         />
                         {template.name}
-                      </button>
+                      </Pressable>
                     ))}
                   </div>
                 </div>
@@ -1475,7 +1478,7 @@ export function HoudiniUtilsPanel({
                         normalizePath(recent.path).toLowerCase()
                       return (
                         // The chip is a two-control group, not one button: a
-                        // ✕ nested inside a <button> is invalid HTML and the
+                        // ✕ nested inside a <Pressable> is invalid HTML and the
                         // click would belong to the outer one either way.
                         <span
                           key={recent.path}
@@ -1485,8 +1488,7 @@ export function HoudiniUtilsPanel({
                               : 'text-muted-foreground'
                           }`}
                         >
-                          <button
-                            type="button"
+                          <Pressable
                             // The full path, because the chip shows only the
                             // file name and two templates called `Base.hiplc`
                             // in different folders are otherwise
@@ -1508,20 +1510,19 @@ export function HoudiniUtilsPanel({
                               className="size-4 shrink-0 object-contain"
                             />
                             <span className="truncate">{fileName(recent.path)}</span>
-                          </button>
+                          </Pressable>
                           {/* Removing a shortcut is not removing a file, so it
                               needs no confirmation — but it stays quiet until
                               the chip is hovered/focused so the row still reads
                               as a list of files rather than a row of ✕. */}
-                          <button
-                            type="button"
+                          <Pressable
                             aria-label={`Remove ${fileName(recent.path)} from recently used`}
                             title="Remove from Recently used (the .hip is not touched)"
                             onClick={() => void forgetSource(recent.path)}
                             className="shrink-0 rounded-r-md py-1.5 pr-1.5 pl-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
                           >
                             <X className="size-3.5" />
-                          </button>
+                          </Pressable>
                         </span>
                       )
                     })}
@@ -1573,8 +1574,7 @@ export function HoudiniUtilsPanel({
                     return (
                       <li key={slot.name}>
                         <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-xs hover:bg-accent/50">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={pickedMaterials.has(slot.name)}
                             onChange={() =>
                               setPickedMaterials((prev) => {
@@ -1597,7 +1597,7 @@ export function HoudiniUtilsPanel({
                           </span>
                           {needsUv && (
                             <span
-                              className="text-amber-500"
+                              className="text-warning"
                               title={`These bakers read ${slot.channelUvs.join(', ')}, which only a UV channel produces — include UV channels below.`}
                             >
                               needs UV channels
@@ -1643,8 +1643,7 @@ export function HoudiniUtilsPanel({
                       const meta = FOLDER_KIND_UI[kind].labels[key]
                       return (
                         <label key={key} className="flex cursor-pointer items-start gap-2 text-sm">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             className="mt-1"
                             checked={folderSections[kind].has(key)}
                             onChange={() => toggleFolderSection(kind, key)}
@@ -1664,8 +1663,7 @@ export function HoudiniUtilsPanel({
                     })
                   : MATERIAL_SECTIONS.map((key) => (
                       <label key={key} className="flex cursor-pointer items-start gap-2 text-sm">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           className="mt-1"
                           checked={sections.has(key)}
                           onChange={() =>
@@ -1703,10 +1701,8 @@ export function HoudiniUtilsPanel({
                   lives — a disabled button whose cause is only in a tooltip is
                   a dead end. */}
               {uvStarvedMaterials.length > 0 && (
-                <p className="mt-2 flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-500">
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  <span>
-                    <strong>
+                <Notice tone="warning" size="sm" className="mt-2">
+                  <strong>
                       {uvStarvedMaterials.map((s) => s.displayName).join(', ')}
                     </strong>{' '}
                     {uvStarvedMaterials.length === 1 ? 'reads' : 'read'}{' '}
@@ -1714,16 +1710,13 @@ export function HoudiniUtilsPanel({
                     which only a UV channel produces. Without <strong>UV channels</strong> those
                     bakers would land pointing at a UV nothing at the target creates — tick it, or
                     deselect the material. Transfer stays disabled until then.
-                  </span>
-                </p>
+                </Notice>
               )}
               {/* Stated where the target list is, since deselecting a target is
                   one of the two ways out. */}
               {mismatchedTargets.length > 0 && (
-                <p className="mt-2 flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-500">
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  <span>
-                    <strong>
+                <Notice tone="warning" size="sm" className="mt-2">
+                  <strong>
                       {mismatchedTargets
                         .map((t) => labelFor(t.hipPath, t.nodePath))
                         .join(', ')}
@@ -1734,11 +1727,10 @@ export function HoudiniUtilsPanel({
                     would name surfaces that aren&apos;t there and every baker would bake
                     nothing. Deselect {mismatchedTargets.length === 1 ? 'it' : 'them'}, or pick a
                     source built from the same figure. Transfer stays disabled until then.
-                  </span>
-                </p>
+                </Notice>
               )}
               {kind === 'material' && !sections.has('materials') && sections.has('bakers') && (
-                <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-500">
+                <p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <span>
                     Without the material slots, the copied bakers only bake if the target
@@ -1847,7 +1839,7 @@ export function HoudiniUtilsPanel({
         ) : (
         <div className="mt-6 flex items-center justify-end gap-3 border-t pt-4">
           {sourceNode && !sourceHasBakers && (
-            <span className="flex items-center gap-1.5 text-xs text-amber-500">
+            <span className="flex items-center gap-1.5 text-xs text-warning">
               <AlertTriangle className="size-3.5" /> The source node has no texture bakers.
             </span>
           )}
@@ -1910,15 +1902,12 @@ export function HoudiniUtilsPanel({
           {/* The one case where a copy is still worth its 8 MB. Stated loudly,
               because removing it is the point of no return for that project. */}
           {unresolved.size > 0 && (
-            <p className="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-500">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-              <span>
-                <strong>{unresolved.size}</strong> run{unresolved.size === 1 ? '' : 's'} failed
+            <Notice tone="warning" size="sm">
+              <strong>{unresolved.size}</strong> run{unresolved.size === 1 ? '' : 's'} failed
                 and {unresolved.size === 1 ? 'has' : 'have'} not been undone. Removing{' '}
                 {unresolved.size === 1 ? 'that copy' : 'those copies'} throws away the only way
                 back — keep them if you still want the option.
-              </span>
-            </p>
+            </Notice>
           )}
 
           <p className="text-xs text-muted-foreground">
@@ -1928,7 +1917,7 @@ export function HoudiniUtilsPanel({
           </p>
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={discarding} onClick={() => setCleanupOpen(false)}>
+            <Button variant="outline" disabled={discarding} onClick={() => setCleanupOpen(false)}>
               Cancel
             </Button>
             <Button
@@ -2016,7 +2005,7 @@ export function HoudiniUtilsPanel({
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setDefaultsOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setDefaultsOpen(false)}>
               Cancel
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void runDefaults(true)}>
@@ -2072,7 +2061,7 @@ export function HoudiniUtilsPanel({
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setRefreshOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setRefreshOpen(false)}>
               Cancel
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void runRefresh(true)}>
@@ -2127,7 +2116,7 @@ export function HoudiniUtilsPanel({
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setPrefillOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setPrefillOpen(false)}>
               Cancel
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void runPrefill(true)}>
@@ -2227,7 +2216,7 @@ export function HoudiniUtilsPanel({
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setRepathOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setRepathOpen(false)}>
               Cancel
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void runRepath(true)}>
@@ -2353,7 +2342,7 @@ export function HoudiniUtilsPanel({
           {report && <TransferReport report={report} labelFor={labelFor} restore={restore} />}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setConfirmOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setConfirmOpen(false)}>
               Cancel
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void run(true)}>

@@ -3,9 +3,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { PathCode } from '#/components/path-code.tsx'
-import { DirPathChip } from '#/components/dir-path-chip.tsx'
-import { Button, InfoPopup } from '@dth/ui'
+import { Button, InfoPopup, Notice, PathChip, Pressable } from '@dth/ui'
 import { clearProductScan, fetchProductScan } from '#/lib/rom/api.ts'
 import { openExternal } from '#/lib/desktop.ts'
 import { displayPath } from '#/lib/path.ts'
@@ -125,7 +123,7 @@ function CharacterProductsTabImpl({
         </h2>
 
         {!dimManifestsFolder.trim() && (
-          <p className="mb-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm">
+          <Notice tone="warning" className="mb-3">
             No DAZ Install Manager manifests folder is set, so nothing is scanned — that folder is
             the product database a scan matches against.{' '}
             <Link to="/settings" className="underline">
@@ -133,7 +131,7 @@ function CharacterProductsTabImpl({
             </Link>
             ; the generated scripts then read as out of date, and once a save or Tools → Refresh
             assets has renewed them, every export run fills this page in.
-          </p>
+          </Notice>
         )}
 
         <p className="mb-2 text-sm text-muted-foreground">
@@ -141,7 +139,7 @@ function CharacterProductsTabImpl({
           of one scene replaces only that scene's entry. You can also run{' '}
           <code>Scan_Products_{characterSlug(character)}.dsa</code> by hand from here:
         </p>
-        {scriptsPath && <DirPathChip dir={scriptsPath.dir} roots={[scriptsPath.root]} />}
+        {scriptsPath && <PathChip path={scriptsPath.dir} roots={[scriptsPath.root]} />}
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => void router.invalidate()}>
@@ -171,7 +169,7 @@ function CharacterProductsTabImpl({
             <p className="mb-2 text-xs text-muted-foreground">
               The Products panel below is these merged. <strong>Clear</strong> discards the lot.
             </p>
-            {productScan?.path && <PathCode path={productScan.path} />}
+            {productScan?.path && <PathChip path={productScan.path} />}
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -233,16 +231,15 @@ function CharacterProductsTabImpl({
             {scanScenes.length > 1 && (
               <div className="mb-3 flex flex-wrap items-center gap-1.5">
                 <span className="mr-1 text-xs text-muted-foreground">View</span>
-                <button
-                  type="button"
+                <Pressable
                   onClick={() => setSceneFilter(null)}
                   className={sceneChipClass(!sceneFilterActive)}
                   title="Show every product across all scanned scenes"
                 >
                   All scenes
-                </button>
+                </Pressable>
                 {scanScenes.map((s) => (
-                  <button
+                  <Pressable
                     key={s}
                     type="button"
                     onClick={() => setSceneFilter(s)}
@@ -250,7 +247,7 @@ function CharacterProductsTabImpl({
                     title={`Show only products found in ${s}`}
                   >
                     {s}
-                  </button>
+                  </Pressable>
                 ))}
               </div>
             )}
@@ -328,8 +325,7 @@ function CharacterProductsTabImpl({
                         <Fragment key={`${pkey}-${i}`}>
                           <tr className="border-t">
                             <td className="py-1 pr-3">
-                              <button
-                                type="button"
+                              <Pressable
                                 onClick={() =>
                                   setExpandedProducts((prev) => {
                                     const next = new Set(prev)
@@ -346,7 +342,7 @@ function CharacterProductsTabImpl({
                                 ) : (
                                   <ChevronRight className="size-3.5" />
                                 )}
-                              </button>
+                              </Pressable>
                               {url ? (
                                 <a
                                   href={url}

@@ -272,7 +272,7 @@ export function LinkedAssetCard({
         <span
           aria-hidden
           className={cn(
-            'pointer-events-none absolute top-2 right-2 flex size-5 items-center justify-center rounded-full text-white shadow-sm ring-2 ring-card',
+            'pointer-events-none absolute top-2 right-2 flex size-5 items-center justify-center rounded-full text-highlight shadow-sm ring-2 ring-card',
             checkClass,
           )}
         >
@@ -296,7 +296,7 @@ export function LinkedAssetCard({
             // the ghost accent tint muddied on the tinted card surfaces. The
             // dark: pair is required — ghost's own dark:hover:bg-accent/50
             // would win the cascade.
-            className="group/del pointer-events-auto border border-transparent opacity-0 transition-opacity group-hover/card:opacity-100 focus-visible:opacity-100 hover:border-white/20 hover:bg-[#333] hover:shadow-sm dark:hover:bg-[#333]"
+            className="group/del pointer-events-auto border border-transparent opacity-0 transition-opacity group-hover/card:opacity-100 focus-visible:opacity-100 hover:border-highlight/20 hover:bg-(--chip-adornment) hover:shadow-sm"
             title={removeTitle}
             aria-label={removeTitle}
             onClick={onRemove}
@@ -324,7 +324,7 @@ export function LinkedAssetCard({
               size="icon-sm"
               // Same adornment recipe as the remove button above — minus the
               // reveal, which lives on the wrapping span (see above).
-              className="group/repl pointer-events-auto border border-transparent hover:border-white/20 hover:bg-[#333] hover:shadow-sm dark:hover:bg-[#333]"
+              className="group/repl pointer-events-auto border border-transparent hover:border-highlight/20 hover:bg-(--chip-adornment) hover:shadow-sm"
               title={replaceTitle}
               aria-label={replaceTitle}
               disabled={replaceDisabled}
@@ -340,7 +340,7 @@ export function LinkedAssetCard({
             size="icon-sm"
             // Same hover-reveal adornment as the replace/remove buttons — the
             // corner cluster reads as one row of card actions.
-            className="group/utils pointer-events-auto border border-transparent opacity-0 transition-opacity group-hover/card:opacity-100 focus-visible:opacity-100 hover:border-white/20 hover:bg-[#333] hover:shadow-sm dark:hover:bg-[#333]"
+            className="group/utils pointer-events-auto border border-transparent opacity-0 transition-opacity group-hover/card:opacity-100 focus-visible:opacity-100 hover:border-highlight/20 hover:bg-(--chip-adornment) hover:shadow-sm"
             title={utilsTitle}
             aria-label={utilsTitle}
             onClick={onUtils}
@@ -361,7 +361,7 @@ export function LinkedAssetCard({
             title={openTitle}
             aria-label={openTitle}
             onClick={onOpen}
-            className="pointer-events-auto border border-transparent hover:border-white/20 hover:bg-[#333] hover:shadow-sm dark:hover:bg-[#333]"
+            className="pointer-events-auto border border-transparent hover:border-highlight/20 hover:bg-(--chip-adornment) hover:shadow-sm"
           >
             <CornerIcon
               className={cn('size-3.5 text-muted-foreground transition-colors', accentClass)}

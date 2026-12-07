@@ -166,7 +166,7 @@ export function DangerZoneSection({
           </>
         ) : (
           <Button
-            variant="destructive"
+            variant="outline-destructive"
             onClick={() => onConfirmChange(true)}
             disabled={busy || folders.filter((f) => f.trim()).length === 0}
           >

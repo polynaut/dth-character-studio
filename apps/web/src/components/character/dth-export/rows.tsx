@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2, Wand } from 'lucide-react'
 
-import { Button, Modal } from '@dth/ui'
+import { Button, Checkbox, Modal, Pressable } from '@dth/ui'
 import houdiniLogo from '#/assets/houdini-logo.svg'
 import unrealLogo from '#/assets/unreal-logo.svg'
 import { Portrait } from '#/components/portrait.tsx'
@@ -339,9 +339,8 @@ export function SceneRow({
             under the selection — the pre-handoff re-check surfaces it) must
             still be possible to UNCHECK, or the gate's "unselect it" advice
             would be advice nobody can follow. */}
-        <input
-          type="checkbox"
-          className="relative z-10 size-4 shrink-0 accent-daz-green"
+        <Checkbox tone="daz"
+          className="relative z-10"
           aria-label={`Export ${displayName}`}
           checked={checked}
           disabled={disabled && !checked}
@@ -364,7 +363,7 @@ export function SceneRow({
               status.missing && mode !== 'houdini-only'
                 ? 'text-destructive'
                 : noRom || noExport
-                  ? 'text-amber-500'
+                  ? 'text-warning'
                   : highlight && !loading
                     ? 'text-daz-green'
                     : 'text-muted-foreground'
@@ -376,7 +375,7 @@ export function SceneRow({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="relative z-10 shrink-0 border border-transparent hover:border-white/20 hover:bg-[#333] hover:shadow-sm dark:hover:bg-[#333]"
+          className="relative z-10 shrink-0 border border-transparent hover:border-highlight/20 hover:bg-(--chip-adornment) hover:shadow-sm"
           title="Export only this scene"
           aria-label={`Export only ${displayName}`}
           disabled={disabled}
@@ -390,8 +389,7 @@ export function SceneRow({
           rows: the two single-click toggles fire first and cancel out, then
           dblclick lands, so the end state is deterministic. */}
       {!disabled && (
-        <button
-          type="button"
+        <Pressable
           aria-hidden
           tabIndex={-1}
           onClick={onToggle}
@@ -486,15 +484,14 @@ export function HipRow({
         className={`houdini-card relative flex items-center gap-3 rounded-lg border p-3 pl-4${missing ? ' opacity-50' : ''}`}
         data-selected={checked ? 'true' : undefined}
       >
-        <input
-          type="checkbox"
-          className="relative z-10 size-4 shrink-0 accent-houdini-orange"
+        <Checkbox tone="houdini"
+          className="relative z-10"
           aria-label={`Run in ${stem}`}
           checked={checked}
           disabled={missing && !checked}
           onChange={onToggle}
         />
-        <span className="flex aspect-[3/4] h-[56px] shrink-0 items-center justify-center rounded-md bg-[#262626]">
+        <span className="flex aspect-[3/4] h-[56px] shrink-0 items-center justify-center rounded-md bg-well">
           <img src={houdiniLogo} alt="" aria-hidden className="size-8 object-contain" />
         </span>
         <div className="min-w-0 flex-1">
@@ -515,8 +512,7 @@ export function HipRow({
       </div>
       {/* Row-wide toggle as a transparent cover, like the scene rows. */}
       {!missing && (
-        <button
-          type="button"
+        <Pressable
           aria-hidden
           tabIndex={-1}
           onClick={onToggle}
@@ -569,15 +565,14 @@ export function UnrealRow({
         className={`unreal-pick-card relative flex items-center gap-3 rounded-lg border p-3 pl-4${disabled ? ' opacity-50' : ''}`}
         data-selected={checked ? 'true' : undefined}
       >
-        <input
-          type="checkbox"
-          className="relative z-10 size-4 shrink-0 accent-unreal-blue"
+        <Checkbox tone="unreal"
+          className="relative z-10"
           aria-label={`Send to ${stem}`}
           checked={checked}
           disabled={disabled}
           onChange={onToggle}
         />
-        <span className="flex aspect-[3/4] h-[56px] shrink-0 items-center justify-center rounded-md bg-[#262626]">
+        <span className="flex aspect-[3/4] h-[56px] shrink-0 items-center justify-center rounded-md bg-well">
           <img src={unrealLogo} alt="" aria-hidden className="size-8 object-contain" />
         </span>
         <div className="min-w-0 flex-1">
@@ -603,8 +598,7 @@ export function UnrealRow({
         </div>
       </div>
       {!disabled && (
-        <button
-          type="button"
+        <Pressable
           aria-hidden
           tabIndex={-1}
           onClick={onToggle}

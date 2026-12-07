@@ -4,13 +4,19 @@ import { toast } from 'sonner'
 import { ArrowLeft, CircleX, Pencil, Save, TriangleAlert, Undo2 } from 'lucide-react'
 
 import { Avatar } from '#/components/avatar.tsx'
-import { DirPathChip } from '#/components/dir-path-chip.tsx'
 import { DthExportAction } from '#/components/character/dth-export.tsx'
 import { ExportPipelinePanel } from '#/components/character/export-pipeline-panel.tsx'
 import { FolderMoveChip } from '#/components/folder-move-chip.tsx'
 import { ImageDialog } from '#/components/image-dialog.tsx'
 import { RenameExportsDialog } from '#/components/character/rename-exports-dialog.tsx'
-import { Button, EditableTitle, useModifierHeld, useStickyHeaderInset } from '@dth/ui'
+import {
+  Button,
+  EditableTitle,
+  PathChip,
+  Pressable,
+  useModifierHeld,
+  useStickyHeaderInset,
+} from '@dth/ui'
 import { applyCharacterRenameCleanup, fetchCharacterRenameImpact } from '#/lib/rom/api.ts'
 import { formatBytes } from '#/lib/rom/rename-exports.ts'
 import { useConfirm } from '#/lib/use-confirm.tsx'
@@ -319,13 +325,12 @@ export function EditorHeader({
           <span aria-hidden className="text-sm text-muted-foreground/60">
             |
           </span>
-          <button
-            type="button"
+          <Pressable
             onClick={smoothScrollTop}
             className="flex cursor-pointer items-center gap-1 text-sm text-muted-foreground/60 transition-colors hover:text-muted-foreground"
           >
             Scroll Up
-          </button>
+          </Pressable>
         </div>
         {/* Top-centered, its own standalone element. The full-width wrapper
             centers it via flexbox (robust regardless of the containing block);
@@ -334,14 +339,13 @@ export function EditorHeader({
             is already visible. Click scrolls back up to the report. */}
         {(hasRunProblems || hasRunWarnings) && (
           <div className="pointer-events-none absolute inset-x-0 top-5 z-20 flex justify-center">
-            <button
-              type="button"
+            <Pressable
               onClick={smoothScrollTop}
               title="Scroll to the run report"
               className={
                 hasRunProblems
                   ? 'runhint-scroll pointer-events-auto flex items-center gap-1.5 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-sm font-medium text-destructive shadow-sm transition-colors hover:bg-destructive/20'
-                  : 'runhint-scroll pointer-events-auto flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-sm font-medium text-amber-600 shadow-sm transition-colors hover:bg-amber-500/20 dark:text-amber-500'
+                  : 'runhint-scroll pointer-events-auto flex items-center gap-1.5 rounded-md border border-warning-border bg-warning-subtle px-3 py-1.5 text-sm font-medium text-warning shadow-sm transition-colors hover:bg-warning/20'
               }
             >
               {hasRunProblems ? (
@@ -355,11 +359,10 @@ export function EditorHeader({
                   Warnings from the last ROM run — click to see details
                 </>
               )}
-            </button>
+            </Pressable>
           </div>
         )}
-        <button
-          type="button"
+        <Pressable
           className="group relative mt-5 mb-5 shrink-0"
           title="Edit the character image"
           onClick={() => setImageDialogOpen(true)}
@@ -371,7 +374,7 @@ export function EditorHeader({
               — the image is rasterized once and the box just changes its clip
               rect, which stays smooth even with the heavy form relaying out below
               the sticky header. */}
-          <div className="avatar-scroll-shrink h-[224px] w-[168px] overflow-hidden rounded-lg bg-[#262626]">
+          <div className="avatar-scroll-shrink h-[224px] w-[168px] overflow-hidden rounded-lg bg-well">
             <Avatar
               image={character.image}
               name={character.name}
@@ -398,10 +401,10 @@ export function EditorHeader({
           </div>
           {/* Hover affordance — the avatar is editable in every state now (a
               scene selection no longer replaces the portrait). */}
-          <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-            <Pencil className="size-8 text-white" />
+          <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-depth/40 opacity-0 transition-opacity group-hover:opacity-100">
+            <Pencil className="size-8 text-highlight" />
           </span>
-        </button>
+        </Pressable>
         <div className="title-scroll pb-6">
           {/* Just the character name now — the selected-scene tag that used to sit
               beside it here moved to the docked scene footer. The wrapper's
@@ -440,7 +443,7 @@ export function EditorHeader({
                   onMove={folderMove.onMove}
                 />
               ) : (
-                <DirPathChip dir={folderChip.dir} roots={[folderChip.root]} />
+                <PathChip path={folderChip.dir} roots={[folderChip.root]} />
               )}
             </div>
           )}

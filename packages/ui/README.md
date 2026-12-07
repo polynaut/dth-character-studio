@@ -1,0 +1,64 @@
+# @dth/ui
+
+The kit: primitives and presentational components every screen is built from. The catalog is the design system site in `apps/web/design-system` (`pnpm design-system`, http://localhost:4334).
+
+The audit (`pnpm audit:design-system`, or the site's Audit page) scans product code for palette colours, colour literals, raw controls and one-off durations. It is at zero; keep it there. Nothing in CI enforces that yet. Zero drift is not the whole rework: hand-built status boxes still wait to become `Notice` and `StatusIndicator`, and many click targets are `Pressable` where a `Button` variant may fit.
+
+## Tokens
+
+- Tokens are CSS variables in `apps/web/src/styles.css`, surfaced as Tailwind colours: `bg-primary`, `text-muted-foreground`, `border-warning-border`. No palette classes (`text-red-500`) and no colour literals in new code.
+- Status colours come in sets: `success`, `warning`, `info`, `destructive`, each with `-subtle` (fill) and `-border`. Error text is `text-destructive-text`.
+- Neutrals for depth: `depth` (black) and `highlight` (white), always with an opacity (`bg-depth/50` for a scrim, `shadow-depth/40`, `border-highlight/20`); `text-highlight` for a glyph on a scrim or a saturated fill. `well` and `well-border` are the recess an image sits in.
+- A value built only from tokens is token use: `bg-[color-mix(in_oklab,var(--color-daz-green)_11%,transparent)]` is fine, a hex or `rgb()` inside it is not.
+- Named exceptions, not drift: the tool brand colours (`daz-green`, `houdini-orange`, `unreal-blue`), and the data colours in `rom-timeline.tsx` (one per ROM section) and `groom-kind.tsx` (one per groom kind), which the audit skips.
+- Any other exception is marked where it is: a `ds-allow: <reason>` comment on the line or the line above. The audit lists these separately (`pnpm audit:design-system --allowed`). Use it for a rendered material (the switch knob) or a native control the kit has no counterpart for, not to skip a token.
+- The site's Foundations pages read `:root` directly. There is no second token list to keep in step.
+
+## Motion
+
+- Durations are tokens: `--duration-fast` (160ms, hover and colour changes), `--duration-base` (300ms, overlays, panels, things changing place), `--duration-slow` (500ms, progress settling). In a class, `duration-(--duration-base)`, not `duration-300`. A bare `transition-colors` at Tailwind's default is fine on controls.
+- Motion says something changed. Nothing animates for decoration.
+- A new animation respects `prefers-reduced-motion`, and the state it shows still reads without the movement. The side panel, the scene footer, its pill reordering and the selection pill switch their motion off under it. The character header's scroll-driven collapse does not: it follows the scroll position rather than running on its own, and its end state is the layout.
+
+## Icons
+
+Lucide, from `lucide-react`. 16px (`size-4`) in controls and status lines.
+
+## Tooltips
+
+`TooltipHost` is mounted once and turns every `title` into a styled tooltip, so a plain `title` is correct. Icon-only buttons always get one.
+
+## Which button
+
+- `default` (primary): the one main action of an area.
+- `outline`: other actions, including Cancel, Discard and every add action. Dashed add buttons go away.
+- `ghost`: quiet inline actions such as Rescan or All/None, with an icon when one helps.
+- `destructive` (filled): only the final confirmation of a destructive action.
+- `outline-destructive`: other destructive actions, such as Clear. Cancel isn't one, since it only backs out.
+- `secondary` is legacy until Project 2 moves its one use. Don't add new ones.
+
+In a modal footer, Cancel is the first child of the right-aligned row, left of the primary.
+
+## Which control
+
+- `Button` for anything that reads as a button. `Pressable` for a click target that doesn't: a row, a chip, a card, a disclosure header, a drag handle. It brings `type="button"` and the focus ring; its classes are the caller's.
+- `Checkbox` for checkboxes and pick-one radios, with `tone` for a tool's brand colour. `Input`, `Textarea`, `Select`, `Switch` for the rest.
+- No raw `<button>`, `<input>`, `<select>` or `<textarea>` in product code.
+
+## Which status display
+
+- `StatusIndicator`: an inline line, a tone-coloured icon and text.
+- `Notice`: a tinted callout that needs reading or has an action.
+- `ToolCard`'s `attention` state is colour-only. Pair it with a `StatusIndicator` or `Notice` that says what needs attention.
+
+Tones: `success`, `warning`, `error`, `info`, `neutral`.
+
+## What stays in a feature
+
+A component one feature needs stays in that feature. When a second feature needs it, it moves here. Anything that touches Tauri, the router or the filesystem never belongs in the kit; inject it through `UiConfigProvider`.
+
+## Demos and screens
+
+- Every component has a `<name>.demo.tsx` next to it; each exported function is one state or variant. `export const height` fixes the frame height for overlays and animated content.
+- A new UI state gets a screen (`*.screens.tsx` in the feature), a new component or variant gets a demo. `pnpm check:design-system` fails if any of them throws on render, even when a route error boundary would swallow it.
+- Demos use inline styles with `var(--token)` and no Tailwind classes: they sit outside the app's Tailwind scan, so classes would silently not apply.

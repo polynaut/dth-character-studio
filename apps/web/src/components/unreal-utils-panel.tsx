@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import {
   Button,
+  Checkbox,
   InfoPopup,
   SidePanel,
   Tabs,
@@ -220,9 +221,8 @@ function InstallChecklist({
       {items.map((item) => (
         <li key={item.key}>
           <label className="flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2 text-sm hover:bg-accent/50">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 accent-primary"
+            <Checkbox
+              className="mt-0.5"
               disabled={busy}
               checked={checked.has(item.key)}
               onChange={(e) => onToggle(item.key, e.target.checked)}
@@ -248,7 +248,7 @@ function InstallChecklist({
                   own plugin can be judged for. */}
               {item.installed &&
                 (item.outdated ? (
-                  <span className="text-xs text-amber-500">
+                  <span className="text-xs text-warning">
                     out of date — a check re-installs it
                   </span>
                 ) : (
@@ -262,7 +262,7 @@ function InstallChecklist({
                   BuildId doesn't. */}
               {item.buildMismatch && (
                 <span
-                  className="flex items-center gap-1 text-xs text-amber-500"
+                  className="flex items-center gap-1 text-xs text-warning"
                   title={`This build's binaries carry BuildId ${item.plugin?.buildId} — this project's engine expects a different one. Unreal would report it as "missing or built with a different engine version" and offer to rebuild.`}
                 >
                   <AlertTriangle className="size-3.5 shrink-0" />
@@ -422,7 +422,7 @@ export function UnrealUtilsPanel({
       footer={
         loadState === 'ready' && (
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy} onClick={onClose}>
+            <Button variant="outline" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
             <Button disabled={busy || checked.size === 0} onClick={() => void onInstall()}>
@@ -484,7 +484,7 @@ export function UnrealUtilsPanel({
                   Project engine: <span className="font-medium text-foreground">Unreal Engine {engineVersion}</span>
                 </p>
               ) : (
-                <p className="flex items-start gap-1.5 text-xs text-amber-500">
+                <p className="flex items-start gap-1.5 text-xs text-warning">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <span>
                     Engine version unknown ({association === '' ? 'no engine association' : `association “${association}”`}{' '}

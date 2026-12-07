@@ -11,9 +11,15 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, Input, useRefetchOnFocus } from '@dth/ui'
+import {
+  Button,
+  InfoPopup,
+  Input,
+  Notice,
+  PathChip,
+  useRefetchOnFocus,
+} from '@dth/ui'
 import { InstallReportList } from '#/components/install-controls.tsx'
-import { PathCode } from '#/components/path-code.tsx'
 import { PostInstallElevationNotice } from '#/components/settings/post-install-elevation-notice.tsx'
 import {
   fetchDazPluginState,
@@ -63,7 +69,7 @@ function runnerLine(target: DazPluginTarget): { text: string; tone: 'ok' | 'pend
 function StateCell({ state }: { state: { text: string; tone: 'ok' | 'pending' | 'none' } }) {
   if (state.tone === 'ok') {
     return (
-      <span className="flex items-center gap-1 text-emerald-500">
+      <span className="flex items-center gap-1 text-success">
         <CircleCheck className="size-3.5 shrink-0" /> {state.text}
       </span>
     )
@@ -241,7 +247,7 @@ export function DazPluginsSection({
         below && <span className="min-w-0 truncate">· {below}</span>
       )}
       {source.pathHint && source.pathHint !== source.flavor && (
-        <span className="flex items-center gap-1 text-amber-500">
+        <span className="flex items-center gap-1 text-warning">
           <AlertTriangle className="size-3 shrink-0" />
           the folder says {FLAVOR_LABEL[source.pathHint]} — the DLL name wins
         </span>
@@ -342,7 +348,7 @@ export function DazPluginsSection({
                 </ul>
               )}
               {scannedEmpty && (
-                <p className="flex items-start gap-1.5 pl-1 text-xs text-amber-500">
+                <p className="flex items-start gap-1.5 pl-1 text-xs text-warning">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <span>No Exporter DLL in this folder (or one level below it).</span>
                 </p>
@@ -362,7 +368,7 @@ export function DazPluginsSection({
         {state?.emptyFolders
           .filter((folder) => emptyIndexOf(folder) === -1)
           .map((folder) => (
-            <p key={folder} className="flex items-start gap-1.5 text-xs text-amber-500">
+            <p key={folder} className="flex items-start gap-1.5 text-xs text-warning">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
               <span>No Exporter DLL in {displayPath(folder)} (or one level below it).</span>
             </p>
@@ -409,7 +415,7 @@ export function DazPluginsSection({
                   <tr key={target.path} className="border-t align-top">
                     <td className="py-1.5 pr-3">
                       <div className="font-medium">{target.name}</div>
-                      <PathCode path={displayPath(target.path)} />
+                      <PathChip path={displayPath(target.path)} />
                     </td>
                     <td className="py-1.5 pr-3">
                       <StateCell state={exporterLine(target)} />
@@ -447,32 +453,34 @@ export function DazPluginsSection({
       {report && <InstallReportList report={report} onClose={() => setReport(null)} />}
 
       {failedSteps.length > 0 && (
-        <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
-          {dazLocked && (
-            <p>
-              Daz Studio has one of these plugins loaded, and Windows locks a loaded DLL — close
-              every Daz Studio window and install again. Administrator rights do nothing for this
-              one.
-            </p>
-          )}
-          {needsAdmin && (
-            <p>
-              Writing into <span className="font-mono">Program Files</span> needs administrator
-              rights. The studio can borrow them for this copy alone: one Windows prompt, no
-              restart, and this window stays unelevated (so drag-and-drop and your mapped drives
-              keep working).
-            </p>
-          )}
-          {!dazLocked && !needsAdmin && <p>A copy failed — the reason is on its row above.</p>}
-          {needsAdmin && (
-            // Same `force` the main button would compute, so a failure while
-            // REINSTALLING up-to-date plugins retries those instead of finding
-            // nothing pending and reporting "already up to date".
-            <Button size="sm" disabled={busy} onClick={() => void run(false, pending === 0, true)}>
-              <ShieldCheck /> Install with administrator rights
-            </Button>
-          )}
-        </div>
+        <Notice tone="error">
+          <div className="space-y-2">
+            {dazLocked && (
+              <p>
+                Daz Studio has one of these plugins loaded, and Windows locks a loaded DLL — close
+                every Daz Studio window and install again. Administrator rights do nothing for this
+                one.
+              </p>
+            )}
+            {needsAdmin && (
+              <p>
+                Writing into <span className="font-mono">Program Files</span> needs administrator
+                rights. The studio can borrow them for this copy alone: one Windows prompt, no
+                restart, and this window stays unelevated (so drag-and-drop and your mapped drives
+                keep working).
+              </p>
+            )}
+            {!dazLocked && !needsAdmin && <p>A copy failed — the reason is on its row above.</p>}
+            {needsAdmin && (
+              // Same `force` the main button would compute, so a failure while
+              // REINSTALLING up-to-date plugins retries those instead of finding
+              // nothing pending and reporting "already up to date".
+              <Button size="sm" disabled={busy} onClick={() => void run(false, pending === 0, true)}>
+                <ShieldCheck /> Install with administrator rights
+              </Button>
+            )}
+          </div>
+        </Notice>
       )}
 
       <PostInstallElevationNotice report={report} />

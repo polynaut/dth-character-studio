@@ -3,12 +3,23 @@ import type { MutableRefObject, ReactNode, Ref } from 'react'
 import { FolderInput, Link2, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { DirPathChip, displayDirOf } from '#/components/dir-path-chip.tsx'
 import { FolderMoveChip } from '#/components/folder-move-chip.tsx'
 import { MultipleDazModal } from '#/components/multiple-daz-modal.tsx'
-import { PathCode, tallPathChipClass } from '#/components/path-code.tsx'
 import { Portrait } from '#/components/portrait.tsx'
-import { Button, InfoPopup, Input, Label, LinkedAssetCard, Modal, RemoveAssetDialog, useModifierHeld, useRefetchOnFocus } from '@dth/ui'
+import {
+  Button,
+  InfoPopup,
+  Input,
+  Label,
+  LinkedAssetCard,
+  Modal,
+  PathChip,
+  Pressable,
+  RemoveAssetDialog,
+  tallPathChipClass,
+  useModifierHeld,
+  useRefetchOnFocus,
+} from '@dth/ui'
 import { GuideLink } from '#/components/guide-link.tsx'
 import { HairIcon } from '#/components/hair-icon.tsx'
 import { PrimaryBadge } from '#/components/primary-badge.tsx'
@@ -55,7 +66,7 @@ import {
   sceneSubfolderConflict,
   suggestSceneSubfolder,
 } from '#/lib/scene-subfolder.ts'
-import { browseStart, displayPath, extrasWithoutPrimary, normalizePath, parentDir } from '#/lib/path.ts'
+import { browseStart, displayDirOf, displayPath, extrasWithoutPrimary, normalizePath, parentDir } from '#/lib/path.ts'
 import { addScenePatch, primaryLinkPatch } from '#/lib/scene-add.ts'
 import { seedSceneHair } from '#/lib/groom-detect.ts'
 
@@ -287,14 +298,13 @@ function SceneOpenMenu({
     // belongs to; the heavy shadow lifts it off the page.
     <div
       ref={ref}
-      className="daz-card absolute right-1 top-full z-30 mt-1 w-max rounded-md border p-1 shadow-lg shadow-black/50"
+      className="daz-card absolute right-1 top-full z-30 mt-1 w-max rounded-md border p-1 shadow-lg shadow-depth/50"
     >
-      <button type="button" className={item} onClick={onOpenScene}>
+      <Pressable className={item} onClick={onOpenScene}>
         Open scene
-      </button>
+      </Pressable>
       {romExists && (
-        <button
-          type="button"
+        <Pressable
           className={item}
           disabled={generating}
           title={
@@ -307,17 +317,16 @@ function SceneOpenMenu({
           onClick={onOpenRom}
         >
           Open last ROM
-        </button>
+        </Pressable>
       )}
-      <button
-        type="button"
+      <Pressable
         className={item}
         disabled={generating}
         title="Opens the scene in Daz Studio, builds the ROM and saves it as the reopenable ROM animation"
         onClick={onGenerateRom}
       >
         {generating ? 'Generating ROM…' : 'Generate new ROM'}
-      </button>
+      </Pressable>
     </div>
   )
 }
@@ -1247,7 +1256,7 @@ export function DazSceneField({
       disabled={busy}
     />
   ) : (
-    <DirPathChip dir={sceneDir} roots={[displayPath(charFolder), displayPath(location.libraryFolder)]} />
+    <PathChip path={sceneDir} roots={[displayPath(charFolder), displayPath(location.libraryFolder)]} />
   )
 
   /** Where a scene lives — EVERY card shows its chip: relative to the
@@ -1269,7 +1278,7 @@ export function DazSceneField({
     const cut = Math.max(shown.lastIndexOf('\\'), shown.lastIndexOf('/'))
     const scenesRootShown = sceneDirRel ? displayPath(`./${sceneDirRel}`) : ''
     const roots = [scenesRootShown, cut > 0 ? shown.slice(0, cut) : ''].filter(Boolean)
-    if (!inside) return <DirPathChip dir={shown} roots={roots} copyPath={displayPath(dir)} />
+    if (!inside) return <PathChip path={displayPath(dir)} display={shown} roots={roots} />
     // The scenes-root prefix stays fixed (the root itself moves via the
     // section chip above the cards). An EMPTY input is refused: every scene
     // lives in its own subfolder now (the export nests under its name), so a
@@ -1581,8 +1590,8 @@ export function DazSceneField({
             No Daz scene yet. Save your scene (.duf) from Daz Studio into this character&apos;s
             scenes folder, then link it here — or drop the file anywhere on this panel:
           </p>
-          <DirPathChip
-            dir={displayPath(
+          <PathChip
+            path={displayPath(
               `${charFolder}/${cleanSub(defaultSubdir)}/${PRIMARY_SCENE_SUBFOLDER}`,
             )}
             roots={[displayPath(charFolder), displayPath(location.libraryFolder)]}
@@ -1655,13 +1664,13 @@ export function DazSceneField({
           >
             <div>
               <Label className="mb-1 block">Selected file</Label>
-              <PathCode path={displayPath(pendingAdd)} className={tallPathChipClass} />
+              <PathChip path={displayPath(pendingAdd)} className={tallPathChipClass} />
             </div>
             {addValidation}
             {replaceOldBlock}
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" disabled={busy} onClick={() => setPendingAdd('')}>
+              <Button variant="outline" disabled={busy} onClick={() => setPendingAdd('')}>
                 Cancel
               </Button>
               <Button

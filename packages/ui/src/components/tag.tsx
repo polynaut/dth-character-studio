@@ -6,7 +6,9 @@ import { cn } from '../cn.ts'
  *  sit softly on any surface; the border is a darker shade of the same hue and the
  *  text is the palette's lightest tint for contrast. */
 const tones = {
+  // ds-allow: tag tones are label colours, not status
   orange: 'border-orange-950 bg-orange-700/60 text-orange-50',
+  // ds-allow: tag tones are label colours, not status
   green: 'border-green-950 bg-green-800/60 text-green-50',
 } as const
 

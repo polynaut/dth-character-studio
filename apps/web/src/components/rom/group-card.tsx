@@ -275,6 +275,7 @@ export const GroupCard = memo(function GroupCard({
         {/* Field availability per section mirrors the PoseAsset node's CSV
             format (docs/poseasset-csv-spec.md). FBM/MISC groups show nothing. */}
         {showBoneLabel && (
+          // ds-allow: ROM grid cell: a dense in-table input, not a form field
           <input
             className={`${headerSelectClass} w-36`}
             value={group.label}

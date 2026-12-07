@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 
-import { Button, cn, InfoPopup, OverrideMark } from '@dth/ui'
+import { Button, cn, InfoPopup, OverrideMark, Pressable } from '@dth/ui'
 import {
   ART_DIRECTION_CATALOG,
   genRomIncludes,
@@ -156,8 +156,7 @@ function ArtDirectionFrameRow({
           overridden && 'bg-[color-mix(in_oklab,var(--color-daz-green)_11%,transparent)]',
         )}
       >
-        <button
-          type="button"
+        <Pressable
           aria-expanded={open}
           className="flex flex-1 cursor-pointer items-center gap-2 px-2 py-1.5 text-left select-none"
           onClick={() => setOpen((o) => !o)}
@@ -172,7 +171,7 @@ function ArtDirectionFrameRow({
           </span>
           <span className={cn('text-sm', overridden && 'text-daz-green')}>{catalogFrame.name}</span>
           {catalogFrame.required && !hasMorphs && (
-            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-600 dark:text-amber-400">
+            <span className="rounded bg-warning-subtle px-1.5 py-0.5 text-xs text-warning">
               required — empty in the preset ROM
             </span>
           )}
@@ -184,7 +183,7 @@ function ArtDirectionFrameRow({
           >
             {hasMorphs ? `${entry.morphs.length} ${entry.morphs.length === 1 ? 'morph' : 'morphs'}` : 'preset default'}
           </span>
-        </button>
+        </Pressable>
         {overridden && (
           <OverrideMark
             overridden

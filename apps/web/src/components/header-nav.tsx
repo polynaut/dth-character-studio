@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { BookOpen, Settings as SettingsIcon } from 'lucide-react'
 import { openExternal } from '#/lib/desktop.ts'
+import { Pressable } from '@dth/ui'
 
 // Desktop's shell-open scope (tauri.conf.json) permits any https:// URL
 // generically, so polynaut.github.io needs no extra allowlisting there.
@@ -15,13 +16,12 @@ const DOCS_URL = 'https://polynaut.github.io/dth-character-studio/guide/index.ht
 export function HeaderNav() {
   return (
     <div className="flex shrink-0 items-center gap-4">
-      <button
-        type="button"
+      <Pressable
         onClick={() => void openExternal(DOCS_URL)}
         className="flex items-center gap-1.5 text-sm text-muted-foreground! underline-offset-4 hover:text-foreground! hover:underline"
       >
         <BookOpen className="size-4" /> Docs
-      </button>
+      </Pressable>
       <Link
         to="/about"
         className="text-sm text-muted-foreground! underline-offset-4 hover:text-foreground! hover:underline"

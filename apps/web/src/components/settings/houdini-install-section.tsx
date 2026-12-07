@@ -1,8 +1,7 @@
-import { AlertTriangle, Loader2, Pencil, RefreshCw } from 'lucide-react'
+import { Loader2, Pencil, RefreshCw } from 'lucide-react'
 
-import { Button, InfoPopup } from '@dth/ui'
+import { Button, InfoPopup, Notice, PathChip } from '@dth/ui'
 import { InstallCard } from '#/components/settings/install-card.tsx'
-import { PathCode } from '#/components/path-code.tsx'
 import { displayPath } from '#/lib/path.ts'
 import houdiniLogo from '#/assets/houdini-logo.svg'
 
@@ -133,10 +132,8 @@ export function HoudiniInstallSection({
       )}
 
       {activeMissing && (
-        <p className="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-amber-500">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <span>
-            The Houdini these paths came from isn&apos;t on this machine any more. They still
+        <Notice tone="warning">
+          The Houdini these paths came from isn&apos;t on this machine any more. They still
             point at what it had — activate one above, or set them manually.
             {replacement && (
               <>
@@ -153,8 +150,7 @@ export function HoudiniInstallSection({
                 </Button>
               </>
             )}
-          </span>
-        </p>
+        </Notice>
       )}
 
       {activeKey !== '' && derived && (
@@ -190,9 +186,9 @@ function DerivedPath({ label, value }: { label: string; value: string }) {
       <dt className="w-44 shrink-0 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 flex-1">
         {value ? (
-          <PathCode path={displayPath(value)} />
+          <PathChip path={displayPath(value)} />
         ) : (
-          <span className="text-amber-500">
+          <span className="text-warning">
             not found — set it below, or start this Houdini once to create it
           </span>
         )}
