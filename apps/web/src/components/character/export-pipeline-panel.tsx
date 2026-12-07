@@ -140,7 +140,7 @@ function ExportTaskCard({
           active || failed ? 'opacity-100' : 'opacity-40',
         )}
       />
-      <span className="w-4 shrink-0 text-right text-[11px] tabular-nums opacity-50">{ordinal}.</span>
+      <span className="w-4 shrink-0 text-right text-2xs tabular-nums opacity-50">{ordinal}.</span>
       {/* One mark per state: the run's spinner on the active row, a tick on a
           finished one, a cross on one that failed, the leg's dot on everything
           still to come. The mark is not decoration — it is the only thing
@@ -167,7 +167,7 @@ function ExportTaskCard({
         >
           {task.label}
         </span>
-        {sub && <span className="text-[11px] opacity-60"> · {sub}</span>}
+        {sub && <span className="text-2xs opacity-60"> · {sub}</span>}
       </span>
       <img
         src={LOGO[task.kind]}
@@ -398,7 +398,7 @@ function RunProgressBar({
       data-percent={Math.round(clamped)}
       className="flex min-w-0 flex-col gap-1"
     >
-      <div className="flex items-baseline gap-2 text-[11px] text-muted-foreground">
+      <div className="flex items-baseline gap-2 text-2xs text-muted-foreground">
         <span data-export-status className="min-w-0 flex-1 truncate">
           {status}
         </span>

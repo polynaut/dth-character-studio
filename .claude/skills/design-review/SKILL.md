@@ -24,7 +24,7 @@ Judge the change against the kit rules (`packages/ui/README.md`), the patterns (
 - **Tokens**: no palette classes, no arbitrary colour values, no hex in the diff. The Audit page shows the same scan for the whole app; a file the change touches shouldn't gain entries (`pnpm audit:design-system <path fragment>` lists a file's hits with line numbers).
 - **Components**: built from `@dth/ui`; no new local button, field or card that duplicates one, no raw `<button>` or `<input>` (`Pressable` and `Checkbox` cover the unstyled cases). A near-duplicate is a finding. A new `ds-allow:` comment needs a reason that holds.
 - **Buttons**: one primary per area; Cancel, Discard and add actions are `outline`; `destructive` only on the final confirmation; Cancel first in the footer row, left of the primary.
-- **Status**: `StatusIndicator` or `Notice`, not a coloured `<p>`. `ToolCard` `attention` is paired with one of them.
+- **Status**: `StatusIndicator` or `Notice`, not a coloured `<p>`.
 - **Motion**: durations from `--duration-*`, no new `duration-300`; a new animation respects `prefers-reduced-motion`.
 - **States**: loading, empty, error and unavailable exist and hold the layout still.
 - **Keyboard**: tab order, visible focus, every control named, icon-only buttons have a `title`.

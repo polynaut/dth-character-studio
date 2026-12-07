@@ -89,6 +89,10 @@
 }
 
 @theme inline {
+  /* Below text-xs (12px): chips, badges and dense table labels. Size only, so
+     the line height stays the context's. */
+  --text-2xs: 0.6875rem; /* 11px */
+  --text-3xs: 0.625rem; /* 10px */
   --font-sans: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);

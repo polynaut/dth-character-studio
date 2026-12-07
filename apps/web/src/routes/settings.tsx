@@ -12,6 +12,7 @@ import {
   Label,
   Notice,
   PathChip,
+  Section,
   Select,
   SelectContent,
   SelectItem,
@@ -975,33 +976,31 @@ function SettingsPage() {
           {/* First, because everything below it depends on which Daz is meant —
               and on a fresh install this is the only thing the user has to do
               before the release install becomes possible. */}
-          <section className="space-y-4 rounded-lg border bg-card p-5">
-            <DazInstallSection
-              scan={dazScan}
-              loading={dazScanning}
-              activeKey={settings.dazInstallKey}
-              derived={
-                dazDerived
-                  ? {
-                      dazLibraryFolder: settings.dazLibraryFolder,
-                      dazInstallFolder: settings.dazInstallFolder,
-                      dimManifestsFolder: settings.dimManifestsFolder,
-                    }
-                  : null
-              }
-              busyKey={activating}
-              // Pointed at, not auto-activated: nothing is written until the
-              // user picks (their spec, and the right call — a first run that
-              // silently adopts an installation is a first run that decided for
-              // them). Newest Studio wins, so DS6 on a DS4+DS6 machine.
-              recommendedKey={dazScan ? (defaultDazApp(dazScan.apps)?.key ?? '') : ''}
-              onRescan={() => void rescanDazInstalls()}
-              onActivate={(key) => void onActivateDazInstall(key)}
-              onSetManually={() => void onSetDazPathsManually()}
-              exportOnlyKey={settings.dazExportInstallKey}
-              onExportOnly={(key) => void onDazExportOnly(key)}
-            />
-          </section>
+          <DazInstallSection
+            scan={dazScan}
+            loading={dazScanning}
+            activeKey={settings.dazInstallKey}
+            derived={
+              dazDerived
+                ? {
+                    dazLibraryFolder: settings.dazLibraryFolder,
+                    dazInstallFolder: settings.dazInstallFolder,
+                    dimManifestsFolder: settings.dimManifestsFolder,
+                  }
+                : null
+            }
+            busyKey={activating}
+            // Pointed at, not auto-activated: nothing is written until the
+            // user picks (their spec, and the right call — a first run that
+            // silently adopts an installation is a first run that decided for
+            // them). Newest Studio wins, so DS6 on a DS4+DS6 machine.
+            recommendedKey={dazScan ? (defaultDazApp(dazScan.apps)?.key ?? '') : ''}
+            onRescan={() => void rescanDazInstalls()}
+            onActivate={(key) => void onActivateDazInstall(key)}
+            onSetManually={() => void onSetDazPathsManually()}
+            exportOnlyKey={settings.dazExportInstallKey}
+            onExportOnly={(key) => void onDazExportOnly(key)}
+          />
 
           {/* The DIM manifests folder is a MACHINE setting (settings.json), but
               its manual field normally lives on the Project tab (next to the
@@ -1013,8 +1012,7 @@ function SettingsPage() {
               stay editable: the derivation knows only its own install's folder,
               and which other DIM libraries exist is the user's alone. */}
           {!project && (
-            <section className="space-y-2 rounded-lg border bg-card p-5">
-              <h2 className="font-semibold">Daz product scanning</h2>
+            <Section title="Daz product scanning" className="space-y-2">
               {dazDerived ? (
                 <DerivedFieldNote
                   label="DAZ Install Manager manifests folder"
@@ -1047,49 +1045,46 @@ function SettingsPage() {
                   setSettings((s) => ({ ...s, extraDimManifestsFolders: folders }))
                 }
               />
-            </section>
+            </Section>
           )}
 
-          <section className="space-y-4 rounded-lg border bg-card p-5">
-            <HoudiniInstallSection
-              scan={houdiniScan}
-              loading={houdiniScanning}
-              activeKey={settings.houdiniInstallKey}
-              derived={
-                houdiniDerived
-                  ? {
-                      houdiniInstallFolder: settings.houdiniInstallFolder,
-                      houdiniDocsFolder: settings.houdiniDocsFolder,
-                    }
-                  : null
-              }
-              busyKey={activatingHoudini}
-              recommendedKey={
-                houdiniScan ? (defaultHoudiniInstall(houdiniScan.installs)?.version ?? '') : ''
-              }
-              onRescan={() => void rescanHoudiniInstalls()}
-              replacement={
-                houdiniScan ? houdiniReplacementFor(houdiniScan, settings.houdiniInstallKey) : null
-              }
-              onActivate={(version) => void onActivateHoudini(version)}
-              onSetManually={() => void onSetHoudiniPathsManually()}
-            />
-          </section>
+          <HoudiniInstallSection
+            scan={houdiniScan}
+            loading={houdiniScanning}
+            activeKey={settings.houdiniInstallKey}
+            derived={
+              houdiniDerived
+                ? {
+                    houdiniInstallFolder: settings.houdiniInstallFolder,
+                    houdiniDocsFolder: settings.houdiniDocsFolder,
+                  }
+                : null
+            }
+            busyKey={activatingHoudini}
+            recommendedKey={
+              houdiniScan ? (defaultHoudiniInstall(houdiniScan.installs)?.version ?? '') : ''
+            }
+            onRescan={() => void rescanHoudiniInstalls()}
+            replacement={
+              houdiniScan ? houdiniReplacementFor(houdiniScan, settings.houdiniInstallKey) : null
+            }
+            onActivate={(version) => void onActivateHoudini(version)}
+            onSetManually={() => void onSetHoudiniPathsManually()}
+          />
 
           {/* Informational only — a .uproject names its own engine version, so
               there is nothing to activate. See UnrealInstallSection. */}
-          <section className="space-y-4 rounded-lg border bg-card p-5">
-            <UnrealInstallSection />
-          </section>
+          <UnrealInstallSection />
 
-          <section className="space-y-4 rounded-lg border bg-card p-5">
-            <div>
-              <h2 className="font-semibold">Setup DTH Release</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
+          <Section
+            title="Setup DTH Release"
+            description={
+              <>
                 Select your DTH release, then install it into your Daz library and (optionally) your
                 Houdini documents folder.
-              </p>
-            </div>
+              </>
+            }
+          >
 
             <div>
               <FolderField
@@ -1411,7 +1406,7 @@ function SettingsPage() {
               )}
 
             </div>
-          </section>
+          </Section>
 
           {/* "Generate project" prerequisite: hython (from the Houdini install)
               creates a ready-made DazToHue project — the network is instantiated
@@ -1426,15 +1421,16 @@ function SettingsPage() {
               already listed above. A panel with no field and no choice is
               noise; the feature it describes lives on the character page. */}
           {!houdiniDerived && (
-            <section className="space-y-4 rounded-lg border bg-card p-5">
-              <div>
-                <h2 className="font-semibold">Generate Houdini Projects</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
+            <Section
+              title="Generate Houdini Projects"
+              description={
+                <>
                   Used by the character page&apos;s <em>Generate project</em> button: hython
                   creates a new Houdini scene with the DazToHue network (from your installed
                   DazToHue HDA) and <span className="font-mono">Set Project</span> baked in.
-                </p>
-              </div>
+                </>
+              }
+            >
 
               <FolderField
                 label="Houdini installation folder (optional)"
@@ -1466,7 +1462,7 @@ function SettingsPage() {
                       : 'No Houdini version found in this path — point it at a versioned install (e.g. "…\\Houdini 22.0.368").'}
                   </StatusIndicator>
                 )}
-            </section>
+            </Section>
           )}
 
           {/* Both Daz plugins — mrpdean's Exporter (from the release folders
@@ -1519,14 +1515,15 @@ function SettingsPage() {
 
         {project && (
           <TabsContent value="project" className="space-y-5">
-            <section className="space-y-4 rounded-lg border bg-card p-5">
-              <div>
-                <h2 className="font-semibold">{project.name}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
+            <Section
+              title={project.name}
+              description={
+                <>
                   These settings are part of this project (stored in its{' '}
                   <code className="rounded bg-muted px-1 py-0.5 text-xs">.dcsp</code> file).
-                </p>
-              </div>
+                </>
+              }
+            >
               <div>
                 <Label className="mb-1 flex w-fit items-center gap-1">
                   Characters subfolder
@@ -1700,7 +1697,7 @@ function SettingsPage() {
                   </SelectContent>
                 </Select>
               </div>
-            </section>
+            </Section>
           </TabsContent>
         )}
       </Tabs>

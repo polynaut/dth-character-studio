@@ -27,7 +27,7 @@ A component one feature needs stays in that feature. A second feature needing it
 - Icons are Lucide at `size-4`. A plain `title` is the tooltip (`TooltipHost` styles it); icon-only buttons always get one.
 - Accessible by default: a real element, a name for every control, visible focus, `role="alert"` for errors.
 - Its states hold the layout still: loading, error, a label that changes reserve their space.
-- Colour alone never carries meaning (`ToolCard` `attention`): pair it with an icon or text.
+- Colour alone never carries meaning: pair it with an icon or text.
 
 ## Step 3: The demo
 

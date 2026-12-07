@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react'
 import { Loader2, RefreshCw, Undo2 } from 'lucide-react'
 
-import { Button, Checkbox, InfoPopup, Label, Notice, StatusIndicator } from '@dth/ui'
+import { Button, Checkbox, EmptyState, InfoPopup, Label, Notice, StatusIndicator } from '@dth/ui'
 import type {
   DimOwner,
   MaterialNodeInfo,
@@ -102,10 +102,9 @@ export function GeneralTab({
       </div>
 
       {scan.loading ? (
-        <p className="flex items-center gap-2 rounded-md border border-dashed p-3 text-xs text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" />
+        <EmptyState busy size="sm">
           Opening the project in Houdini — this takes a moment per file.
-        </p>
+        </EmptyState>
       ) : scan.error ? (
         <Notice tone="error" size="sm">
           {scan.error}
@@ -114,9 +113,9 @@ export function GeneralTab({
         // The drawer always HAS a project — it is the card its button was
         // pressed on — so "none linked" would be a false explanation. Nothing
         // here means the scan came back without it.
-        <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+        <EmptyState size="sm">
           The scan returned nothing for this project — try Rescan.
-        </p>
+        </EmptyState>
       ) : (
         <div className="space-y-3">
           {scan.projects.map((project) => (
@@ -787,10 +786,9 @@ export function NodePicker({
 }) {
   if (scan.loading) {
     return (
-      <p className="flex items-center gap-2 rounded-md border border-dashed p-3 text-xs text-muted-foreground">
-        <Loader2 className="size-3.5 animate-spin" />
+      <EmptyState busy size="sm">
         Opening the project in Houdini — this takes a moment per file.
-      </p>
+      </EmptyState>
     )
   }
   if (scan.error) {
@@ -802,9 +800,9 @@ export function NodePicker({
   }
   if (scan.projects.length === 0) {
     return (
-      <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+      <EmptyState size="sm">
         {empty ?? 'No Houdini projects to scan.'}
-      </p>
+      </EmptyState>
     )
   }
   return (

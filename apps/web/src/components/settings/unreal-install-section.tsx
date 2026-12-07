@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 
-import { Button, InfoPopup, PathChip, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
+import { Button, EmptyState, PathChip, Section, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
 import { detectUnrealEngines } from '#/lib/rom/api.ts'
 import { displayPath } from '#/lib/path.ts'
 import unrealLogo from '#/assets/unreal-logo.svg'
@@ -53,28 +53,28 @@ export function UnrealInstallSection() {
   const installs = scan?.installs ?? []
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="flex items-center gap-1 font-semibold">
-          Unreal Engine
-          <InfoPopup label="Unreal Engine — more information">
-            <div className="space-y-2">
-              <p>
-                The Unreal Engine versions the Epic Games launcher has installed on this machine.
-                Nothing to activate here — every linked <span className="font-mono">.uproject</span>{' '}
-                names its own engine version, and the studio matches DTH content and plugins to it
-                per project, at install time.
-              </p>
-              <p>
-                Create the Unreal project itself in Unreal — its New Project screen is where the
-                templates live. Link the <span className="font-mono">.uproject</span> here
-                afterwards and install into it.
-              </p>
-            </div>
-          </InfoPopup>
-        </h2>
-        {/* Distinct accessible name — Daz, Houdini and the Daz-plugins panels
-            each carry a "Rescan" on this page already. */}
+    <Section
+      title="Unreal Engine"
+      info={
+        <>
+          <div className="space-y-2">
+            <p>
+              The Unreal Engine versions the Epic Games launcher has installed on this machine.
+              Nothing to activate here — every linked <span className="font-mono">.uproject</span>{' '}
+              names its own engine version, and the studio matches DTH content and plugins to it
+              per project, at install time.
+            </p>
+            <p>
+              Create the Unreal project itself in Unreal — its New Project screen is where the
+              templates live. Link the <span className="font-mono">.uproject</span> here
+              afterwards and install into it.
+            </p>
+          </div>
+        </>
+      }
+      // Distinct accessible name — Daz, Houdini and the Daz-plugins panels
+      // each carry a "Rescan" on this page already.
+      actions={
         <Button
           variant="ghost"
           size="sm"
@@ -84,14 +84,14 @@ export function UnrealInstallSection() {
         >
           <RefreshCw className={loading ? 'animate-spin' : ''} /> Rescan
         </Button>
-      </div>
-
+      }
+    >
       {installs.length === 0 && (
-        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+        <EmptyState>
           {loading
             ? 'Looking for installed Unreal Engines…'
             : 'No Unreal Engine detected — the Epic Games launcher registers each install. Linked Unreal projects can still take DTH content and plugins; only checking a plugin build against the engine it was built for needs a detected engine.'}
-        </p>
+        </EmptyState>
       )}
       {installs.length > 0 && (
         <ul className="space-y-2">
@@ -111,6 +111,6 @@ export function UnrealInstallSection() {
           ))}
         </ul>
       )}
-    </div>
+    </Section>
   )
 }

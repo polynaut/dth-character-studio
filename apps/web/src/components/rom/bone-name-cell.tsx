@@ -201,7 +201,7 @@ export function BoneNameCell({
               {/* The internal name, when it differs — a muted tag, so a match on
                   the internal name still shows WHERE it hit. */}
               {b.name !== b.label && (
-                <span className="ml-auto shrink-0 rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-muted-foreground">
+                <span className="ml-auto shrink-0 rounded bg-muted px-1 py-0.5 font-mono text-3xs text-muted-foreground">
                   {highlightMatch(b.name, q)}
                 </span>
               )}

@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react'
 
-import { Button, InfoPopup } from '@dth/ui'
+import { Button, Section } from '@dth/ui'
 import { GuideLink } from '#/components/guide-link.tsx'
 import { FolderField, InstallReportList } from '#/components/install-controls.tsx'
 
@@ -33,23 +33,24 @@ export function CustomMorphsSection({
   onInstall: () => void
 }) {
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-5">
-      <div>
-        <h2 className="flex w-fit items-center gap-1 font-semibold">
-          Custom morphs
-          <InfoPopup label="Custom morphs — more information">
+    <Section
+      title="Custom morphs"
+      info={
+        <>
             Copies your Transfer-Shape-Utility morphs into your personal library's{' '}
             <code>data/Daz&nbsp;3D</code>.{' '}
             <GuideLink href="https://polynaut.github.io/dth-character-studio/guide/tools.html#custom-morphs--daz-presets">
               Open guide
             </GuideLink>
-          </InfoPopup>
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        </>
+      }
+      description={
+        <>
           Morphs you made with Daz's Transfer Shape Utility. Merge-only — adds new files,
           never overwrites your edits.
-        </p>
-      </div>
+        </>
+      }
+    >
       {/* No "i" popups on the folder fields — the section popup above links the
           guide, which explains both. */}
       <FolderField
@@ -75,6 +76,6 @@ export function CustomMorphsSection({
         </Button>
       </div>
       {report && <InstallReportList report={report} onClose={onCloseReport} />}
-    </section>
+    </Section>
   )
 }

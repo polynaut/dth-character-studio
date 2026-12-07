@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FolderOpen, Plus, X } from 'lucide-react'
 
-import { Button, InfoPopup, Input, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
+import { Button, EmptyState, Input, Section, StatusIndicator, useRefetchOnFocus } from '@dth/ui'
 import { scanUnrealPlugins } from '#/lib/rom/api.ts'
 import { isZippedPlugin, pluginVersionLabel } from '#/lib/unreal-install.ts'
 import { pickFolder } from '#/lib/desktop.ts'
@@ -81,11 +81,10 @@ export function UnrealPluginsSection({
     (found ?? []).filter((plugin) => normFolder(plugin.sourceFolder) === normFolder(folder))
 
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1 font-semibold">
-          Unreal Engine Plugins
-          <InfoPopup label="Unreal Engine Plugins — more information">
+    <Section
+      title="Unreal Engine Plugins"
+      info={
+        <>
             <div className="space-y-2">
               <p>
                 Folders holding Unreal Engine plugins. When you install into a linked Unreal
@@ -107,9 +106,11 @@ export function UnrealPluginsSection({
                 <span className="font-mono">2024.1</span> is neither.
               </p>
             </div>
-          </InfoPopup>
-        </h2>
-        {/* Distinct accessible name — the Daz plugins panel above has its own
+        </>
+      }
+      actions={
+        <>
+          {/* Distinct accessible name — the Daz plugins panel above has its own
             "Add folder", and two identical names on one page are ambiguous for
             screen readers (and for the smoke selectors). */}
         <Button
@@ -120,14 +121,16 @@ export function UnrealPluginsSection({
         >
           <Plus /> Add folder
         </Button>
-      </div>
+        </>
+      }
+    >
 
       {folders.length === 0 && (
-        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+        <EmptyState>
           No plugin folder yet — add one holding an Unreal plugin, a set of plugins, or a
           multi-build bridge folder (one subfolder per UE version). The install dialog on a
           project&apos;s Unreal card then offers the builds matching that project&apos;s engine.
-        </p>
+        </EmptyState>
       )}
       {folders.map((folder, i) => {
         const plugins = foundIn(folder)
@@ -197,6 +200,6 @@ export function UnrealPluginsSection({
           </div>
         )
       })}
-    </section>
+    </Section>
   )
 }

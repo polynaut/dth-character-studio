@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react'
 
-import { Button } from '@dth/ui'
+import { Button, Section } from '@dth/ui'
 import { FolderField, InstallReportList } from '#/components/install-controls.tsx'
 
 import type { InstallReport } from '#/lib/rom/api.ts'
@@ -32,13 +32,14 @@ export function DazPresetsSection({
   onInstall: () => void
 }) {
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-5">
-      <div>
-        <h2 className="font-semibold">Daz presets</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+    <Section
+      title="Daz presets"
+      description={
+        <>
           Your Daz presets. Merge-only — adds new files, never overwrites.
-        </p>
-      </div>
+        </>
+      }
+    >
       {/* No "i" popups on the folder fields — the placeholders and the section
           subtitle already say what goes where. */}
       <FolderField
@@ -64,6 +65,6 @@ export function DazPresetsSection({
         </Button>
       </div>
       {report && <InstallReportList report={report} onClose={onCloseReport} />}
-    </section>
+    </Section>
   )
 }

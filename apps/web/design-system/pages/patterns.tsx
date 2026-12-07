@@ -1,9 +1,9 @@
 import { demoFile, demoUrl, s, Frame, Title, type Manifest } from '../lib/ui.tsx'
 
 const SECTIONS = [
-  { file: 'page', export: 'SettingsSection', title: 'A settings section', text: 'A titled card with a short description and its controls. Settings and Tools build every group this way, so a new group is a Section, not a new card.' },
+  { file: 'section', export: 'SettingsSection', title: 'A settings section', text: 'A titled card with a short description and its controls. Settings and Tools build every group this way, so a new group is a Section, not a new card.' },
   { file: 'side-panel', export: 'WithFooter', title: 'A side panel', text: 'A working surface with lists and several sections is a drawer. Its confirm row goes in the footer prop, so it stays at the bottom and never scrolls away. A one-question confirm stays a Modal.' },
-  { file: 'tool-card', export: 'SideBySideFlex', title: 'Tool cards side by side', text: 'Cards in a flex row keep their own heights, tone and state. The tone names the tool (Daz, Houdini, Unreal); the state says whether it needs attention.' },
+  { file: 'linked-asset-card', export: 'WithActions', title: 'A linked file card', text: 'Daz scenes, Houdini projects and Unreal projects are LinkedAssetCards: the file, its state and its actions in one card. There is no second card component for tools.' },
 ]
 
 const BUTTONS: [string, string][] = [

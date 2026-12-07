@@ -94,7 +94,7 @@ function UnrealCard({
           <PathChip
             path={shownPath}
             variant="secondary"
-            className="text-[11px] leading-4 whitespace-nowrap"
+            className="text-2xs leading-4 whitespace-nowrap"
           >
             {chipText}
           </PathChip>
@@ -345,7 +345,7 @@ export function UnrealProjectsBar({ project }: { project: ProjectInfo }) {
             underneath it. Kept short (h-7) so the two rows still fit the reserved
             card-row height — the footer doesn't grow taller than a linked card. */}
         <div className="mr-1 flex shrink-0 flex-col gap-1">
-          <span className="text-[0.7rem] font-medium tracking-wide text-muted-foreground uppercase">
+          <span className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
             Unreal projects
           </span>
           <Button

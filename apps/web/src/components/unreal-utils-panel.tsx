@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import {
   Button,
   Checkbox,
+  EmptyState,
   InfoPopup,
   SidePanel,
   StatusIndicator,
@@ -287,10 +288,10 @@ function hasPluginBuilds(items: ReadonlyArray<ChecklistItem>): boolean {
 /** The dashed hint when the scan offered no plugin builds. */
 function NoPluginsHint() {
   return (
-    <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+    <EmptyState size="sm">
       No matching plugins — add or check your plugin folders in Settings → General →{' '}
       <strong>Unreal Engine Plugins</strong>. DTH content installs either way.
-    </p>
+    </EmptyState>
   )
 }
 
@@ -492,9 +493,9 @@ export function UnrealUtilsPanel({
                 </StatusIndicator>
               )}
               {nothingMissing && (
-                <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+                <EmptyState size="sm">
                   Everything listed is already installed — tick a row to install it again.
-                </p>
+                </EmptyState>
               )}
               <InstallChecklist
                 items={items}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Ban, ChevronDown, ChevronRight, FileWarning, Loader2, ScanSearch } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, Checkbox, InfoPopup, Label, Pressable, StatusIndicator, useArmedWatch, useCoalescedRefresh, useRefetchOnFocus } from '@dth/ui'
+import { Button, Checkbox, Pressable, Section, StatusIndicator, useArmedWatch, useCoalescedRefresh, useRefetchOnFocus } from '@dth/ui'
 import { MultipleDazModal } from '#/components/multiple-daz-modal.tsx'
 import { SceneTile } from '#/components/portrait.tsx'
 import { RunnerGateNotice } from '#/components/runner-gate-notice.tsx'
@@ -288,23 +288,24 @@ export function ProjectScanSection({
   }
 
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-5">
-      <div>
-        <Label className="flex w-fit items-center gap-1 text-base font-semibold">
-          Scan project
-          <InfoPopup label="Scan project — more information">
+    <Section
+      title="Scan project"
+      info={
+        <>
             One pass over everything this project can be scanned for. Tick what you want and
             press Start: the studio hands Daz Studio a single batch and works through it
             unattended — the base morph + bone index first (it is what the scene scans filter
             themselves against), then every character's linked Daz scenes, one open per scene
             however many scans it is due for.
-          </InfoPopup>
-        </Label>
-        <p className="mt-1 text-sm text-muted-foreground">
+        </>
+      }
+      description={
+        <>
           Runs unattended through the Runner plugin. Start it once and leave it — a project with
           many scenes takes a while, since each scene has to be opened in Daz.
-        </p>
-      </div>
+        </>
+      }
+    >
 
       <div className="space-y-2">
         <ScanOption
@@ -529,7 +530,7 @@ export function ProjectScanSection({
       )}
       {runner?.blocked && <RunnerGateNotice gate={runner} subject="The project scan runs" />}
       <MultipleDazModal open={multiDaz} onClose={() => setMultiDaz(false)} />
-    </section>
+    </Section>
   )
 }
 

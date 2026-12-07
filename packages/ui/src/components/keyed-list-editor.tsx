@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import type { ReactNode } from 'react'
 
 import { Button } from '../primitives/button.tsx'
+import { EmptyState } from './empty-state.tsx'
 
 /**
  * An editable list of homogeneous rows — the "N of these, add/remove freely"
@@ -73,9 +74,7 @@ export function KeyedListEditor<T>({
       {items.length === 0 && emptyHint ? (
         // A dashed placeholder box (like the ROM sections' "No groups yet"). It lives in
         // the field column, so it's the width of the input rows, not the whole panel.
-        <p className="mb-2 rounded-lg border border-dashed px-4 py-4 text-center text-sm text-muted-foreground">
-          {emptyHint}
-        </p>
+        <EmptyState className="mb-2 text-center">{emptyHint}</EmptyState>
       ) : (
         // keyOf memoizes per item INSTANCE in a WeakMap ref — an idempotent
         // identity cache (re-running a discarded render re-reads the same uid),

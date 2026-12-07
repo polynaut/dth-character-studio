@@ -1,6 +1,6 @@
 import { Download, FolderOpen, Plus, X } from 'lucide-react'
 
-import { Button, Input } from '@dth/ui'
+import { Button, Input, Section } from '@dth/ui'
 import { pickFolder } from '#/lib/desktop.ts'
 import { browseStart, displayPath } from '#/lib/path.ts'
 import { InstallReportList } from '#/components/install-controls.tsx'
@@ -54,23 +54,26 @@ export function DazAssetsSection({
   }
 
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-5">
-      <div>
-        <h2 className="font-semibold">Daz assets</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+    <Section
+      title="Daz assets"
+      description={
+        <>
+          <p>
           Your own asset source folders (Genesis 3/8/9; <span className="font-mono">.zip</span>s
           are extracted). Each asset's content (<span className="font-mono">data</span>/
           <span className="font-mono">People</span>/<span className="font-mono">Runtime</span>/
           <span className="font-mono">Documentation</span>) installs into “My DAZ 3D Library”,
           skipping ones already there.
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
+          </p>
+          <p>
           When two products share a file, the winner is chosen automatically:{' '}
           <strong>newer Genesis wins</strong> (by folder name, e.g. <code>_genesis 9</code> over{' '}
           <code>_genesis 8</code>), then the <strong>bigger file</strong> wins — so only the
           winning copy installs and the losers are never re-flagged. Folder order doesn't matter.
-        </p>
-      </div>
+          </p>
+        </>
+      }
+    >
       <div className="space-y-2">
         {folders.length === 0 && (
           <p className="text-sm text-muted-foreground">No asset folders yet.</p>
@@ -127,6 +130,6 @@ export function DazAssetsSection({
         </Button>
       </div>
       {report && <InstallReportList report={report} onClose={onCloseReport} />}
-    </section>
+    </Section>
   )
 }

@@ -3,7 +3,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, Notice, PathChip, Pressable } from '@dth/ui'
+import { Button, InfoPopup, Notice, PathChip, Pressable, Section } from '@dth/ui'
 import { clearProductScan, fetchProductScan } from '#/lib/rom/api.ts'
 import { openExternal } from '#/lib/desktop.ts'
 import { displayPath } from '#/lib/path.ts'
@@ -111,16 +111,20 @@ function CharacterProductsTabImpl({
 
   return (
     <>
-      <section className="mb-8 rounded-lg border bg-card p-5">
-        <h2 className="mb-3 flex w-fit items-center gap-1 text-xl font-semibold">
-          Daz Products
-          <InfoPopup label="Daz Products — more information">
+      <Section
+        size="lg"
+        title="Daz Products"
+        info={
+          <>
             Every export run scans the scene it just built, matches the assets it uses against your
             installed products, and files the result here — no button to press. You can also run the
             generated <code>Scan_Products_{characterSlug(character)}.dsa</code> by hand with a scene
             open in Daz; the studio picks that up the same way, next time you open this page.
-          </InfoPopup>
-        </h2>
+          </>
+        }
+        className="mb-8"
+      >
+        <div>
 
         {!dimManifestsFolder.trim() && (
           <Notice tone="warning" className="mb-3">
@@ -207,11 +211,16 @@ function CharacterProductsTabImpl({
             Nothing scanned yet. Run a DTH Export (or the script above) and the results appear here.
           </p>
         )}
-      </section>
+        </div>
+      </Section>
 
       {productScan?.exists && productScan.scan && (
-        <section className="mb-8 rounded-lg border bg-card p-5">
-          <h2 className="mb-3 text-xl font-semibold">Matched products</h2>
+        <Section
+          size="lg"
+          title="Matched products"
+          className="mb-8"
+        >
+          <div>
           <div className="mt-2">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
               <span className="text-sm text-muted-foreground">
@@ -447,7 +456,8 @@ function CharacterProductsTabImpl({
               </details>
             )}
           </div>
-        </section>
+          </div>
+        </Section>
       )}
     </>
   )

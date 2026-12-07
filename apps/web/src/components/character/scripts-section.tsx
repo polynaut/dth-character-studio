@@ -1,5 +1,5 @@
 import { GuideLink } from '#/components/guide-link.tsx'
-import { InfoPopup, PathChip, tallPathChipClass } from '@dth/ui'
+import { InfoPopup, PathChip, Section, tallPathChipClass } from '@dth/ui'
 import { displayPath } from '#/lib/path.ts'
 
 import type { RootedDir } from '#/lib/character-paths.ts'
@@ -44,10 +44,11 @@ export function ScriptsSection({
   const exportSet = character.exportPath.trim() !== ''
 
   return (
-    <section className="mb-8 rounded-lg border bg-card p-5">
-      <h2 className="mb-3 flex w-fit items-center gap-1 text-xl font-semibold">
-        Daz scripts generated
-        <InfoPopup label="Daz scripts generated — more information">
+    <Section
+      size="lg"
+      title="Daz scripts generated"
+      info={
+        <>
           Where the generated Daz scripts install in your DAZ library on Save. Open{' '}
           <code>ROM_…</code> in Daz to build the ROM
           {exportSet ? (
@@ -58,8 +59,11 @@ export function ScriptsSection({
           ) : null}
           .{' '}
           <GuideLink href="https://polynaut.github.io/dth-character-studio/guide/04-first-character.html#save--generate" />
-        </InfoPopup>
-      </h2>
+        </>
+      }
+      className="mb-8"
+    >
+      <div>
       {scriptsPath ? (
         // h-9 chip, matching the Export directory chip at the bottom of the panel.
         <PathChip
@@ -113,6 +117,7 @@ export function ScriptsSection({
           </p>
         </div>
       ) : null}
-    </section>
+      </div>
+    </Section>
   )
 }

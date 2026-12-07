@@ -4,6 +4,7 @@ import { FolderOpen, FolderPlus, Trash2 } from 'lucide-react'
 
 import {
   Button,
+  DropOverlay,
   Input,
   PathChip,
   pathChipClass,
@@ -174,9 +175,9 @@ function HomePage() {
   return (
     <main data-filedrop-id={dropId} className="relative min-h-screen p-8">
       {dropOver && (
-        <div className="pointer-events-none fixed inset-4 z-[60] flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10 text-base font-medium text-primary">
+        <DropOverlay>
           Drop a project (.dcsp) to open it, or a folder to start a new project
-        </div>
+        </DropOverlay>
       )}
       <div className="mb-6 h-5" aria-hidden />
 

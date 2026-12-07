@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { PackageOpen } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, Checkbox, Input, Modal, Notice, StatusIndicator, Switch } from '@dth/ui'
+import { Button, Checkbox, EmptyState, Input, Modal, Notice, StatusIndicator, Switch } from '@dth/ui'
 import { pickZipPath } from '#/lib/desktop.ts'
 import { filledSections, sectionContentSummary } from '#/lib/fill-sections.ts'
 import {
@@ -277,8 +277,8 @@ function ImportCharacterWizard({
           </p>
           <ul className="space-y-1">
             {summary.scenes.length === 0 && (
-              <li className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-                The zip links no Daz scenes.
+              <li>
+                <EmptyState>The zip links no Daz scenes.</EmptyState>
               </li>
             )}
             {summary.scenes.map((scene) => (

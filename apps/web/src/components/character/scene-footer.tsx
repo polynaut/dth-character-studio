@@ -120,7 +120,7 @@ export function SceneFooter({
         {/* Left column: the section title with a compact "Add scene" shortcut
             stacked underneath — the same recipe as the Unreal dock's left column. */}
         <div className="mr-1 flex shrink-0 flex-col gap-1">
-          <span className="text-[0.7rem] font-medium tracking-wide text-muted-foreground uppercase">
+          <span className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
             Daz scenes
           </span>
           <Button

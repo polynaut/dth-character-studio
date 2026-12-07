@@ -3,6 +3,7 @@
 //   pnpm audit:design-system settings export    every hit in files whose path contains an argument
 //   pnpm audit:design-system --json             every hit as JSON
 //   pnpm audit:design-system --allowed          the named exceptions (`ds-allow: reason`) instead of the drift
+//   pnpm audit:design-system --check            the same list, and exit 1 when there is any drift (the CI gate)
 import { globSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -40,4 +41,14 @@ if (json) {
         console.log(`      ${h.file}:${h.line}  ${h.kind.padEnd(11)}  ${h.match}${h.allowed ? `  (${h.allowed})` : ''}`)
   }
   if (!showAllowed && !filters.length) console.log(`\n${audit.allowed.length} named exceptions (--allowed lists them)`)
+}
+
+// The CI gate. Drift in the whole tree fails it, whatever the filters show.
+if (args.includes('--check') && audit.drift.length > 0) {
+  console.error(
+    `
+Design system drift: ${audit.drift.length} hit(s). Use the kit and the tokens (packages/ui/README.md), ` +
+      'or mark a real exception with a `ds-allow: <reason>` comment on the line.',
+  )
+  process.exit(1)
 }

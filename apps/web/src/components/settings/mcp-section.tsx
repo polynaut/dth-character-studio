@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, InfoPopup, Input, Label, StatusIndicator, Switch, useRefetchOnFocus } from '@dth/ui'
+import { Button, Input, Label, Section, StatusIndicator, Switch, useRefetchOnFocus } from '@dth/ui'
 import { configureMcpServer, fetchMcpServerState } from '#/lib/rom/api.ts'
 import { useConfirm } from '#/lib/use-confirm.tsx'
 
@@ -105,24 +105,25 @@ export function McpSection() {
   const running = state?.status.running ?? false
 
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="flex w-fit items-center gap-1 font-semibold">
-          MCP server
-          <InfoPopup label="MCP server — more information">
+    <Section
+      title="MCP server"
+      info={
+        <>
             Lets an AI agent on this computer (Claude Code, or any other MCP client) work with the
             studio while it is running: look up projects, characters and ROM frame numbers, change
             a character and regenerate its files. Off unless you switch it on. It listens on this
             computer only, and a client needs the access token below.
-          </InfoPopup>
-        </h2>
+        </>
+      }
+      actions={
         <Switch
           checked={enabled}
           disabled={busy || state === null}
           onCheckedChange={(checked) => void apply({ enabled: checked })}
           aria-label="MCP server"
         />
-      </div>
+      }
+    >
 
       {enabled && state && (
         <>
@@ -187,6 +188,6 @@ export function McpSection() {
           </div>
         </>
       )}
-    </section>
+    </Section>
   )
 }

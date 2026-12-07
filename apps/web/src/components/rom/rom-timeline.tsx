@@ -51,7 +51,7 @@ export function RomTimeline({ segments }: { segments: Array<TimelineSegment> }) 
         {segments.map((seg) => (
           <div
             key={`${seg.kind}-${seg.start}`}
-            className={`flex items-center justify-center overflow-hidden border-r border-black/10 px-1 text-[10px] font-medium text-neutral-900/85 last:border-r-0 ${colorFor(seg)}`}
+            className={`flex items-center justify-center overflow-hidden border-r border-black/10 px-1 text-3xs font-medium text-neutral-900/85 last:border-r-0 ${colorFor(seg)}`}
             style={{ width: `${(seg.count / total) * 100}%`, minWidth: '3px' }}
             title={`${seg.label} — frames ${seg.start}–${seg.end} (${seg.count})`}
           >
@@ -59,7 +59,7 @@ export function RomTimeline({ segments }: { segments: Array<TimelineSegment> }) 
           </div>
         ))}
       </div>
-      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
+      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-3xs text-muted-foreground">
         {segments.map((seg) => (
           <span key={`lg-${seg.kind}-${seg.start}`} className="inline-flex items-center gap-1">
             <span className={`inline-block size-2 shrink-0 rounded-sm ${colorFor(seg)}`} />
