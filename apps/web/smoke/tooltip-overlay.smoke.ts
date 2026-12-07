@@ -48,8 +48,15 @@ test('a tooltip swept away by a drawer does not come back when the drawer closes
   page,
 }) => {
   const utils = await openCharacter(page)
-  await hoverInCluster(utils)
-  await expect.poll(async () => (await tip(page)).shown).toBe(true)
+  // Hover again until the tooltip is up. One hover is not enough under load
+  // (measured: 2 of 40 runs on 16 workers never showed it; with the retry 120
+  // of 120 did). The cause is inferred, not measured: the page is still
+  // settling, the button leaves the resting pointer, and the host cancels the
+  // countdown on that `mouseleave` with no new `mouseover` to restart it.
+  await expect(async () => {
+    await hoverInCluster(utils)
+    await expect.poll(async () => (await tip(page)).shown, { timeout: 1500 }).toBe(true)
+  }).toPass()
   const { text } = await tip(page)
 
   // Open it with a real click — the pointer never moves again after this.
