@@ -13,7 +13,6 @@ import { toast } from 'sonner'
 import {
   Button,
   EmptyState,
-  InfoPopup,
   Input,
   Notice,
   PathChip,
@@ -257,38 +256,38 @@ export function DazPluginsSection({
   )
 
   return (
-    <Section>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="flex items-center gap-1 font-semibold">
-          Daz Studio plugins
-          <InfoPopup label="Daz Studio plugins — more information">
-            <div className="space-y-2">
-              <p>
-                Two plugins live inside Daz Studio: the <strong>DTH Exporter</strong> (mrpdean&apos;s
-                — you point the studio at its release folders) and the{' '}
-                <strong>DTH Character Studio Runner</strong> (ours, shipped inside this app), which
-                runs DTH Export batches unattended.
-              </p>
-              <p>
-                Both are built <strong>per Daz Studio generation</strong>, and both are installed
-                into <strong>every</strong> Daz Studio on this machine — the Daz Studio 4 build into
-                each Daz Studio 4, the Daz Studio 6 build into each Daz Studio 6. Which build a
-                folder holds is read from the DLL itself: Daz Studio 6 only loads plugins named{' '}
-                <span className="font-mono">dsp_*.dll</span>, so the name is the generation.
-              </p>
-              <p>
-                Add one folder per release, or a single folder holding a subfolder per generation
-                (how the Exporter is published) — both are scanned. Daz Studio must be closed while
-                installing: a running Daz locks its plugins.
-              </p>
-            </div>
-          </InfoPopup>
-        </h2>
+    <Section
+      title="Daz Studio plugins"
+      info={
+        <>
+          <div className="space-y-2">
+            <p>
+              Two plugins live inside Daz Studio: the <strong>DTH Exporter</strong> (mrpdean&apos;s
+              — you point the studio at its release folders) and the{' '}
+              <strong>DTH Character Studio Runner</strong> (ours, shipped inside this app), which
+              runs DTH Export batches unattended.
+            </p>
+            <p>
+              Both are built <strong>per Daz Studio generation</strong>, and both are installed
+              into <strong>every</strong> Daz Studio on this machine — the Daz Studio 4 build into
+              each Daz Studio 4, the Daz Studio 6 build into each Daz Studio 6. Which build a
+              folder holds is read from the DLL itself: Daz Studio 6 only loads plugins named{' '}
+              <span className="font-mono">dsp_*.dll</span>, so the name is the generation.
+            </p>
+            <p>
+              Add one folder per release, or a single folder holding a subfolder per generation
+              (how the Exporter is published) — both are scanned. Daz Studio must be closed while
+              installing: a running Daz locks its plugins.
+            </p>
+          </div>
+        </>
+      }
+      actions={
         <Button variant="ghost" size="sm" disabled={loading || busy} onClick={() => void load()}>
           <RefreshCw className={loading ? 'animate-spin' : ''} /> Rescan
         </Button>
-      </div>
-
+      }
+    >
       {/* --- sources ------------------------------------------------------ */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -58,7 +58,8 @@ In a modal footer, Cancel is the first child of the right-aligned row, left of t
 ## Which section
 
 - `Section`: a titled card. Title, `info` (the "i" popup, labelled from the title), `description`, `actions` on the right. Every card on Settings, Tools and the character page is one. `size="lg"` for the character page's main blocks. No hand-built `rounded-lg border bg-card p-5`.
-- A card whose child draws its own header (a title with an inline Rescan) is a `Section` with no title.
+- A section's own actions (Rescan, a switch) go in `actions`, on the right of the title. No hand-built header row.
+- A card with no heading of its own is a `Section` with no title.
 - The page itself is the app's: its sticky header is `FormHeader` (`apps/web/src/components/form-header.tsx`) on Settings and Tools and the character editor's own header. The kit has no page or page-header component.
 - A linked file (Daz scene, Houdini project, Unreal project) is a `LinkedAssetCard`. There is no second card for tools.
 

@@ -976,33 +976,31 @@ function SettingsPage() {
           {/* First, because everything below it depends on which Daz is meant —
               and on a fresh install this is the only thing the user has to do
               before the release install becomes possible. */}
-          <Section>
-            <DazInstallSection
-              scan={dazScan}
-              loading={dazScanning}
-              activeKey={settings.dazInstallKey}
-              derived={
-                dazDerived
-                  ? {
-                      dazLibraryFolder: settings.dazLibraryFolder,
-                      dazInstallFolder: settings.dazInstallFolder,
-                      dimManifestsFolder: settings.dimManifestsFolder,
-                    }
-                  : null
-              }
-              busyKey={activating}
-              // Pointed at, not auto-activated: nothing is written until the
-              // user picks (their spec, and the right call — a first run that
-              // silently adopts an installation is a first run that decided for
-              // them). Newest Studio wins, so DS6 on a DS4+DS6 machine.
-              recommendedKey={dazScan ? (defaultDazApp(dazScan.apps)?.key ?? '') : ''}
-              onRescan={() => void rescanDazInstalls()}
-              onActivate={(key) => void onActivateDazInstall(key)}
-              onSetManually={() => void onSetDazPathsManually()}
-              exportOnlyKey={settings.dazExportInstallKey}
-              onExportOnly={(key) => void onDazExportOnly(key)}
-            />
-          </Section>
+          <DazInstallSection
+            scan={dazScan}
+            loading={dazScanning}
+            activeKey={settings.dazInstallKey}
+            derived={
+              dazDerived
+                ? {
+                    dazLibraryFolder: settings.dazLibraryFolder,
+                    dazInstallFolder: settings.dazInstallFolder,
+                    dimManifestsFolder: settings.dimManifestsFolder,
+                  }
+                : null
+            }
+            busyKey={activating}
+            // Pointed at, not auto-activated: nothing is written until the
+            // user picks (their spec, and the right call — a first run that
+            // silently adopts an installation is a first run that decided for
+            // them). Newest Studio wins, so DS6 on a DS4+DS6 machine.
+            recommendedKey={dazScan ? (defaultDazApp(dazScan.apps)?.key ?? '') : ''}
+            onRescan={() => void rescanDazInstalls()}
+            onActivate={(key) => void onActivateDazInstall(key)}
+            onSetManually={() => void onSetDazPathsManually()}
+            exportOnlyKey={settings.dazExportInstallKey}
+            onExportOnly={(key) => void onDazExportOnly(key)}
+          />
 
           {/* The DIM manifests folder is a MACHINE setting (settings.json), but
               its manual field normally lives on the Project tab (next to the
@@ -1050,37 +1048,33 @@ function SettingsPage() {
             </Section>
           )}
 
-          <Section>
-            <HoudiniInstallSection
-              scan={houdiniScan}
-              loading={houdiniScanning}
-              activeKey={settings.houdiniInstallKey}
-              derived={
-                houdiniDerived
-                  ? {
-                      houdiniInstallFolder: settings.houdiniInstallFolder,
-                      houdiniDocsFolder: settings.houdiniDocsFolder,
-                    }
-                  : null
-              }
-              busyKey={activatingHoudini}
-              recommendedKey={
-                houdiniScan ? (defaultHoudiniInstall(houdiniScan.installs)?.version ?? '') : ''
-              }
-              onRescan={() => void rescanHoudiniInstalls()}
-              replacement={
-                houdiniScan ? houdiniReplacementFor(houdiniScan, settings.houdiniInstallKey) : null
-              }
-              onActivate={(version) => void onActivateHoudini(version)}
-              onSetManually={() => void onSetHoudiniPathsManually()}
-            />
-          </Section>
+          <HoudiniInstallSection
+            scan={houdiniScan}
+            loading={houdiniScanning}
+            activeKey={settings.houdiniInstallKey}
+            derived={
+              houdiniDerived
+                ? {
+                    houdiniInstallFolder: settings.houdiniInstallFolder,
+                    houdiniDocsFolder: settings.houdiniDocsFolder,
+                  }
+                : null
+            }
+            busyKey={activatingHoudini}
+            recommendedKey={
+              houdiniScan ? (defaultHoudiniInstall(houdiniScan.installs)?.version ?? '') : ''
+            }
+            onRescan={() => void rescanHoudiniInstalls()}
+            replacement={
+              houdiniScan ? houdiniReplacementFor(houdiniScan, settings.houdiniInstallKey) : null
+            }
+            onActivate={(version) => void onActivateHoudini(version)}
+            onSetManually={() => void onSetHoudiniPathsManually()}
+          />
 
           {/* Informational only — a .uproject names its own engine version, so
               there is nothing to activate. See UnrealInstallSection. */}
-          <Section>
-            <UnrealInstallSection />
-          </Section>
+          <UnrealInstallSection />
 
           <Section
             title="Setup DTH Release"

@@ -1,6 +1,6 @@
 import { RefreshCw, Pencil } from 'lucide-react'
 
-import { Button, EmptyState, InfoPopup, Notice, PathChip, Switch } from '@dth/ui'
+import { Button, EmptyState, InfoPopup, Notice, PathChip, Section, Switch } from '@dth/ui'
 import { InstallCard } from '#/components/settings/install-card.tsx'
 import { displayPath } from '#/lib/path.ts'
 import { exportOnlyCandidateKeys } from '#/lib/daz-install.ts'
@@ -94,30 +94,26 @@ export function DazInstallSection({
   // decide, rather than silently re-pointing their exports.
   const exportMissing = exportOnlyKey !== '' && !apps.some((app) => app.key === exportOnlyKey)
 
-  // A plain div, not a <section>: the Settings route wraps this in the card
-  // <section> every other block on that page uses, and nesting two would make
-  // "the Daz installation card" ambiguous to anything selecting by section.
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {/* An h2 like every other card on this page — the section headings are
-            what the page (and the guide's screenshots) navigate by. */}
-        <h2 className="flex items-center gap-1 font-semibold">
-          Daz installation
-          <InfoPopup label="Daz installation — more information">
-            The DAZ Install Manager already knows where your Daz Studio, your content library
-            and its product database live — it writes them to{' '}
-            <span className="font-mono">%APPDATA%\DAZ 3D</span>. Activating an installation here
-            reads those and fills the three paths below, so there is nothing to type and nothing
-            to keep in step. They stay read-only while an installation is active; use{' '}
-            <strong>Set the paths manually</strong> for a machine DIM doesn&apos;t describe.
-          </InfoPopup>
-        </h2>
+    <Section
+      title="Daz installation"
+      className="space-y-3"
+      info={
+        <>
+          The DAZ Install Manager already knows where your Daz Studio, your content library
+          and its product database live — it writes them to{' '}
+          <span className="font-mono">%APPDATA%\DAZ 3D</span>. Activating an installation here
+          reads those and fills the three paths below, so there is nothing to type and nothing
+          to keep in step. They stay read-only while an installation is active; use{' '}
+          <strong>Set the paths manually</strong> for a machine DIM doesn&apos;t describe.
+        </>
+      }
+      actions={
         <Button variant="ghost" size="sm" disabled={loading} onClick={onRescan}>
           <RefreshCw className={loading ? 'animate-spin' : ''} /> Rescan
         </Button>
-      </div>
-
+      }
+    >
       {/* The call to action, because a card that only CHANGES on hover reads as
           a status display — measured the hard way: the section shipped, the
           maintainer looked straight at two correct cards and asked why his
@@ -241,7 +237,7 @@ export function DazInstallSection({
           </dl>
         </div>
       )}
-    </div>
+    </Section>
   )
 }
 

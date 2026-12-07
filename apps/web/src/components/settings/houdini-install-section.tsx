@@ -1,6 +1,6 @@
 import { Pencil, RefreshCw } from 'lucide-react'
 
-import { Button, EmptyState, InfoPopup, Notice, PathChip } from '@dth/ui'
+import { Button, EmptyState, Notice, PathChip, Section } from '@dth/ui'
 import { InstallCard } from '#/components/settings/install-card.tsx'
 import { displayPath } from '#/lib/path.ts'
 import houdiniLogo from '#/assets/houdini-logo.svg'
@@ -65,25 +65,26 @@ export function HoudiniInstallSection({
   )
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="flex items-center gap-1 font-semibold">
-          Houdini installation
-          <InfoPopup label="Houdini installation — more information">
-            SideFX registers every installed Houdini, so the studio reads where they are instead
-            of asking. Activating one fills the installation folder and the matching{' '}
-            <span className="font-mono">houdini&lt;major&gt;.&lt;minor&gt;</span> documents
-            folder together — which matters: hython runs with that folder as its preferences
-            directory, and pointed at another version&apos;s it loads the wrong DazToHue assets,
-            or none. Extra Houdini folders below stay yours to manage, so an older Houdini can
-            keep an older DTH release.
-          </InfoPopup>
-        </h2>
+    <Section
+      title="Houdini installation"
+      className="space-y-3"
+      info={
+        <>
+          SideFX registers every installed Houdini, so the studio reads where they are instead
+          of asking. Activating one fills the installation folder and the matching{' '}
+          <span className="font-mono">houdini&lt;major&gt;.&lt;minor&gt;</span> documents
+          folder together — which matters: hython runs with that folder as its preferences
+          directory, and pointed at another version&apos;s it loads the wrong DazToHue assets,
+          or none. Extra Houdini folders below stay yours to manage, so an older Houdini can
+          keep an older DTH release.
+        </>
+      }
+      actions={
         <Button variant="ghost" size="sm" disabled={loading} onClick={onRescan}>
           <RefreshCw className={loading ? 'animate-spin' : ''} /> Rescan
         </Button>
-      </div>
-
+      }
+    >
       {!loading && installs.length > 0 && activeKey === '' && (
         <p className="text-sm text-muted-foreground">
           Pick the Houdini your paths should come from — they are filled in and saved the moment
@@ -175,7 +176,7 @@ export function HoudiniInstallSection({
           uninstalled version. Add one below if an older DTH release still lives there.
         </p>
       )}
-    </div>
+    </Section>
   )
 }
 
