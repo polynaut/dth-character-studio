@@ -37,6 +37,7 @@ export { scriptIconNames, writeScriptIcons } from './storage/script-icons'
 export {
   DEFAULT_MCP_PORT,
   consumeSettingsFileCorrupt,
+  DEFAULT_TRANSFER_MORPHS,
   dimManifestsFolderList,
   dimManifestsPathSpec,
   exportInstallFolder,
