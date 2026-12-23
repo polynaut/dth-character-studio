@@ -1,5 +1,38 @@
 # @dth/web
 
+## 0.93.0
+
+### Minor Changes
+
+- [#1033](https://github.com/polynaut/dth-character-studio/pull/1033) [`d2273d3`](https://github.com/polynaut/dth-character-studio/commit/d2273d3368d746a49544f934d54e488ea93ba564) Thanks [@polynaut](https://github.com/polynaut)! - Added a design system site for development (`pnpm design-system`) with the foundations, a demo of every kit component and the app's screens, plus status colour tokens and the new kit components `StatusIndicator`, `Notice`, `ToolCard`, `Page`, `Section`, `Checkbox` and `Pressable`. The app now follows it: Cancel buttons have an outline, buttons that only open a delete confirmation are outlined red instead of filled, warning and error boxes share one look with an icon, disabled buttons are readable, and panel and selection animations respect the reduced-motion setting.
+
+- [#1070](https://github.com/polynaut/dth-character-studio/pull/1070) [`f866cef`](https://github.com/polynaut/dth-character-studio/commit/f866cef5ba0ceb3038968f1fef13a381798f007c) Thanks [@polynaut](https://github.com/polynaut)! - Male G9 characters get a complete PoseAsset CSV. The Dicktator block's poses are now included, taken from DazToHue's own "G9 DQS UE5 JCM FAC DK9" preset, so a male character is handled like a female one with Golden Palace. Before, a male character's CSV held only its custom poses, and with none the generated Houdini project failed on open with "IndexError: list index out of range". Save the character and export again to replace a CSV written before this change.
+
+- [#1070](https://github.com/polynaut/dth-character-studio/pull/1070) [`f866cef`](https://github.com/polynaut/dth-character-studio/commit/f866cef5ba0ceb3038968f1fef13a381798f007c) Thanks [@polynaut](https://github.com/polynaut)! - Generate project (Houdini) is disabled until a linked Daz scene has been exported, with the tooltip "Export the Daz scene first with DTH Export". In its dialog, a scene without an export can no longer be picked.
+
+- [#1077](https://github.com/polynaut/dth-character-studio/pull/1077) [`f920de2`](https://github.com/polynaut/dth-character-studio/commit/f920de2129c8ca075d165f6a4501380003ddaffb) Thanks [@polynaut](https://github.com/polynaut)! - The MCP server gained three tools and tells an agent when to use it. `get_houdini_project_status` returns what the project card and the Utils drawer's General tab know about a character's Houdini projects, `repair_houdini_project` runs one of that tab's repairs (project settings, portable paths, fill network, rewire, refresh assets) as a dry run unless told to write, and `dth_guide` serves an overview for agents plus the user guide, by topic or by search. The server's instructions now name the topics it is for — DazToHue, Genesis characters, ROMs, PoseAsset CSVs, DTH Exports, Houdini projects — so a client that loads tools on demand brings it in for them.
+
+- [#1073](https://github.com/polynaut/dth-character-studio/pull/1073) [`21f32f5`](https://github.com/polynaut/dth-character-studio/commit/21f32f5928b55848963e0478614f9b8c5a22099f) Thanks [@polynaut](https://github.com/polynaut)! - Houdini Utils → Rewire to this character now also translates shape names. Older Daz exports named shapes after their label (`WorkerUniformOverall.Shape`), current ones after the Daz asset (`Overall_9751.Shape`), so a network built on an old export kept predelete lists and shape groups that matched nothing. The names are mapped through the asset label both exports carry; for a project whose imports were already repointed by hand, the dialog takes the older `.dth` as the source of the old names.
+
+### Patch Changes
+
+- [#1055](https://github.com/polynaut/dth-character-studio/pull/1055) [`0a7e4a5`](https://github.com/polynaut/dth-character-studio/commit/0a7e4a5ef601dfc59fa3231284a046a6e6bd051e) Thanks [@polynaut](https://github.com/polynaut)! - Warning and error lines that sit beside other text in a row are now level with that text; they were a little too high.
+
+- [#1056](https://github.com/polynaut/dth-character-studio/pull/1056) [`a6208ae`](https://github.com/polynaut/dth-character-studio/commit/a6208aeb986a02c6e621f2b5f3e621899e3fd6e1) Thanks [@polynaut](https://github.com/polynaut)! - Tidied the last hand-built pieces of the interface onto the shared design system: section cards, empty and loading boxes, and small text sizes. Three kit components the app never used (`Page`, `PageHeader`, `ToolCard`) are removed. On Settings, Rescan now sits at the right edge of its card, like every other section action. Otherwise nothing should look different apart from slightly more space under two headings on the character page.
+
+- [#1063](https://github.com/polynaut/dth-character-studio/pull/1063) [`3c525e9`](https://github.com/polynaut/dth-character-studio/commit/3c525e9932f4ca6f797832d1865085d555e3aefa) Thanks [@polynaut](https://github.com/polynaut)! - The hint shown while you drag a file over the window or a panel is now much larger and easier to read.
+
+- [#1070](https://github.com/polynaut/dth-character-studio/pull/1070) [`f866cef`](https://github.com/polynaut/dth-character-studio/commit/f866cef5ba0ceb3038968f1fef13a381798f007c) Thanks [@polynaut](https://github.com/polynaut)! - A disabled button now shows its tooltip, which usually says why it is disabled. Before, no disabled button in the app showed one.
+
+- [#1069](https://github.com/polynaut/dth-character-studio/pull/1069) [`cc7e8a4`](https://github.com/polynaut/dth-character-studio/commit/cc7e8a437a9aab1083406a944899701d951ec331) Thanks [@polynaut](https://github.com/polynaut)! - DTH Export no longer reports "the Daz export did not land — the exported meshes barely moved" for an export whose exporter wrote no motion summary. The check was reading an older run's summary from the same log file.
+
+- [#1052](https://github.com/polynaut/dth-character-studio/pull/1052) [`74ddf61`](https://github.com/polynaut/dth-character-studio/commit/74ddf6110a1991a07fbd5da58d4d964b46414c5f) Thanks [@polynaut](https://github.com/polynaut)! - Error and warning lines across the app now share one look: an icon in front of the text, and error text in the lighter, more readable red. Errors that offer a Retry are shown as a notice box.
+
+- [#1072](https://github.com/polynaut/dth-character-studio/pull/1072) [`ef4daa1`](https://github.com/polynaut/dth-character-studio/commit/ef4daa172350dc5499a79aeaee29caabed286366) Thanks [@polynaut](https://github.com/polynaut)! - Internal: two code sites adjusted so the pending dependency updates (oxlint 1.98, rustls 0.23.49) pass the lint gates. No behaviour change.
+- Updated dependencies [[`0a7e4a5`](https://github.com/polynaut/dth-character-studio/commit/0a7e4a5ef601dfc59fa3231284a046a6e6bd051e), [`a6208ae`](https://github.com/polynaut/dth-character-studio/commit/a6208aeb986a02c6e621f2b5f3e621899e3fd6e1), [`3c525e9`](https://github.com/polynaut/dth-character-studio/commit/3c525e9932f4ca6f797832d1865085d555e3aefa), [`d2273d3`](https://github.com/polynaut/dth-character-studio/commit/d2273d3368d746a49544f934d54e488ea93ba564), [`74ddf61`](https://github.com/polynaut/dth-character-studio/commit/74ddf6110a1991a07fbd5da58d4d964b46414c5f)]:
+  - @dth/ui@0.93.0
+  - @dth/rom@0.93.0
+
 ## 0.92.8
 
 ### Patch Changes
