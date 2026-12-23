@@ -81,10 +81,13 @@ test('without a Daz export on disk, Generate project is off and says why', async
   await expect(page.getByText(/custom ROM frames/)).toBeVisible()
   const generate = page.getByRole('button', { name: 'Generate project' })
   await expect(generate).toBeDisabled()
-  await expect(generate).toHaveAttribute(
-    'data-tooltip',
-    'Export the Daz scene first with DTH Export',
-  )
+  // A disabled kit button lets the pointer pass through, so the tooltip host
+  // has to find it by its rect — a real hover in a real engine is the only
+  // thing that proves the reason is actually readable.
+  const box = await generate.boundingBox()
+  if (!box) throw new Error('Generate project has no box')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(page.getByRole('tooltip')).toHaveText('Export the Daz scene first with DTH Export')
 })
 
 test('a single-scene character is not asked which scene — there is only one', async ({ page }) => {

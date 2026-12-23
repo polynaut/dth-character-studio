@@ -275,4 +275,39 @@ describe('TooltipHost (global title → floating tooltip)', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(screen.getByRole('tooltip', { hidden: true }).style.display).toBe('block')
   })
+  it('shows a DISABLED button’s title — the pointer passes through it, so it is found by its rect', async () => {
+    render(
+      <>
+        <div data-testid="row">
+          <button disabled title="Export the Daz scene first" style={{ pointerEvents: 'none' }}>
+            Generate project
+          </button>
+        </div>
+        <TooltipHost />
+      </>,
+    )
+    const row = screen.getByTestId('row')
+    const button = screen.getByRole('button')
+    // jsdom has no layout: give the button a rect, and answer the covered-anchor
+    // hit-test the way a browser does for a pass-through control (its parent).
+    button.getBoundingClientRect = () =>
+      ({ left: 10, top: 10, right: 110, bottom: 40, width: 100, height: 30 }) as DOMRect
+    document.elementFromPoint = () => row
+    const tip = screen.getByRole('tooltip', { hidden: true })
+
+    // The event lands on the PARENT — outside the button's rect, nothing.
+    fireEvent.mouseMove(row, { clientX: 300, clientY: 20 })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(tip.style.display).toBe('none')
+
+    fireEvent.mouseMove(row, { clientX: 50, clientY: 20 })
+    expect(button.getAttribute('title')).toBeNull()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(tip.style.display).toBe('block')
+    expect(tip.textContent).toBe('Export the Daz scene first')
+
+    // No mouseleave will ever come from it: leaving the rect is what hides.
+    fireEvent.mouseMove(row, { clientX: 300, clientY: 20 })
+    expect(tip.style.display).toBe('none')
+  })
 })

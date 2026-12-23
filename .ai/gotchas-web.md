@@ -139,6 +139,16 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   pointer-events-none element takes its ancestor's cursor). Any future
   pointer-listener control inside the read-only fieldset needs the same
   treatment (`rom-sections.tsx`).
+- **A disabled kit `Button` is `pointer-events: none`, so no pointer event ever
+  names it** — `mouseover` reports what lies beneath. Its `title` (nearly always
+  the reason it is disabled) therefore never reached the tooltip, on any
+  blocked hint in the app, from the kit's first button until 2026-12-23.
+  `TooltipHost` now finds such a control by its RECT on `mousemove`, among the
+  disabled descendants of the element that did get the event, and hides when
+  the pointer leaves that rect (the control emits no `mouseleave`). A test
+  that asserts the attribute alone proves nothing here — hover with
+  `page.mouse.move` and assert the `tooltip` role
+  (`houdini-generate.smoke.ts`).
 - **TanStack Table v9 (`useTable`, #773) exposes only REGISTERED features.** The
   pose grid's `poseFeatures` (`pose-table.tsx`) lists `columnVisibilityFeature`;
   drop it and `row.getVisibleCells` is a type error, but `state.columnVisibility`
