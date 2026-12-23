@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MOTION_DEGRADED_COLLAPSE_COUNT,
   motionGateVerdict,
+  newestRunWroteMotionSummary,
   parseLastMotionSummary,
   parseMotionSummaries,
 } from './motion-summary'
@@ -114,6 +115,33 @@ describe('parseMotionSummaries', () => {
   it('returns nothing for a log without a summary (older exporter)', () => {
     expect(parseMotionSummaries('[2026-08-25] [INFO] doExport triggered\n')).toHaveLength(0)
     expect(parseLastMotionSummary('')).toBeNull()
+  })
+})
+
+describe('newestRunWroteMotionSummary', () => {
+  const RUN = '[2026-08-24 15:53:10] [INFO] **** doExport triggered ****\n'
+  const END = '[2026-08-24 15:56:10] [INFO] **** doExport finished ****\n'
+
+  it('is true when the summary follows the newest run marker', () => {
+    expect(newestRunWroteMotionSummary(RUN + ITA_HEALTHY + END)).toBe(true)
+    expect(newestRunWroteMotionSummary(RUN + ITA_HEALTHY + END + RUN + ITA_DEGRADED + END)).toBe(
+      true,
+    )
+  })
+
+  it('is false when the newest run printed none — the last block is an older run’s', () => {
+    // The measured 2026-12-23 shape: earlier runs with summaries, then a run
+    // that wrote its lines and no summary.
+    const log = RUN + ITA_HEALTHY + END + RUN + ITA_DEGRADED + END + RUN + END
+    expect(newestRunWroteMotionSummary(log)).toBe(false)
+    // …which the unscoped gate would have failed on the stale block.
+    expect(motionGateVerdict(parseMotionSummaries(log)).degraded).toBe(true)
+  })
+
+  it('is false without any summary, true for a summary in a log without run markers', () => {
+    expect(newestRunWroteMotionSummary(RUN + END)).toBe(false)
+    expect(newestRunWroteMotionSummary('')).toBe(false)
+    expect(newestRunWroteMotionSummary(ITA_HEALTHY)).toBe(true)
   })
 })
 

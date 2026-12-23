@@ -36,7 +36,12 @@ import {
 } from '../houdini-jobs'
 import { normalizeSceneKey } from '../execute-jobs'
 import type { HoudiniResult, HoudiniRunState } from '../houdini-jobs'
-import { cancelFlagPath, motionGateVerdict, parseMotionSummaries } from '@dth/rom'
+import {
+  cancelFlagPath,
+  motionGateVerdict,
+  newestRunWroteMotionSummary,
+  parseMotionSummaries,
+} from '@dth/rom'
 import type { Character } from '@dth/rom'
 // Houdini's half of the handoff, bundled as source and written into app-data
 // before each launch (see startHoudiniExport).
@@ -1274,9 +1279,13 @@ export async function verifyDazExportsLanded({
             () => 0,
           )
           if (logMtime >= sinceMs) {
-            const motion = motionGateVerdict(
-              parseMotionSummaries(await readTextFile(logPath).catch(() => '')),
-            )
+            const logText = await readTextFile(logPath).catch(() => '')
+            // A fresh mtime is not a fresh SUMMARY: a run that printed none
+            // leaves an older run's block last in the file, and that block
+            // must not be judged as this run's (`newestRunWroteMotionSummary`).
+            const motion = newestRunWroteMotionSummary(logText)
+              ? motionGateVerdict(parseMotionSummaries(logText))
+              : { degraded: false, reasons: [] }
             if (motion.degraded) {
               reason = `the exported meshes barely moved (${motion.reasons.join('; ')})`
             }

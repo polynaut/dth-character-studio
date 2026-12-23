@@ -94,6 +94,27 @@ export function parseMotionSummaries(logText: string): Array<MotionSummary> {
   return out
 }
 
+/**
+ * Did the log's NEWEST export run write a motion summary of its own?
+ *
+ * The exporter appends to one per-character log, so a fresh mtime only says
+ * "a run wrote here", not "a run wrote a summary". A run that printed none
+ * leaves an OLDER run's block as the last one in the file, and judging that
+ * block condemns a good export with months-old numbers (measured 2026-12-23,
+ * LaraCroft_G81: the run wrote 187 lines and no summary; the gate failed it
+ * on the 2026-08-24 block — "Boots 14% vs 82% before"). The carrier gate pins
+ * its verdict with a byte mark taken before the export; the studio has no
+ * such mark, so it scopes by the exporter's own run marker instead.
+ *
+ * A log with no run marker at all cannot be scoped — the caller's mtime check
+ * is then the only evidence, as before.
+ */
+export function newestRunWroteMotionSummary(logText: string): boolean {
+  const summaryAt = logText.lastIndexOf('Alembic ROM motion summary')
+  if (summaryAt < 0) return false
+  return summaryAt > logText.lastIndexOf('doExport triggered')
+}
+
 /** The newest block alone — a convenience over {@link parseMotionSummaries}. */
 export function parseLastMotionSummary(logText: string): MotionSummary | null {
   const all = parseMotionSummaries(logText)

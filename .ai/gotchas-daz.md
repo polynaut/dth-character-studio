@@ -130,6 +130,14 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   pumped after the 2.1.x per-frame-forcing removal) is exporter-side work in
   D:/DazToHue-Daz-Plugins — a too-fast export or tiny `.abc` means "read the
   motion summary first", not "debug the studio".
+  **The studio's history gate fell into the same append trap** (measured
+  2026-12-23, LaraCroft_G81): a run that wrote 187 log lines and NO summary
+  was failed as "the Daz export did not land — Boots 14% vs 82% before" on
+  the 2026-08-24 block, because the gate scoped by the log's mtime alone.
+  It now judges only when the last summary sits after the last
+  `doExport triggered` line (`newestRunWroteMotionSummary`). That run's
+  exporter printed no summary and no per-frame lines at all — which exporter
+  build that is was not checked.
   **The wear is SESSION-scoped and deterministic** (measured 2026-08-24/25,
   5/5 sessions, two scenes, console + RDP): a fresh Daz process's first
   export of a freshly loaded scene is healthy; every scripted export after a
