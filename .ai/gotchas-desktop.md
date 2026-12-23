@@ -59,6 +59,23 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   its directory — two networks on one export would collapse into one set
   folder. What the callback resets BEYOND that on a configured network is not
   measured; `rewire.test.ts` fakes the callback.
+- **The exporter RENAMED its shapes between generations — a network built on an
+  old export matches nothing in a new one.** Measured 2026-12-23 on one
+  character exported twice (names counted in both FBX files and the new
+  Alembic): the February export (`"DTH Version": "1"` in the `.dth`) names
+  shapes by Daz LABEL with the spaces removed — `WorkerUniformOverall.Shape`,
+  `ButtonL(2).Shape`, `DicktatorG9Shell.Shape`, `MattforGenesis9` — the 2.1.4
+  exporter by asset NAME — `Overall_9751.Shape`, `Button_L_1.Shape`,
+  `DicktatorG9_Shell.Shape`, `Genesis9`. The networks store those names as TEXT
+  (`import_*_predelete_geometry`, `skin_skinned_shape_group<n>`), so after
+  repointing the imports nothing errors and nothing matches: the "naked"
+  network kept its overall. The `.dth` of BOTH generations lists
+  `Asset Name` + `Asset Label` per material and the labels are identical, which
+  is the only safe bridge — `_shape_name_map` matches through the label and
+  drops any label that is missing or ambiguous on either side;
+  `_translate_shape_names` replaces whole names only (`DicktatorG9` must not
+  fire inside `DicktatorG9Shell` or `DicktatorG9_DK_TM.jpg`). A project
+  repointed BY HAND has nothing left naming the old export, hence `namesFrom`.
 - **`pnpm dev:desktop` cannot run while the INSTALLED build is open** — and the
   failure names neither cause nor culprit. `tauri_plugin_single_instance` keys
   on the app identifier (`com.polynaut.dthcharacterstudio`, tauri.conf.json),

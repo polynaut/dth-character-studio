@@ -102,6 +102,37 @@ test('a project copied in from another one is flagged in the drawer and can be r
   expect(await lastRequest(page)).toMatchObject({ op: 'rewire', dryRun: false })
 })
 
+test('a project repointed by hand can still have its shape names translated from an older export', async ({
+  page,
+}) => {
+  // Nothing in such a project names the old export any more, so no check
+  // flags it — the old names need a source the user picks.
+  const seed = healthySeed()
+  const OLD = 'D:/other-project/matt/houdini/MattDefault.dth'
+  seed.dialogPath = OLD
+  await page.addInitScript(installTauriMock, seed)
+  await page.goto('/')
+  await page.getByRole('link', { name: /Kira/ }).click()
+  await page.getByText(/custom ROM frames/).waitFor()
+  await page.getByRole('button', { name: /^Utils/ }).click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer.getByText('Nothing to fix — every check already passes.')).toBeVisible()
+
+  await drawer.getByRole('button', { name: 'Rewire to this character' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Rewire this project to the character?' })
+  // Nothing to rewire and no source picked: there is nothing a run could do.
+  await expect(confirm.getByRole('button', { name: 'Dry run' })).toBeDisabled()
+
+  await confirm.getByRole('button', { name: 'Browse…' }).click()
+  await confirm.getByRole('button', { name: 'Dry run' }).click()
+  await expect(confirm.getByText('Dry run — nothing was written')).toBeVisible()
+  expect(await lastRequest(page)).toMatchObject({
+    op: 'rewire',
+    dryRun: true,
+    targets: [{ hipPath: P.houdini, namesFrom: OLD }],
+  })
+})
+
 test('Rewire is held back while $JOB is wrong — the new paths are anchored on it', async ({ page }) => {
   const seed = copiedInSeed()
   seed.materialJob = { [P.houdini]: 'D:/other-project/matt' }

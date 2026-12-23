@@ -83,7 +83,7 @@ import type { SurfaceMergePlan } from '#/lib/rom/houdini-material-merge.ts'
 import type { DazAsset, HoudiniSourceRecent } from '#/lib/rom/storage.ts'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import houdiniLogo from '#/assets/houdini-logo.svg'
-import { pickHipPath } from '#/lib/desktop.ts'
+import { pickDthPath, pickHipPath } from '#/lib/desktop.ts'
 import { displayPath, normalizePath, parentDir } from '#/lib/path.ts'
 import type { Character } from '@dth/rom'
 
@@ -284,6 +284,9 @@ export function HoudiniUtilsPanel({
   const [rewireOpen, setRewireOpen] = useState(false)
   /** The scene a foreign import is rewired to — '' = the primary scene. */
   const [rewireScene, setRewireScene] = useState('')
+  /** An older export's `.dth` to translate stored shape names from — '' = none
+   *  picked (a rewired import brings its own). */
+  const [rewireNamesFrom, setRewireNamesFrom] = useState('')
   /** Where this character's networks must read from and write to. Empty until
    *  it answers (and in a browser): unknown roots skip their checks. */
   const [wiringRoots, setWiringRoots] = useState<HoudiniWiringRoots>({})
@@ -933,6 +936,17 @@ export function HoudiniUtilsPanel({
         .map((p) => p.hipPath),
     [targetScan, charFolder, wiringRoots],
   )
+  /** Projects a rewire CAN run on — readable, `$JOB` right. Wider than
+   *  {@link rewireTargets}: translating shape names from a picked older export
+   *  is on offer even when no check flags the project, because a project
+   *  repointed by hand has nothing left in it that names the old export. */
+  const rewireCandidates = useMemo(
+    () =>
+      targetScan.projects
+        .filter((p) => p.ok && p.job.trim() !== '' && sameFolder(p.job, charFolder))
+        .map((p) => p.hipPath),
+    [targetScan, charFolder],
+  )
   const rewireBlockedByJob = useMemo(
     () =>
       targetScan.projects.filter(
@@ -1111,7 +1125,8 @@ export function HoudiniUtilsPanel({
   }
 
   async function runRewire(dryRun: boolean) {
-    if (rewireTargets.length === 0 || !projectId) return
+    if (rewireCandidates.length === 0 || !projectId) return
+    if (rewireTargets.length === 0 && !rewireNamesFrom) return
     setRunning(dryRun ? 'dry' : 'run')
     setActionReport(null)
     try {
@@ -1119,8 +1134,9 @@ export function HoudiniUtilsPanel({
         data: {
           projectId,
           id: character.id,
-          hipPaths: rewireTargets,
+          hipPaths: rewireCandidates,
           scenePath: rewireScene || undefined,
+          namesFrom: rewireNamesFrom || undefined,
           dryRun,
         },
       })
@@ -1928,12 +1944,14 @@ export function HoudiniUtilsPanel({
                 and only a project brought in from elsewhere ever needs it. */}
             <Button
               variant="outline"
-              disabled={busy || rewireTargets.length === 0 || !projectId}
+              disabled={busy || rewireCandidates.length === 0 || !projectId}
               title={
-                rewireBlockedByJob > 0
-                  ? 'Repair the project settings first — the new paths are anchored on $JOB.'
+                rewireCandidates.length === 0
+                  ? rewireBlockedByJob > 0 || refreshTargets.length > 0
+                    ? 'Repair the project settings first — the new paths are anchored on $JOB.'
+                    : 'The project could not be read'
                   : rewireTargets.length === 0
-                    ? 'This project already reads and writes this character’s own folders'
+                    ? 'This project already reads and writes this character’s own folders — open it to translate shape names from an older export'
                     : undefined
               }
               onClick={() => {
@@ -2246,7 +2264,7 @@ export function HoudiniUtilsPanel({
           <div className="space-y-2 text-sm">
             <p>
               Point the DazToHue networks of{' '}
-              <strong>{rewireTargets.map(fileName).join(', ')}</strong> at{' '}
+              <strong>{rewireCandidates.map(fileName).join(', ')}</strong> at{' '}
               <strong>{character.name}</strong>: imports that read another project&apos;s Daz
               export, PoseAsset CSVs that are not their own network&apos;s, and export
               directories outside this character&apos;s export folder.
@@ -2276,6 +2294,52 @@ export function HoudiniUtilsPanel({
             )}
           </div>
 
+          {/* Optional, and the only input this action ever asks for: a project
+              whose imports were repointed BY HAND has nothing left in it that
+              names the old export, so the old shape names need a source. */}
+          <div className="space-y-1 text-sm">
+            <Label>Shape names from an older export (optional)</Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  void pickDthPath(
+                    'Select the .dth this project was built on',
+                    parentDir(rewireNamesFrom || targetHip),
+                  ).then((picked) => {
+                    if (picked) setRewireNamesFrom(picked)
+                  })
+                }
+              >
+                <FolderOpen /> Browse…
+              </Button>
+              {rewireNamesFrom ? (
+                <>
+                  <code className="min-w-0 truncate text-xs" title={rewireNamesFrom}>
+                    {displayPath(rewireNamesFrom)}
+                  </code>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    aria-label="Clear the older export"
+                    onClick={() => setRewireNamesFrom('')}
+                  >
+                    <X />
+                  </Button>
+                </>
+              ) : null}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Older exports name shapes differently (<code>WorkerUniformOverall.Shape</code>{' '}
+              where today&apos;s say <code>Overall_9751.Shape</code>), so a network built on one
+              keeps lists that match nothing. An import that is rewired in this run brings its
+              own old export; pick one here only if the imports were already repointed by hand.
+            </p>
+          </div>
+
           {/* The opposite promise to Fill network's, stated as plainly. */}
           <p className="rounded-md border p-3 text-xs text-muted-foreground">
             Unlike Fill network this <strong>replaces</strong> values that are set — the ones
@@ -2297,10 +2361,22 @@ export function HoudiniUtilsPanel({
             <Button variant="outline" disabled={busy} onClick={() => setRewireOpen(false)}>
               Cancel
             </Button>
-            <Button variant="outline" disabled={busy} onClick={() => void runRewire(true)}>
+            <Button
+              variant="outline"
+              disabled={busy || (rewireTargets.length === 0 && !rewireNamesFrom)}
+              onClick={() => void runRewire(true)}
+            >
               {running === 'dry' ? <Loader2 className="animate-spin" /> : null} Dry run
             </Button>
-            <Button disabled={busy} onClick={() => void runRewire(false)}>
+            <Button
+              disabled={busy || (rewireTargets.length === 0 && !rewireNamesFrom)}
+              title={
+                rewireTargets.length === 0 && !rewireNamesFrom
+                  ? 'Nothing to rewire — pick an older export to translate shape names from'
+                  : undefined
+              }
+              onClick={() => void runRewire(false)}
+            >
               {running === 'run' ? <Loader2 className="animate-spin" /> : null} Run
             </Button>
           </div>

@@ -115,6 +115,11 @@ character's `export/` folder.
 - **Each network keeps its character name**, so a project with several networks
   on one export (clothed and naked, say) keeps one export set per network.
 - With more than one Daz scene you pick which one the imports get.
+- **Shape names are translated too.** Older exports named shapes after their
+  label (`WorkerUniformOverall.Shape`), current ones after the Daz asset
+  (`Overall_9751.Shape`), so a network built on an old export keeps predelete
+  lists and shape groups that match nothing. If you already repointed the imports
+  by hand, pick the old `.dth` in the dialog as the source of the old names.
 
 Needs the Daz export on disk and a correct `$JOB` (Repair project settings first).
 
