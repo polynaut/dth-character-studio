@@ -144,6 +144,14 @@ pub struct MaterialScanProject {
     /// means "not known", never "no PoseAsset nodes".
     #[serde(default)]
     pub pose_assets: Vec<PoseAssetCsvInfo>,
+    /// Every export node's `export_directory`, expanded (normalized, lowercase,
+    /// no trailing slash; blank ones left out). The HDA writes
+    /// `export_directory + character_name`, so this is where a network's set
+    /// lands — and the studio only ever reads the character's own export
+    /// folder. `#[serde(default)]`: empty means "not known", never "no export
+    /// nodes".
+    #[serde(default)]
+    pub export_dirs: Vec<String>,
     /// What a repath would do to this project's stored file references.
     pub refs: ProjectRefInfo,
     /// Which DazToHue parms the studio could fill here, and which this
@@ -330,6 +338,22 @@ pub struct RepathResult {
     pub foreign: Vec<String>,
     /// Where the pre-repath state was backed up (empty for a dry run, and when
     /// nothing needed changing).
+    pub backup_path: String,
+}
+
+/// What `rewire` did (or would do) to one project: every parm it pointed at
+/// THIS character's Daz export / export folder, with old and new.
+///
+/// Unlike a prefill this overwrites SET parms — the values it replaces belong
+/// to another project — which is why each write is named.
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RewireResult {
+    pub hip_path: String,
+    pub ok: bool,
+    pub error: String,
+    pub rewired: Vec<RepairedRef>,
+    /// Pre-rewire backup (empty for a dry run, and when nothing changed).
     pub backup_path: String,
 }
 
@@ -536,6 +560,9 @@ pub struct MaterialUtilReport {
     pub retarget: Vec<RetargetResult>,
     /// Populated by `prefill` — one entry per project it was asked about.
     pub prefill: Vec<PrefillResult>,
+    /// Populated by `rewire` — one entry per project it was asked about.
+    #[serde(default)]
+    pub rewire: Vec<RewireResult>,
     /// Populated by `refresh` — one entry per project it was asked about.
     pub refresh: Vec<HoudiniRefreshResult>,
     pub source_bakers: u32,

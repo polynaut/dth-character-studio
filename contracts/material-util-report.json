@@ -27,6 +27,7 @@
           "csv": "d:/chars/kira/houdini/daz-export/kiradefault_g9_gp/kira_pose_asset.csv"
         }
       ],
+      "exportDirs": ["d:/chars/kira/export", "d:/chars/_export"],
       "refs": {
         "collapsible": 131,
         "foreign": 0,
@@ -145,6 +146,7 @@
       "imports": [],
       "exportSets": [],
       "poseAssets": [],
+      "exportDirs": [],
       "refs": {
         "collapsible": 0,
         "foreign": 0,
@@ -336,6 +338,21 @@
         "/obj/geo1/file1 file"
       ],
       "backupPath": "D:/chars/Nova/houdini/backup/Nova_dthbak.hiplc"
+    }
+  ],
+  "rewire": [
+    {
+      "hipPath": "D:/chars/Matt/houdini/Copied.hiplc",
+      "ok": true,
+      "error": "",
+      "rewired": [
+        {
+          "label": "/obj/DazToHue/DazToHueExport1 export_directory",
+          "from": "$HIP/../../_export/",
+          "to": "$JOB/export/"
+        }
+      ],
+      "backupPath": "D:/chars/Matt/houdini/backup/Copied_dthbak.hiplc"
     }
   ],
   "prefill": [

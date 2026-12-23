@@ -273,11 +273,11 @@ export type DrawerTab = NodeKind | 'general'
 /** The file-level actions of the General tab. One report slot is shared between
  *  them — see {@link ActionReport}.
  *
- *  The first three are FIXES: each has a check that detected it and goes quiet
+ *  The first four are FIXES: each has a check that detected it and goes quiet
  *  once it passes. `refresh` is not — nothing in a scanned project reveals
  *  whether its DazToHue assets are stale, so it is always on offer and never
  *  counted among the fixes. */
-export type GeneralAction = 'defaults' | 'repath' | 'prefill' | 'refresh'
+export type GeneralAction = 'defaults' | 'repath' | 'prefill' | 'rewire' | 'refresh'
 
 /**
  * The result of the last General-tab action, and which one produced it.
@@ -321,6 +321,7 @@ export function backupsIn(report: MaterialUtilReport): Array<RunBackup> {
     ...report.repath,
     ...report.retarget,
     ...report.prefill,
+    ...report.rewire,
     ...report.refresh,
   ].map(({ hipPath, backupPath, ok }) => ({ hipPath, backupPath, ok }))
   return rows.filter((row) => row.backupPath !== '')

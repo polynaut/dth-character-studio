@@ -763,7 +763,8 @@ export async function fetchHoudiniProjectStatus({
   const { projectId, id } = characterScopeInput.parse(data)
   if (!isTauri()) return []
   try {
-    const { character, charFolder } = await prefillContext({ projectId, id })
+    const { character, charFolder, finalExportAbs } = await prefillContext({ projectId, id })
+    const roots = { exportRoot: character.exportPath, finalExportDir: finalExportAbs }
     const stored = await readScanStore(await scanStorePath(projectId, id))
     // Export root in the key, like every other reader of this store: a card must
     // not badge a project "healthy" off a verdict measured against the folder the
@@ -776,7 +777,7 @@ export async function fetchHoudiniProjectStatus({
         const scan = insideFolder(hipPath, charFolder)
           ? freshScan(stored, hipPath, await scanKey(hipPath, exportRoot, tooling))
           : null
-        const health = validateHoudiniProject(scan, charFolder)
+        const health = validateHoudiniProject(scan, charFolder, roots)
         return { hipPath, ok: health.ok, summary: health.summary, scanned: scan !== null }
       }),
     )
@@ -1179,6 +1180,84 @@ export async function prefillHoudiniNetwork({
     return { hipPath, values: valuesFor(undefined), sceneValues }
   })
   return runMaterialUtil({ op: 'prefill', targets, dryRun: input.dryRun })
+}
+
+/**
+ * The two folders this character's Houdini networks must read from and write
+ * to — what the card and the Utils drawer judge a project's wiring against.
+ * Both '' outside the desktop app or for a character that cannot be resolved:
+ * unknown roots skip the checks, they never fail them.
+ */
+export async function fetchHoudiniWiringRoots({
+  data,
+}: {
+  data: unknown
+}): Promise<{ exportRoot: string; finalExportDir: string }> {
+  const { projectId, id } = characterScopeInput.parse(data)
+  if (!isTauri()) return { exportRoot: '', finalExportDir: '' }
+  try {
+    const { character, finalExportAbs } = await prefillContext({ projectId, id })
+    return { exportRoot: character.exportPath, finalExportDir: finalExportAbs }
+  } catch {
+    return { exportRoot: '', finalExportDir: '' }
+  }
+}
+
+const rewireInput = z.object({
+  projectId: z.string().min(1),
+  id: z.string().min(1),
+  /** The linked `.hip` files to rewire. */
+  hipPaths: z.array(z.string().min(1)).min(1),
+  /** The scene whose Daz export a foreign import is pointed at. Omitted = the
+   *  primary scene. */
+  scenePath: z.string().optional(),
+  dryRun: z.boolean(),
+})
+
+/**
+ * Point a project's networks at THIS character — the repair for a project
+ * brought in from another one.
+ *
+ * A copied `.hip` keeps reading the files it was built on: its import nodes
+ * name the old project's Daz export (which usually still exists, so nothing
+ * calls it broken), its PoseAsset CSV belongs to whatever set that was, and its
+ * export directory may point anywhere. `op_rewire` (material_utils.py) rewrites
+ * exactly those three, only where they DIFFER from the character, and reports
+ * every write with old and new.
+ *
+ * Unlike {@link prefillHoudiniNetwork} this overwrites SET parms. That is the
+ * point — and why it is a separate action with its own confirmation.
+ *
+ * One scene per run: every foreign import in the project is pointed at the
+ * same chosen scene. A project whose networks belong to different scenes needs
+ * the rest set by hand — nothing in a foreign `.dth` path says which of this
+ * character's scenes it corresponds to.
+ */
+export async function rewireHoudiniNetwork({
+  data,
+}: {
+  data: unknown
+}): Promise<MaterialUtilReport> {
+  const input = rewireInput.parse(data)
+  if (!isTauri()) {
+    throw new Error('Rewiring a DazToHue network needs the desktop app (it runs hython).')
+  }
+  const { character, charFolder, scenesRootAbs, relative, finalExportAbs } =
+    await prefillContext(input)
+  const targets = input.hipPaths.map((hipPath) => ({
+    hipPath,
+    jobDir: charFolder,
+    exportRoot: character.exportPath,
+    finalExportDir: finalExportAbs,
+    values: buildHoudiniPrefill(character, {
+      hipRefPrefix: relative ? hipRefPrefixFor([hipPath], charFolder, character.exportPath) : '',
+      scenesRootAbs,
+      scenePath: input.scenePath?.trim() || undefined,
+      finalExportDir:
+        (relative ? hipRefPrefixFor([hipPath], charFolder, finalExportAbs) : '') || finalExportAbs,
+    }),
+  }))
+  return runMaterialUtil({ op: 'rewire', targets, dryRun: input.dryRun })
 }
 
 /** The character + layout a prefill needs, resolved the same way generation

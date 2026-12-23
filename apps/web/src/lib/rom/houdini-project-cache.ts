@@ -180,8 +180,12 @@ export function scanCacheKey(
  *     to rehome" — so the General tab would keep calling those paths
  *     unfixable, and Make paths portable would stay disabled over the very
  *     projects the feature exists for.
+ * 11 — + `exportDirs` (each export node's expanded `export_directory`). An
+ *     older entry answers `[]`, which the export-dir check correctly treats as
+ *     "not known" — and without the bump a project writing its sets outside
+ *     the character folder would stay unflagged forever.
  */
-export const SCAN_ANSWER_VERSION = 10
+export const SCAN_ANSWER_VERSION = 11
 
 /**
  * Fold the installed operator libraries into one comparable string — name, mtime

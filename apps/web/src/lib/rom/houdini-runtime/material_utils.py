@@ -1281,6 +1281,7 @@ def op_scan(request):
             "imports": [],
             "exportSets": [],
             "poseAssets": [],
+            "exportDirs": [],
             # Every key `projectRefInfoSchema` names, because this dict is what a
             # project that FAILS to load ships with. `hipRelative` was missing
             # here and is not defaulted on the zod side, so one unreadable `.hip`
@@ -1316,6 +1317,7 @@ def op_scan(request):
             entry["imports"] = _scene_dth_imports()
             entry["exportSets"] = _scene_export_sets()
             entry["poseAssets"] = _scene_pose_assets()
+            entry["exportDirs"] = _scene_export_dirs()
             entry["refs"] = _project_ref_info(export_dir)
             entry["prefill"] = _prefill_scan()
             entry["timeline"] = _timeline_info()
@@ -2455,6 +2457,274 @@ def op_repath(request):
     return {"op": "repath", "projects": [], "targets": [], "repath": results, "dryRun": dry_run}
 
 
+def _scene_export_dirs():
+    """Every DazToHueExport node's `export_directory`, expanded — normalized,
+    lowercased, trailing slash dropped. Blank ones are left out (the blank-parms
+    check owns those).
+
+    The HDA writes `export_directory + character_name + "/"`, so this folder is
+    where a network's set LANDS — and the studio's Unreal leg only ever reads
+    the character's own export folder. Measured 2026-12-23 on a project copied
+    in from another one: its second export node still held `$HIP/../../_export/`,
+    which resolves beside the characters folder. Nothing flagged it — Fill
+    network only writes blanks, Make paths portable only rewrites a path that
+    lands under a known root — so the set would have been written where no
+    later step looks.
+
+    Evaluated, not the raw text: `$JOB/export/` and `$HIP/../export/` are the
+    same folder, and only the folder is the question.
+    """
+    found = []
+    for node in hou.node("/").allSubChildren():
+        try:
+            name = node.type().name().lower()
+        except Exception:
+            continue
+        if "daztohueexport" not in name or "groom" in name:
+            continue
+        parm = node.parm("export_directory")
+        if parm is None:
+            continue
+        try:
+            value = str(parm.evalAsString() or "").strip()
+        except Exception:
+            continue
+        if not value:
+            continue
+        found.append(_norm_path(os.path.normpath(value)).rstrip("/").lower())
+    return found
+
+
+def _norm_abs(value):
+    """An expanded path as the comparisons here want it: normpath'd, forward
+    slashes, no trailing slash, lowercase. '' stays ''."""
+    if not value:
+        return ""
+    return _norm_path(os.path.normpath(value)).rstrip("/").lower()
+
+
+def _under(path, root):
+    """True when normalized `path` is `root` or inside it."""
+    return bool(path) and bool(root) and (path == root or path.startswith(root + "/"))
+
+
+def _expand(value):
+    """`hou.expandString`, never raising — '' when it cannot be expanded."""
+    try:
+        return str(hou.expandString(value) or "")
+    except Exception:
+        return ""
+
+
+#: The DazToHueImport path parms a rewire writes, with the request key of each.
+REWIRE_IMPORT_PARMS = (
+    ("import_character_dtu_file", "dth"),
+    ("import_character_fbx_file", "fbx"),
+    ("import_character_alembic_file", "abc"),
+    ("import_character_rom_fbx_file", "romFbx"),
+)
+
+
+def op_rewire(request):
+    """Point a project's networks at THIS character's Daz export and export
+    folder — the repair for a project brought in from somewhere else.
+
+    Three writes, each only where the scene DIFFERS from the character:
+
+    1. An import node whose `.dth` resolves OUTSIDE the character's Daz-export
+       root reads another project's export. Its four path parms are set to the
+       chosen scene's (`values`), and the HDA's own `.dth` callback is fired so
+       the load actually happens (see `fire_import_callback`).
+    2. A PoseAsset node whose CSV is not the sibling `<name>_pose_asset.csv` of
+       its OWN network's `.dth` is pointed at that sibling — the csv-mismatch
+       check, repaired. Judged after step 1, so a rewired network gets the CSV
+       of the export it now reads.
+    3. An export node whose directory is not the character's export folder is
+       set to it.
+
+    Unlike `op_prefill` this OVERWRITES set parms, which is the point: every
+    value it replaces is one that belongs to another project. That is also why
+    it is its own action with its own confirmation, and why every write is
+    reported with old and new.
+
+    `import_character_name` is deliberately KEPT. The HDA's callback overwrites
+    it with the payload's figure name, and the export node appends that name to
+    its directory — so a project with two networks on one export (clothed and
+    naked, measured) would come back with both writing into the same set
+    folder. The name is put back after the callback, and an import node the
+    callback renamed is the visible sign that this mattered.
+
+    Refuses when `$JOB` is not the character folder (the values are anchored on
+    it), and when an import has to be rewired but the chosen scene's `.dth` is
+    not on disk — there would be nothing to read.
+
+    NOT measured in a real Houdini as of writing: what else the `.dth` callback
+    resets on a network that is already configured.
+    """
+    dry_run = bool(request.get("dryRun"))
+    results = []
+    for target in request.get("targets", []):
+        path = target.get("hipPath", "")
+        values = target.get("values") or {}
+        want_job = _norm_path(target.get("jobDir", ""))
+        export_root = _norm_abs(target.get("exportRoot", ""))
+        final_dir = _norm_abs(target.get("finalExportDir", ""))
+        result = {
+            "hipPath": path,
+            "ok": True,
+            "error": "",
+            "rewired": [],
+            "backupPath": "",
+        }
+        try:
+            _load(path)
+            current = _scene_job()
+            if want_job and current.lower() != want_job.lower():
+                raise hou.Error(
+                    "This project's $JOB is still %s — repair the project settings "
+                    "first, the new paths are anchored on it." % (current or "unset")
+                )
+            roots = _ref_roots()
+            changed = 0
+
+            def note(node, parm_name, old, new):
+                result["rewired"].append(
+                    {"label": node.path() + " " + parm_name, "from": old, "to": new}
+                )
+
+            # 1. imports reading another project's export
+            planned = {}
+            new_dth = str(values.get("dth") or "")
+            new_dth_abs = _expand(new_dth)
+            for node in hou.node("/").allSubChildren():
+                try:
+                    type_name = node.type().name().lower()
+                except Exception:
+                    continue
+                if "daztohueimport" not in type_name or "groom" in type_name:
+                    continue
+                current_dth = _import_parm_text(node, "import_character_dtu_file")
+                if not current_dth or not export_root:
+                    continue
+                if _under(_norm_abs(current_dth), export_root):
+                    continue
+                if not new_dth or not os.path.exists(new_dth_abs):
+                    raise hou.Error(
+                        "%s imports %s, outside this character's Daz export — and "
+                        "the scene to rewire it to has no export on disk yet (%s). "
+                        "Export the Daz scene first." % (node.path(), current_dth, new_dth_abs or new_dth)
+                    )
+                planned[node.path()] = new_dth_abs
+                name_parm = node.parm("import_character_name")
+                kept_name = None
+                if name_parm is not None:
+                    try:
+                        kept_name = name_parm.unexpandedString()
+                    except Exception:
+                        kept_name = None
+                olds = {}
+                for parm_name, _key in REWIRE_IMPORT_PARMS:
+                    parm = node.parm(parm_name)
+                    if parm is not None:
+                        try:
+                            olds[parm_name] = parm.unexpandedString()
+                        except Exception:
+                            olds[parm_name] = ""
+                if not dry_run:
+                    node.parm("import_character_dtu_file").set(new_dth)
+                    fire_import_callback(node)
+                for parm_name, key in REWIRE_IMPORT_PARMS:
+                    parm = node.parm(parm_name)
+                    value = str(values.get(key) or "")
+                    if parm is None or not value:
+                        continue
+                    # AFTER the callback, which fills the siblings with whatever
+                    # spelling the HDA prefers: the studio's own `$HIP`-relative
+                    # value wins, so the project stays portable.
+                    if not dry_run:
+                        parm.set(value)
+                    if olds.get(parm_name, "") != value:
+                        note(node, parm_name, olds.get(parm_name, ""), value)
+                        changed += 1
+                if not dry_run and name_parm is not None and kept_name is not None:
+                    try:
+                        if name_parm.unexpandedString() != kept_name:
+                            name_parm.set(kept_name)
+                    except Exception:
+                        pass
+
+            # 2. PoseAsset CSVs that are not their own network's sibling
+            for node in hou.node("/").allSubChildren():
+                try:
+                    if "daztohueposeasset" not in node.type().name().lower():
+                        continue
+                except Exception:
+                    continue
+                parm = node.parm("pose_asset_csv_file_path")
+                if parm is None:
+                    continue
+                try:
+                    raw = str(parm.unexpandedString() or "").strip()
+                    current_csv = str(parm.evalAsString() or "").strip()
+                except Exception:
+                    continue
+                if not raw:
+                    continue  # blank is Fill network's row
+                own = _own_import_node(node)
+                if own is None:
+                    continue
+                # A dry run has written nothing, so the network's import still
+                # reads the old file — the PLAN is what step 1 decided.
+                dth_abs = planned.get(own.path()) or _import_parm_text(own, "import_character_dtu_file")
+                dth_abs = _norm_path(os.path.normpath(dth_abs)) if dth_abs else ""
+                if not dth_abs.lower().endswith(".dth"):
+                    continue
+                expected = dth_abs[: -len(".dth")] + "_pose_asset.csv"
+                if _norm_abs(current_csv) == _norm_abs(expected):
+                    continue
+                collapsed = _collapse_ref(expected, roots)
+                new_csv = collapsed if collapsed is not None else expected
+                if not dry_run:
+                    parm.set(new_csv)
+                note(node, "pose_asset_csv_file_path", raw, new_csv)
+                changed += 1
+
+            # 3. export directories outside the character's export folder
+            new_dir = str(values.get("exportDirectory") or "")
+            if new_dir and final_dir:
+                for node in hou.node("/").allSubChildren():
+                    try:
+                        type_name = node.type().name().lower()
+                    except Exception:
+                        continue
+                    if "daztohueexport" not in type_name or "groom" in type_name:
+                        continue
+                    parm = node.parm("export_directory")
+                    if parm is None:
+                        continue
+                    try:
+                        raw = str(parm.unexpandedString() or "").strip()
+                        current_dir = str(parm.evalAsString() or "").strip()
+                    except Exception:
+                        continue
+                    if not raw or _norm_abs(current_dir) == final_dir:
+                        continue
+                    if not dry_run:
+                        parm.set(new_dir)
+                    note(node, "export_directory", raw, new_dir)
+                    changed += 1
+
+            if changed and not dry_run:
+                result["backupPath"] = _backup(path)
+                hou.hipFile.save(path)
+        except Exception as exc:
+            result["ok"] = False
+            result["error"] = str(exc).strip() or exc.__class__.__name__
+            result["rewired"] = []
+        results.append(result)
+    return {"op": "rewire", "projects": [], "targets": [], "rewire": results, "dryRun": dry_run}
+
+
 def op_retarget(request):
     """Follow a character rename through a project's stored references.
 
@@ -3402,6 +3672,7 @@ OPS = {
     "repath": op_repath,
     "retarget": op_retarget,
     "prefill": op_prefill,
+    "rewire": op_rewire,
     "refresh": op_refresh,
 }
 
@@ -3449,6 +3720,7 @@ def main():
     payload.setdefault("repath", [])
     payload.setdefault("retarget", [])
     payload.setdefault("prefill", [])
+    payload.setdefault("rewire", [])
     payload.setdefault("refresh", [])
 
     # Write-then-rename: the studio reads this the moment hython exits, and a

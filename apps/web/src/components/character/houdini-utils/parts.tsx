@@ -22,9 +22,10 @@ import { DTH_FPS, defaultsRowsFor, formatFps, formatFrameRange } from '#/lib/rom
 import {
   countRehomable,
   groupTextureOwners,
-  problemsWithoutDrawerRow,
+  rewireProblems,
   unrehomedTextures,
 } from '#/lib/rom/houdini-validate.ts'
+import type { HoudiniProjectProblem, HoudiniWiringRoots } from '#/lib/rom/houdini-validate.ts'
 import { mergeTouchCount, surfaceLabel } from '#/lib/rom/houdini-material-merge.ts'
 import type { SurfaceMergePlan } from '#/lib/rom/houdini-material-merge.ts'
 import { displayPath } from '#/lib/path.ts'
@@ -36,6 +37,7 @@ import type { ActionReport, RestoreProps, ScanState } from './shared.ts'
 export function GeneralTab({
   scan,
   charFolder,
+  roots,
   result,
   repathReason,
   restore,
@@ -44,6 +46,9 @@ export function GeneralTab({
 }: {
   scan: ScanState
   charFolder: string
+  /** Where this character's networks must read from and write to — what the
+   *  wiring row is judged against. Unknown roots skip their checks. */
+  roots: HoudiniWiringRoots
   /** The last action's report — one slot for all three (see {@link ActionReport}). */
   result: ActionReport | null
   /** Why the repath action is unavailable, '' when it can run. */
@@ -156,19 +161,7 @@ export function GeneralTab({
                   ))}
                   <RefRows refs={project.refs} reason={repathReason} owners={textureOwners} />
                   <PrefillRow prefill={project.prefill} />
-                  {/* What the card counts and no row above shows. Printed
-                      verbatim — the card's own sentence — so the drawer can
-                      never call a project clean that its card flags. */}
-                  {problemsWithoutDrawerRow(project, charFolder).map((problem) => (
-                    <CheckRow
-                      key={problem.code}
-                      label="Also flagged on the card"
-                      warn
-                      verdict="no fix here"
-                    >
-                      <p>{problem.label}</p>
-                    </CheckRow>
-                  ))}
+                  <WiringRow problems={rewireProblems(project, charFolder, roots)} />
                 </ul>
               )}
             </ProjectCard>
@@ -180,6 +173,7 @@ export function GeneralTab({
       {result?.kind === 'defaults' && <DefaultsReport report={result.report} restore={restore} />}
       {result?.kind === 'repath' && <RepathReport report={result.report} restore={restore} />}
       {result?.kind === 'prefill' && <PrefillReport report={result.report} restore={restore} />}
+      {result?.kind === 'rewire' && <RewireReport report={result.report} restore={restore} />}
       {result?.kind === 'refresh' && <RefreshReport report={result.report} restore={restore} />}
     </div>
   )
@@ -423,6 +417,85 @@ export function PrefillRow({ prefill }: { prefill: ProjectPrefillInfo }) {
         </p>
       )}
     </CheckRow>
+  )
+}
+
+/**
+ * Whether the project's networks describe THIS character — the row for a
+ * project brought in from another one.
+ *
+ * Three problems, one row, because they are one condition seen three ways and
+ * one action repairs them: an import reading another project's Daz export, a
+ * PoseAsset CSV that is not its own network's, an export directory outside the
+ * character's export folder. Each is printed with the card's own sentence, so
+ * the drawer can never call a project clean that its card flags. Silent when
+ * there is nothing to say — a healthy project already has five rows.
+ */
+export function WiringRow({ problems }: { problems: ReadonlyArray<HoudiniProjectProblem> }) {
+  if (problems.length === 0) return null
+  return (
+    <CheckRow
+      label="Network wiring"
+      warn
+      verdict={`${problems.length} to rewire`}
+    >
+      {problems.map((problem) => (
+        <p key={problem.code}>{problem.label}</p>
+      ))}
+    </CheckRow>
+  )
+}
+
+/** What a rewire did, or would do, per project — every write, old and new. */
+export function RewireReport({
+  report,
+  restore,
+}: {
+  report: MaterialUtilReport
+  restore: RestoreProps
+}) {
+  return (
+    <div className="rounded-md border p-3">
+      <p className="mb-2 text-sm font-medium">
+        {report.dryRun ? 'Dry run — nothing was written' : 'Networks rewired'}
+      </p>
+      <ul className="space-y-2 text-xs">
+        {report.rewire.map((entry) => (
+          <li key={entry.hipPath}>
+            <p className="truncate" title={entry.hipPath}>
+              <strong>{fileName(entry.hipPath)}</strong>
+            </p>
+            {entry.ok ? (
+              <>
+                <p className="text-muted-foreground">
+                  {entry.rewired.length} parameter{entry.rewired.length === 1 ? '' : 's'}{' '}
+                  {report.dryRun ? 'would change' : 'changed'}
+                </p>
+                {entry.rewired.map((parm) => (
+                  <p
+                    key={parm.label}
+                    className="truncate text-muted-foreground"
+                    title={`${parm.label}: ${parm.from} → ${parm.to}`}
+                  >
+                    {parm.label.replace(/^.*\//, '')}: <code>{parm.from || '(blank)'}</code> →{' '}
+                    <code>{parm.to}</code>
+                  </p>
+                ))}
+              </>
+            ) : (
+              <>
+                <StatusIndicator tone="error" size="sm" className="flex">{entry.error}</StatusIndicator>
+                <RestoreOffer
+                  hipPath={entry.hipPath}
+                  backupPath={entry.backupPath}
+                  restore={restore}
+                />
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

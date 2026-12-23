@@ -164,6 +164,9 @@ export interface TauriMockSeed {
    *  `.hip` path — what the csv-consistency check reads. Default `[]` = "not
    *  known", which the check never calls consistent or wrong. */
   materialPoseAssets?: Record<string, Array<{ dth: string; csv: string }>>
+  /** Each export node's expanded `export_directory`, per `.hip` path — what
+   *  the export-dir check reads. Default `[]` = "not known". */
+  materialExportDirs?: Record<string, Array<string>>
   /** The `$JOB` a scanned project reports — the General tab's input. Omit and
    *  the project reads as unreadable, which the tab reports and never repairs. */
   materialJob?: Record<string, string>
@@ -930,6 +933,7 @@ export function installTauriMock(seed: TauriMockSeed): void {
               exportSets: seed.materialExportSets?.[norm(hipPath)] ?? [],
               imports: seed.materialImports?.[norm(hipPath)] ?? [],
               poseAssets: seed.materialPoseAssets?.[norm(hipPath)] ?? [],
+              exportDirs: seed.materialExportDirs?.[norm(hipPath)] ?? [],
               // $JOB/$HIP come off the same scan in the real Python. The seed
               // may name a $JOB; without one the project reads as already
               // correct, so the General tab is quiet unless a spec asks for it.
@@ -968,6 +972,27 @@ export function installTauriMock(seed: TauriMockSeed): void {
               filled: [],
               skippedMissing: [],
               skippedSet: [],
+              backupPath: backupFor(t.hipPath),
+            })),
+          }
+        }
+        if (request.op === 'rewire') {
+          // No scene to rewrite here: the fake reports ONE write per project so
+          // the report has something to show, and a real run leaves the same
+          // backup the Python's `_backup` would.
+          return {
+            ...base,
+            rewire: (request.targets as Array<{ hipPath: string }>).map((t) => ({
+              hipPath: t.hipPath,
+              ok: true,
+              error: '',
+              rewired: [
+                {
+                  label: '/obj/DazToHue/DazToHueExport1 export_directory',
+                  from: '$HIP/../../_export/',
+                  to: '$JOB/export/',
+                },
+              ],
               backupPath: backupFor(t.hipPath),
             })),
           }

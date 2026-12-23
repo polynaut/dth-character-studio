@@ -1,5 +1,6 @@
 ---
-'@dth/web': patch
+'@dth/web': minor
+'@dth/desktop': minor
 ---
 
-Houdini Utils: a problem the project card flags is now shown in the drawer too. A project whose PoseAsset nodes read another export set's CSV was "Needs attention" on its card while the General tab said "Nothing to fix — every check already passes"; the tab now lists it and says that it has to be fixed in Houdini.
+Houdini Utils: **Rewire to this character**. A Houdini project copied in from another character keeps reading the old one's Daz export, and nothing looked broken — the card said "Needs attention" while the drawer said "Nothing to fix". The General tab now has a **Network wiring** row for it (an import reading another project's export, a PoseAsset CSV that is not its own network's, an export directory outside the character's export folder), the card flags all three, and the new action repoints them with a dry run that lists every old and new value.

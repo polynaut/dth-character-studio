@@ -25,6 +25,7 @@ sit in the footer, in the order they have to be run.
 | **PoseAsset CSV path** | A read-out: *filled in*, *not filled in*, or *your DazToHue has no such parameter*. | Fill network |
 | **Reference paths** / **Import references** | What is already written down, and whether it resolves. | Make paths portable |
 | **Baker textures** | Material baker layer textures whose file is no longer on disk. When the same file exists in your Daz library (a moved library, a path from another machine), **Make paths portable** repoints it; otherwise putting the file back is a reinstall — and when your DIM manifests list the file, the row names the product (and SKU) to reinstall. | Make paths portable |
+| **Network wiring** | Only shown when something is off: a network imports **another project's** Daz export, a PoseAsset reads a CSV that is not its own network's, or an export node writes outside this character's `export/` folder. The state of a project copied in from somewhere else. | Rewire to this character |
 
 > **Why baker textures are worth a row at all.** This is the one failure in the
 > pipeline that reports itself as success: baking with a missing texture prints
@@ -100,6 +101,22 @@ hand:
 Once the paths are in it runs the import node's own *"a character was chosen"*
 routine, so the project comes back with the character **loaded, on the rest pose**.
 Skipped when the export files aren't on disk yet.
+
+## Rewire to this character
+
+For a project **brought in from another one**. A copied `.hip` keeps reading the
+files it was built on — and since those usually still exist, nothing looks broken.
+This points the import paths at this character's own Daz export, each PoseAsset CSV
+at the one beside its network's export, and the export directory at this
+character's `export/` folder.
+
+- **It replaces values that are set** — the opposite of Fill network. The dry run
+  lists every parameter with its old and new value first.
+- **Each network keeps its character name**, so a project with several networks
+  on one export (clothed and naked, say) keeps one export set per network.
+- With more than one Daz scene you pick which one the imports get.
+
+Needs the Daz export on disk and a correct `$JOB` (Repair project settings first).
 
 ## Refresh assets
 
