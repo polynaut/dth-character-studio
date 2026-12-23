@@ -461,8 +461,13 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
   exported, an unreadable export state blocks nothing) is NOT in the api — the
   tool re-states it, so a change there has to be made in `tools.ts` too. The
   file exists before the link: a failed save answers with the path instead of
-  leaving an unlinked project nobody knows about. NOT run live through the
-  tool (unit only, 2026-12-23).
+  leaving an unlinked project nobody knows about. Live run 2026-12-23
+  (isolated `tauri dev`, throwaway project with a COPIED Daz export, Houdini
+  22.0.508): the not-linked and name-taken refusals, one generation (37 s,
+  network built, nine parms prefilled, 30 fps), the link in the definition,
+  and a clean rescan of the result. NOT run: a multi-scene character, the
+  nothing-exported refusal, a failed link, and a call under unsaved edits
+  (unit only).
 - **Knowledge travels two ways.** `INSTRUCTIONS` in `mcp.rs` is what a client
   shows its model before any call — and what a client that loads tools on
   demand decides on — so it lists the TOPICS the server is for and stays under
