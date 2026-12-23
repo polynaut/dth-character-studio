@@ -206,6 +206,9 @@ locks out every client set up with the old one.
   the same run the **DTH Export** panel starts, shown on the character's page
   like any other. The project has to be open in the studio, the character
   saved, and nothing is sent to Unreal unless the agent names the project.
+- An agent can generate a Houdini project for a character, like **Generate
+  project** does. The Daz export has to be on disk first, and an existing
+  project of the same name is never overwritten.
 - An agent can read what the **Utils** checks say about a Houdini project and
   run their repairs. A repair is a dry run unless the agent's call says to
   write, and a written one leaves the same backup beside the project.
