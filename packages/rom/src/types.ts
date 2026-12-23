@@ -625,6 +625,8 @@ export interface GenerationTemplate {
   baseFrames: number
   /** Baked GP (Golden Palace) block length, when the template bakes one. */
   gpFrames?: number
+  /** Baked DK (Dicktator) block length, when a DK block ships for the template. */
+  dkFrames?: number
   /** Fixed PHY preset block length, when the template can splice one (`allowPhys`). */
   physFrames?: number
   /**
@@ -670,6 +672,7 @@ export const GENERATIONS: Record<GenesisVersion, GenerationDescriptor> = {
     template: {
       baseFrames: 328,
       gpFrames: 104,
+      dkFrames: 54,
       physFrames: 43,
       era: '2.0',
       allowGen: true,

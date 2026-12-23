@@ -42,7 +42,13 @@ async function openGenerateDialog(
   page: Page,
   opts: { extraScene?: boolean; noProjects?: boolean } = {},
 ) {
-  const seed = buildSeed({ activeProjectFile: P.dcsp, demo: true, extraScene: opts.extraScene })
+  const seed = buildSeed({
+    activeProjectFile: P.dcsp,
+    demo: true,
+    extraScene: opts.extraScene,
+    // Generate is offered only once a Daz export is on disk.
+    landedExports: true,
+  })
   const settingsPath = `${P.appData}/settings.json`
   seed.files[settingsPath] = JSON.stringify({
     ...JSON.parse(seed.files[settingsPath] ?? '{}'),
@@ -65,6 +71,33 @@ async function openGenerateDialog(
   await page.getByRole('button', { name: 'Generate project' }).click()
   return page.getByRole('dialog')
 }
+
+test('without a Daz export on disk, Generate project is off and says why', async ({ page }) => {
+  // A project generated before the first export comes out wired but unloaded,
+  // so the button waits for the export instead of offering that.
+  await page.addInitScript(installTauriMock, buildSeed({ activeProjectFile: P.dcsp, demo: true }))
+  await page.goto('/')
+  await page.getByRole('link', { name: /Kira/ }).click()
+  await expect(page.getByText(/custom ROM frames/)).toBeVisible()
+  const generate = page.getByRole('button', { name: 'Generate project' })
+  await expect(generate).toBeDisabled()
+  // A disabled kit button lets the pointer pass through, so the tooltip host
+  // has to find it by its rect — a real hover in a real engine is the only
+  // thing that proves the reason is actually readable.
+  // Retried as a whole: the page may still be scrolling the button into view,
+  // and a scroll rightly hides a tooltip — the next move brings it back.
+  await expect(async () => {
+    await generate.scrollIntoViewIfNeeded()
+    const box = await generate.boundingBox()
+    if (!box) throw new Error('Generate project has no box')
+    await page.mouse.move(box.x + box.width / 2 - 2, box.y + box.height / 2)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(page.getByRole('tooltip')).toHaveText(
+      'Export the Daz scene first with DTH Export',
+      { timeout: 1500 },
+    )
+  }).toPass()
+})
 
 test('a single-scene character is not asked which scene — there is only one', async ({ page }) => {
   const dialog = await openGenerateDialog(page)

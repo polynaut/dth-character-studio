@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AlertTriangle, Plus, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -30,6 +30,7 @@ import {
 import houdiniLogo from '#/assets/houdini-logo.svg'
 import {
   copyHoudiniProject,
+  fetchExecuteScenes,
   fetchHoudiniProjectStatus,
   fileExists,
   generatedHoudiniScenePath,
@@ -40,6 +41,7 @@ import {
   revealPath,
   scanCharacterHoudiniProjects,
 } from '#/lib/rom/api.ts'
+import { exportRunController } from '#/lib/rom/export-run/controller.ts'
 import { DTH_FPS, formatFps, formatFrameRange, sameFps } from '#/lib/rom/houdini-defaults.ts'
 import { isHoudiniProjectScanning } from '#/lib/rom/houdini-scan-progress.ts'
 import { useHoudiniScanning } from '#/lib/use-houdini-scanning.ts'
@@ -242,7 +244,35 @@ export function HoudiniProjectsField({
   const hasProjects = projects.length > 0
   // Only the export root is needed now — the project folder is a fixed name the
   // generate creates (or reuses) by itself.
-  const canGenerate = character.exportPath.trim() !== ''
+  const hasExportDir = character.exportPath.trim() !== ''
+  // Which linked scenes have a Daz export on disk (the `.dth` a network
+  // imports). A project generated before any export comes out wired but
+  // unloaded, so Generate waits for the first one. `null` = not read yet (the
+  // button stays off rather than flashing on); `'unknown'` = the read failed,
+  // and "can't tell" must not block.
+  const [exported, setExported] = useState<ReadonlySet<string> | 'unknown' | null>(null)
+  const scenesKey = [character.scenePath, ...character.extraScenes].join('|')
+  // The export lands mid-run with no focus change, so the run's own phase is a
+  // refresh trigger too (the same controller the header button renders from).
+  const run = useMemo(
+    () => exportRunController(projectId, character.id, character.name),
+    [projectId, character.id, character.name],
+  )
+  const runView = useSyncExternalStore(run.subscribe, run.getSnapshot)
+  const runPhase = `${String(runView.pending)}|${runView.progress ? 1 : 0}|${runView.houdini ? 1 : 0}|${runView.unrealRun ? 1 : 0}`
+  useRefetchOnFocus(
+    () => {
+      void fetchExecuteScenes({ data: { projectId, id: character.id } }).then(
+        (rows) =>
+          setExported(new Set(rows.filter((r) => r.exportExists).map((r) => r.scenePath))),
+        () => setExported('unknown'),
+      )
+    },
+    [projectId, character.id, scenesKey, runPhase],
+    { immediate: true },
+  )
+  const neverExported = exported !== null && exported !== 'unknown' && exported.size === 0
+  const canGenerate = hasExportDir && exported !== null && !neverExported
 
   const projectsKey = projects.join('|')
   // What the last background scan found wrong with each project, by normalized
@@ -682,9 +712,11 @@ export function HoudiniProjectsField({
           size="sm"
           disabled={busy || !canGenerate}
           title={
-            canGenerate
-              ? undefined
-              : 'This character has no export directory (it has no folder of its own) — move it into a folder first'
+            !hasExportDir
+              ? 'This character has no export directory (it has no folder of its own) — move it into a folder first'
+              : neverExported
+                ? 'Export the Daz scene first with DTH Export'
+                : undefined
           }
           onClick={() => setGenerateOpen(true)}
         >
@@ -737,6 +769,7 @@ export function HoudiniProjectsField({
           character={character}
           houdiniDir={houdiniDir}
           houdiniSubdir={houdiniSubdir}
+          exportedScenes={exported === 'unknown' ? null : exported}
           onClose={() => setGenerateOpen(false)}
           onGenerated={async (scenePath, networkAdded, visibleTypes, prefilled, fps, range, dazScenePath) => {
             // The timeline is only ever CLAIMED when hython read it back at 30
@@ -858,11 +891,16 @@ function GenerateProjectDialog({
   character,
   houdiniDir,
   houdiniSubdir,
+  exportedScenes,
   onClose,
   onGenerated,
 }: {
   projectId: string
   character: Character
+  /** The linked scenes that have a Daz export on disk — only those can be
+   *  picked (a network wired to a scene with no export loads nothing). Null =
+   *  unknown, which restricts nothing. */
+  exportedScenes: ReadonlySet<string> | null
   /** The character's Houdini folder — where the `.hiplc` lands. */
   houdiniDir: string
   /** The PROJECT's Houdini subfolder name from the `.dcsp` manifest ('houdini'
@@ -896,7 +934,11 @@ function GenerateProjectDialog({
   // is the difference between a project wired to the outfit you meant and one
   // wired to the primary — five paths to re-pick by hand afterwards.
   const scenes = [character.scenePath, ...character.extraScenes].filter(Boolean)
-  const [dazScenePath, setDazScenePath] = useState(character.scenePath)
+  const isExported = (scene: string) => exportedScenes === null || exportedScenes.has(scene)
+  // The primary when it has an export, else the first scene that does.
+  const [dazScenePath, setDazScenePath] = useState(
+    () => scenes.find(isExported) ?? character.scenePath,
+  )
   // The houdini folder shown relative (".\houdini") — the dialog only needs the
   // WHERE in one word.
   const houdiniDirName = houdiniDir.replace(/\\/g, '/').split('/').filter(Boolean).pop() ?? ''
@@ -1053,9 +1095,10 @@ function GenerateProjectDialog({
             </SelectTrigger>
             <SelectContent>
               {scenes.map((scene) => (
-                <SelectItem key={scene} value={scene}>
+                <SelectItem key={scene} value={scene} disabled={!isExported(scene)}>
                   {sceneLabel(scene)}
                   {scene === character.scenePath ? ' (primary)' : ''}
+                  {isExported(scene) ? '' : ' — not exported yet'}
                 </SelectItem>
               ))}
             </SelectContent>

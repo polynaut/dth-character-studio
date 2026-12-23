@@ -78,6 +78,11 @@ export function TooltipHost() {
     // Starts false: focus arriving with no input behind it (an autofocus on
     // mount) is nobody asking for a tooltip either.
     let keyboardInput = false
+    // The disabled, pointer-transparent control the move listener is tracking
+    // (see onMove). Cleared by every hide, so a tooltip a scroll or a click took
+    // away comes back on the next move over the control instead of staying gone
+    // until the pointer leaves and returns.
+    let passThrough: HTMLElement | null = null
 
     const hide = () => {
       window.clearTimeout(timer)
@@ -85,6 +90,7 @@ export function TooltipHost() {
       anchor = null
       pending = null
       clicked = null
+      passThrough = null
       tip.style.display = 'none'
     }
 
@@ -181,6 +187,44 @@ export function TooltipHost() {
       target.addEventListener('blur', cancel)
     }
 
+    // A DISABLED kit button is `pointer-events: none`, so the pointer passes
+    // straight through it: `mouseover` names whatever lies beneath and the
+    // button's own title — nearly always the reason it is disabled — never
+    // showed (reported 2026-12-23 on "Generate project"; true of every blocked
+    // hint in the app since the kit's first button). The move listener finds
+    // such a control by its RECT instead, among the disabled descendants of
+    // the element that did receive the event, and tracks the pointer out of
+    // that rect itself because the control will never emit `mouseleave`.
+    // show()'s covered-anchor guard still applies: beneath an overlay the
+    // hit-test answers with the overlay, which is not the button's ancestor.
+    const onMove = (e: MouseEvent) => {
+      const { clientX: x, clientY: y } = e
+      const under = (el: Element) => {
+        const r = el.getBoundingClientRect()
+        return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+      }
+      if (passThrough) {
+        if (passThrough.isConnected && passThrough.matches(':disabled') && under(passThrough)) return
+        hide()
+      }
+      const start = e.target as Element | null
+      if (!start?.querySelectorAll) return
+      for (const el of start.querySelectorAll<HTMLElement>(
+        ':disabled[title], :disabled[data-tooltip]',
+      )) {
+        if (!under(el) || getComputedStyle(el).pointerEvents !== 'none') continue
+        const title = el.getAttribute('title')
+        if (title !== null) steal(el, title)
+        const text = el.getAttribute('data-tooltip')
+        if (!text) continue
+        passThrough = el
+        window.clearTimeout(timer)
+        pending = el
+        timer = window.setTimeout(() => show(el, text), SHOW_DELAY_MS)
+        return
+      }
+    }
+
     // React re-renders write a fresh `title` (it diffs against its own vdom, not
     // the stolen attribute). Re-steal live so a tooltip that's on screen tracks
     // the change — this is what lets click feedback like PathChip's "Copied!"
@@ -250,6 +294,7 @@ export function TooltipHost() {
     // Let the overlay layers sweep this host — see closeTooltip().
     hosts.add(hide)
     document.addEventListener('mouseover', onEnter, true)
+    document.addEventListener('mousemove', onMove, true)
     document.addEventListener('focusin', onEnter, true)
     document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('scroll', hide, true)
@@ -259,6 +304,7 @@ export function TooltipHost() {
     return () => {
       hosts.delete(hide)
       document.removeEventListener('mouseover', onEnter, true)
+      document.removeEventListener('mousemove', onMove, true)
       document.removeEventListener('focusin', onEnter, true)
       document.removeEventListener('pointerdown', onPointerDown, true)
       document.removeEventListener('scroll', hide, true)

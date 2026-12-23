@@ -26,6 +26,15 @@ import poseAssetTemplateG9DqsFacGp from './templates/poseasset-g9-dqs-jcmfac-gp-
 // node (old Houdini pipeline). The G8.1 assets are byte-identical across DTH
 // releases, so the fixed 188 preset frames hold for any of them.
 import poseAssetTemplateG81DqsFac from './templates/poseasset-g8.1-dqs-jcmfac-ue5.csv?raw'
+// Ground-truth GEN rows of the Dicktator 9 block, frames 328–381: the GEN rows
+// of DTH's own shipped PoseAsset preset "G9 DQS UE5 JCM FAC DK9"
+// (`Houdini Assets/presets/Sop/DazToHuePoseAsset.idx`, release 2.5.2), written
+// out the way the node's `do_export_to_csv` writes them. Every NON-GEN row of
+// that preset is identical to the GP template above, and the same conversion
+// of the "…GP9" preset reproduces the GP template byte for byte (measured
+// 2026-12-23) — so a male character is the GP template with this block in the
+// GP block's place.
+import poseAssetGenDk9 from './templates/poseasset-g9-gen-dk9.csv?raw'
 // The fixed PHY preset block (G9 Physics Example ROM) — bones, pose names,
 // push-direction XYZ and group offset/radius, ground-truth from a node export.
 // Relative frames 0-42; renumbered to absolute on emit.
@@ -259,9 +268,13 @@ export function poseAssetCsvValidated(
   baseFrames?: number,
   gpFrames?: number,
   physFrames?: number,
+  dkFrames?: number,
 ): boolean {
   if (!poseAssetTemplateApplies(character)) return false
-  const { includeGp, physPreset } = presetSelections(character.sections, character.gender)
+  const { includeGp, includeDk, physPreset } = presetSelections(
+    character.sections,
+    character.gender,
+  )
   const tpl = GENERATIONS[character.genesis].template
   if (!tpl) return false
   // Era: an era-locked template (G9 → 2.0, the CURVE rows) only validates under
@@ -277,6 +290,7 @@ export function poseAssetCsvValidated(
   // every caller passes the measurement, so the escape was dead — and wrong.)
   if (baseFrames !== tpl.baseFrames) return false
   if (includeGp && gpFrames !== tpl.gpFrames) return false
+  if (includeDk && dkFrames !== tpl.dkFrames) return false
   if (physPreset && physFrames !== tpl.physFrames) return false
   return true
 }
@@ -289,18 +303,22 @@ export function poseAssetCsvValidated(
  * baked rows can only ship when the template applies.
  */
 export function poseAssetTemplateApplies(character: Character): boolean {
-  const { jcmPreset, facPreset, genPreset, includeDk, physPreset } = presetSelections(
+  const { jcmPreset, facPreset, genPreset, physPreset } = presetSelections(
     character.sections,
     character.gender,
   )
   if (characterSkinning(character) !== 'dqs' || !jcmPreset || !facPreset) return false
   const tpl = GENERATIONS[character.genesis].template
   if (!tpl) return false
-  // GEN / PHY only where the template ships them (G8.1 ships neither; the G9
-  // template bakes no Dicktator ROM, so a DK selection never fits either).
+  // GEN / PHY only where the template ships them (G8.1 ships neither).
+  //
+  // A Dicktator selection fits as well as a Golden Palace one: the DK block's
+  // rows ship as their own ground-truth file (`poseAssetGenDk9`) and take the
+  // GP block's place. Refusing DK outright used to cost a male character every
+  // baked row — a G9 male with no custom poses got an empty CSV and an empty
+  // PoseAsset node (measured 2026-12-23).
   if (genPreset && !tpl.allowGen) return false
   if (physPreset && !tpl.allowPhys) return false
-  if (includeDk) return false
   return true
 }
 
@@ -319,9 +337,14 @@ export function templateBakedPoseNames(character: Character): Array<string> {
   if (!poseAssetTemplateApplies(character)) return []
   const templateCsv = GENERATION_TEMPLATE_CSV[character.genesis]
   if (!templateCsv) return []
-  const { includeGp, physPreset } = presetSelections(character.sections, character.gender)
+  const { includeGp, includeDk, physPreset } = presetSelections(
+    character.sections,
+    character.gender,
+  )
   const names: Array<string> = []
-  const collect = (csv: string) => {
+  // `gen`: whether this file's GEN rows are part of the character's ROM — the
+  // template's own are the GP block, the DK block is its own file.
+  const collect = (csv: string, gen: boolean) => {
     let token = ''
     for (const line of csv.replace(/\r\n/g, '\n').split('\n')) {
       const cols = line.split(',')
@@ -335,11 +358,12 @@ export function templateBakedPoseNames(character: Character): Array<string> {
       else if (type === 'PHYGROUP') token = SUFFIX_TOKEN_BY_INDEX[Number(cols[2])] ?? ''
       else if (type === 'RET' || type === 'JCM' || type === 'FAC' || type === 'PHY')
         names.push(`${cols[2]}${token}`)
-      else if (type === 'GEN' && includeGp) names.push(`${cols[2]}${token}`)
+      else if (type === 'GEN' && gen) names.push(`${cols[2]}${token}`)
     }
   }
-  collect(templateCsv)
-  if (physPreset) collect(poseAssetPhysicsG9)
+  collect(templateCsv, includeGp)
+  if (includeDk) collect(poseAssetGenDk9, true)
+  if (physPreset) collect(poseAssetPhysicsG9, false)
   return names
 }
 
@@ -360,7 +384,11 @@ function spliceTemplate(
   frames: PresetFrames,
 ): string {
   const { sections } = character
-  const { includeGp, physPreset: includePhys } = presetSelections(sections, character.gender)
+  const {
+    includeGp,
+    includeDk,
+    physPreset: includePhys,
+  } = presetSelections(sections, character.gender)
 
   const lines = templateCsv.replace(/\r\n/g, '\n').trimEnd().split('\n')
   const placeholder = lines.indexOf(CUSTOM_SECTIONS_PLACEHOLDER)
@@ -373,14 +401,30 @@ function spliceTemplate(
   const tail = lines.slice(placeholder + 1)
   // No Golden Palace → drop the baked GP (GEN) rows. A template with no GP block
   // (G8.1) has none to drop, so the filter is a harmless no-op there.
-  if (!includeGp) head = head.filter((line) => !line.startsWith('GEN'))
+  const isGen = (line: string) => line.startsWith('GEN')
+  const gpRows = includeGp ? head.filter(isGen) : []
+  // Dicktator: its ground-truth block sits where the GP block would, right
+  // after the base ROM (its rows are numbered from the baked base length, which
+  // the gate has already pinned). The workflow applies DK BEFORE GP
+  // (`genRomStartFrame`), so a figure carrying both gets the GP rows after the
+  // DK ones, every GP frame moved back by the DK block's length.
+  const dkRows = includeDk ? poseAssetGenDk9.replace(/\r\n/g, '\n').trimEnd().split('\n') : []
+  const placedGp = includeDk
+    ? gpRows.map((line) => {
+        if (!line.startsWith('GEN,')) return line
+        const cols = line.split(',')
+        cols[1] = String(Number(cols[1]) + frames.dk)
+        return cols.join(',')
+      })
+    : gpRows
+  head = [...head.filter((line) => !isGen(line)), ...dkRows, ...placedGp]
   // The fixed PHY preset block (G9 Physics Example ROM) sits after the kept GP
   // block and before the custom sections; its rows are renumbered from physStart:
   // one past the last preset frame BEFORE the physics block, derived from
   // presetEndFrame (the single offset source) by removing the phys term — a
   // separately-summed `base + gp` here silently lacked presetEndFrame's dk term,
-  // the one crack in the single-source frame math (inert only while the template
-  // gate forbids DK).
+  // the one crack in the single-source frame math — live now that the template
+  // gate admits DK.
   const end = presetEndFrame(sections, character.gender, frames)
   const physStart = end + 1 - (includePhys ? frames.phys : 0)
   const physRows = includePhys ? physicsPoseAssetRows(physStart) : []
@@ -422,7 +466,10 @@ export function toPoseAssetCsv(
   sceneSlug?: string,
 ): GeneratedFile {
   const templateCsv = GENERATION_TEMPLATE_CSV[character.genesis]
-  if (templateCsv && poseAssetCsvValidated(character, era, frames.base, frames.gp, frames.phys)) {
+  if (
+    templateCsv &&
+    poseAssetCsvValidated(character, era, frames.base, frames.gp, frames.phys, frames.dk)
+  ) {
     // Custom PHY is only half-modeled: the schema can't carry the physics
     // payload the HDA defines for PHY rows (offset_distance / radius / per-pose
     // push XYZ), so its rows import without a push direction. Until that's
@@ -430,23 +477,34 @@ export function toPoseAssetCsv(
     // experimental instead of shipping it as validated ground truth.
     const customPhy =
       character.sections.PHY.enabled && character.sections.PHY.mode === 'custom'
+    // Golden Palace AND Dicktator on one figure: each block is ground truth,
+    // their combination (GP moved behind DK) is derived, not exported from a
+    // node — same honesty flag.
+    const { includeGp, includeDk } = presetSelections(character.sections, character.gender)
     return {
       fileName: poseAssetFileName(character, sceneSlug),
       content: spliceTemplate(templateCsv, character.genesis, character, frames),
       target: 'houdini',
-      ...(customPhy ? { experimental: true } : {}),
+      ...(customPhy || (includeGp && includeDk) ? { experimental: true } : {}),
     }
   }
 
-  // Unvalidated configuration (linear, no FAC, Dicktator, custom base, wrong era,
+  // Unvalidated configuration (linear, no FAC, custom base, wrong era,
   // non-standard baked length, …): only the custom sections, frames continuing
   // after the measured preset length. presetEndFrame is -1 with no base ROM → the
   // first custom pose lands at frame 0 (see referenceFrames). NEVER clamp to 0 —
   // that desyncs the CSV from Daz.
   const lastPresetFrame = presetEndFrame(character.sections, character.gender, frames)
+  const rows = customPoseAssetRows(character, lastPresetFrame)
   return {
     fileName: poseAssetFileName(character, sceneSlug),
-    content: customPoseAssetRows(character, lastPresetFrame).join('\n') + '\n',
+    // No rows = an EMPTY file, never a lone newline. The PoseAsset node reads
+    // `row[0]` of every line `csv.reader` yields, and a blank line yields `[]`
+    // — so the one-byte "\n" this used to write threw `IndexError: list index
+    // out of range` in the node's OnLoaded the moment the project opened
+    // (measured 2026-12-23: G9 male, Dicktator preset, no custom poses). A
+    // zero-byte file yields no rows at all and imports as nothing.
+    content: rows.length > 0 ? rows.join('\n') + '\n' : '',
     target: 'houdini',
     experimental: true,
   }
