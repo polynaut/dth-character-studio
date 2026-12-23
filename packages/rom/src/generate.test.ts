@@ -29,6 +29,7 @@ import {
 } from './generate'
 import poseAssetTemplateG9 from './templates/poseasset-g9-dqs-jcmfac-gp-ue5.csv?raw'
 import poseAssetTemplateG81 from './templates/poseasset-g8.1-dqs-jcmfac-ue5.csv?raw'
+import poseAssetGenDk9 from './templates/poseasset-g9-gen-dk9.csv?raw'
 
 /** Parse the JSON argument of the single `ApplyDTHCharacter(...)` call. The
  *  marker also appears in a comment, so anchor on the last occurrence (the call). */
@@ -1385,38 +1386,120 @@ describe('toPoseAssetCsv', () => {
   })
 
   it('an experimental CSV with no custom rows is EMPTY, never a lone blank line', () => {
-    // Measured 2026-12-23 (G9 male, Dicktator preset, no custom poses): the
-    // file was the single byte "\n". The PoseAsset node reads `row[0]` of every
-    // line, a blank line parses to `[]`, and the project threw IndexError on
-    // open. Zero bytes parse to zero rows.
+    // Measured 2026-12-23 (a G9 male with no custom poses, back when Dicktator
+    // fell to this path): the file was the single byte "\n". The PoseAsset node
+    // reads `row[0]` of every line, a blank line parses to `[]`, and the project
+    // threw IndexError on open. Zero bytes parse to zero rows.
     const sections = makeSections()
     sections.FBM.enabled = false
-    sections.GEN.enabled = true
-    const file = toPoseAssetCsv(makeCharacter({ gender: 'male', sections }), FRAMES, '2.0')
+    sections.FAC.enabled = false // no FAC → no validated template
+    const file = toPoseAssetCsv(makeCharacter({ sections }), FRAMES, '2.0')
     expect(file.experimental).toBe(true)
     expect(file.content).toBe('')
   })
 
-  it('a male/DK character continues custom frames after base+dk (the dk term pinned)', () => {
-    // The dk term of presetEndFrame is where the one historical frame-math crack
-    // lived (a base+gp splice that lacked it). A G9 male with the Dicktator block
-    // falls to the experimental path (the G9 template bakes no DK), so custom rows
-    // continue right after base(328)+dk(54)=382.
-    const sections = makeSections()
-    sections.GEN.enabled = true
-    sections.GEN.presetAssets = ['DK9 - Dicktator.duf']
-    const character = makeCharacter({ gender: 'male', sections })
-    const file = toPoseAssetCsv(character, FRAMES, '2.0')
-    expect(file.experimental).toBe(true)
-    const first = file.content.trimEnd().split('\n').find((l) => l.startsWith('FBM,'))
-    expect(first).toBe('FBM,382,BodyTone,')
-    // referenceFrames derives from the SAME offset — alignment by construction.
-    const refSections = makeSections()
-    refSections.GEN.enabled = true
-    refSections.GEN.presetAssets = ['DK9 - Dicktator.duf']
-    refSections.FBM.groups[0].poses[0].boneScaleRef = true
-    const refChar = makeCharacter({ gender: 'male', sections: refSections })
-    expect(referenceFrames(refChar, FRAMES)[0]).toBe(382)
+  describe('a male character: the Dicktator block in the Golden Palace block’s place', () => {
+    const DK_ROWS = poseAssetGenDk9.replace(/\r\n/g, '\n').trimEnd().split('\n')
+    const maleSections = () => {
+      const sections = makeSections()
+      sections.GEN.enabled = true
+      sections.GEN.presetAssets = ['DK9 - Dicktator.duf']
+      return sections
+    }
+    const femaleSections = () => {
+      const sections = makeSections()
+      sections.GEN.enabled = true
+      sections.GEN.presetAssets = ['GP9 - Golden Palace.duf']
+      return sections
+    }
+    const rowsOf = (content: string) => content.trimEnd().split('\n')
+    const isGen = (line: string) => line.startsWith('GEN')
+
+    it('the shipped DK block is 54 frames, 328–381 — the measured Dicktator length', () => {
+      const frames = DK_ROWS.filter((l) => l.startsWith('GEN,')).map((l) => Number(l.split(',')[1]))
+      expect(frames).toEqual(Array.from({ length: 54 }, (_, i) => 328 + i))
+      expect(GENERATIONS.G9.template?.dkFrames).toBe(54)
+    })
+
+    it('is validated ground truth: the DK rows verbatim, every other row a female’s', () => {
+      const male = toPoseAssetCsv(
+        makeCharacter({ gender: 'male', sections: maleSections() }),
+        FRAMES,
+        '2.0',
+      )
+      expect(male.experimental).toBeUndefined()
+      const maleRows = rowsOf(male.content)
+      expect(maleRows.filter(isGen)).toEqual(DK_ROWS)
+      // DTH's own "…DK9" and "…GP9" presets differ in the GEN rows and nothing
+      // else (measured 2026-12-23) — and the custom rows land on the frame after
+      // each block, so those are compared apart.
+      const female = toPoseAssetCsv(makeCharacter({ sections: femaleSections() }), FRAMES, '2.0')
+      const baked = (rows: Array<string>) => rows.filter((l) => !isGen(l) && !l.startsWith('FBM'))
+      expect(baked(maleRows)).toEqual(baked(rowsOf(female.content)))
+      // The DK block sits right after the base ROM, before anything custom.
+      expect(maleRows.indexOf(DK_ROWS[0])).toBeLessThan(
+        maleRows.findIndex((l) => l.startsWith('FBM,')),
+      )
+    })
+
+    it('continues custom frames after base+dk (the dk term pinned)', () => {
+      // The dk term of presetEndFrame is where the one historical frame-math
+      // crack lived (a base+gp splice that lacked it): base(328)+dk(54)=382.
+      const character = makeCharacter({ gender: 'male', sections: maleSections() })
+      const first = rowsOf(toPoseAssetCsv(character, FRAMES, '2.0').content).find((l) =>
+        l.startsWith('FBM,'),
+      )
+      expect(first).toBe('FBM,382,BodyTone,')
+      // referenceFrames derives from the SAME offset — alignment by construction.
+      const refSections = maleSections()
+      refSections.FBM.groups[0].poses[0].boneScaleRef = true
+      const refChar = makeCharacter({ gender: 'male', sections: refSections })
+      expect(referenceFrames(refChar, FRAMES)[0]).toBe(382)
+    })
+
+    it('with no custom poses still carries the whole baked ROM (the empty-node report)', () => {
+      const sections = maleSections()
+      sections.FBM.enabled = false
+      const rows = rowsOf(
+        toPoseAssetCsv(makeCharacter({ gender: 'male', sections }), FRAMES, '2.0').content,
+      )
+      expect(rows.filter((l) => l.startsWith('JCM,')).length).toBeGreaterThan(0)
+      expect(rows.filter((l) => l.startsWith('FAC,')).length).toBeGreaterThan(0)
+      expect(rows.filter(isGen)).toEqual(DK_ROWS)
+      expect(rows.every((l) => l !== '')).toBe(true)
+    })
+
+    it('a DK block that measures differently falls to the experimental path', () => {
+      const character = makeCharacter({ gender: 'male', sections: maleSections() })
+      const file = toPoseAssetCsv(character, { ...FRAMES, dk: 55 }, '2.0')
+      expect(file.experimental).toBe(true)
+      expect(rowsOf(file.content).some(isGen)).toBe(false)
+      expect(poseAssetCsvValidated(character, '2.0', 328, undefined, undefined, 54)).toBe(true)
+      expect(poseAssetCsvValidated(character, '2.0', 328)).toBe(false)
+    })
+
+    it('reserves the DK pose names, with the group suffix applied', () => {
+      const names = templateBakedPoseNames(
+        makeCharacter({ gender: 'male', sections: maleSections() }),
+      )
+      expect(names).toContain('PenisContraction')
+      expect(names).toContain('TesticleMoveOut_l')
+      expect(names).toContain('TesticleMoveOut_r')
+      expect(names).not.toContain('MajoraPinch01_l')
+    })
+
+    it('GP and DK on one figure: DK first, GP moved behind it, flagged experimental', () => {
+      const sections = makeSections()
+      sections.GEN.enabled = true
+      sections.GEN.presetAssets = ['GP9 - Golden Palace.duf', 'DK9 - Dicktator.duf']
+      const file = toPoseAssetCsv(makeCharacter({ gender: 'male', sections }), FRAMES, '2.0')
+      expect(file.experimental).toBe(true)
+      const gen = rowsOf(file.content).filter((l) => l.startsWith('GEN,'))
+      const frames = gen.map((l) => Number(l.split(',')[1]))
+      // One unbroken run: 54 DK frames, then the 104 GP frames.
+      expect(frames).toEqual(Array.from({ length: 54 + 104 }, (_, i) => 328 + i))
+      expect(gen[54]).toBe('GEN,382,Fence01')
+    })
   })
 
   it('a base-less character (only FBMs) starts custom frames at 0, not 1', () => {

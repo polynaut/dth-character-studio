@@ -40,6 +40,29 @@ frames 0–327 (328 frames), GP block @ 328–431 (104 frames), custom sections 
 @ 432. DK is 54 frames; the PHY preset block is 43. `generate.test.ts` pins these
 offsets byte-identically — if a generation change moves them, the change is wrong.
 
+**A male G9 is the same layout with the Dicktator block in the GP block's
+place**: DK @ 328–381 (54 frames), custom sections @ 382. Its GEN rows ship as
+their own file (`templates/poseasset-g9-gen-dk9.csv`), spliced where the GP rows
+would sit; every other row is the GP template's. A figure carrying both gets DK
+first and the GP rows moved back by 54 (`genRomStartFrame`'s order) — that
+combination is derived, not exported from a node, and stays flagged
+experimental.
+
+**Where template ground truth comes from — DTH ships it.** Each release carries
+`Houdini Assets/presets/Sop/DazToHuePoseAsset.idx`: the PoseAsset node's own
+presets, one per configuration (`G9 DQS UE5 JCM FAC GP9`, `… DK9`, `G8.1 …`,
+28 in 2.5.2). The file is an `INDX` table (big-endian: count @ 12, then
+name-length / name / offset / size / mtime per entry) over plain-text parm
+dumps, and the node's `do_export_to_csv` is a direct parm → row mapping
+(multiparm indices 0-based). Converting the `… GP9` preset that way reproduces
+`poseasset-g9-dqs-jcmfac-gp-ue5.csv` BYTE FOR BYTE (measured 2026-12-23), which
+is what makes the same conversion of `… DK9` ground truth too; the two presets
+differ in their GEN rows and nothing else. A new configuration (linear, DTH
+skeleton target, G8.1 GEN) is a conversion of its preset, not a guess and not a
+node export someone has to make by hand. Until 2026-12-23 a Dicktator selection
+was refused by the template gate outright, so a male character got only its
+custom rows — and with none, an empty file.
+
 ### The rate those frame numbers mean: 30 fps
 
 A frame number is only a pose at ONE rate. The pipeline's is **30 fps**, and it
