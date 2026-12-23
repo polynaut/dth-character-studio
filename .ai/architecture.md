@@ -453,6 +453,16 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
   the project scanned clean afterwards. NOT run: refresh-assets, a rewire that
   repoints imports or translates names, `scenePath` / `namesFrom`, a write
   during a live export.
+- **`generate_houdini_project` is the Generate dialog as a call.** It calls
+  `generateHoudiniProject` and then links the file by saving the definition
+  (the dialog's `persistPatch`, minus the regenerate — linking a `.hip`
+  changes no generated file). The button's gate (`canGenerate` in
+  `houdini-projects-field.tsx`: export folder set, at least one scene
+  exported, an unreadable export state blocks nothing) is NOT in the api — the
+  tool re-states it, so a change there has to be made in `tools.ts` too. The
+  file exists before the link: a failed save answers with the path instead of
+  leaving an unlinked project nobody knows about. NOT run live through the
+  tool (unit only, 2026-12-23).
 - **Knowledge travels two ways.** `INSTRUCTIONS` in `mcp.rs` is what a client
   shows its model before any call — and what a client that loads tools on
   demand decides on — so it lists the TOPICS the server is for and stays under
