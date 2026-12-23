@@ -29,6 +29,12 @@ const api = vi.hoisted(() => ({
   saveProjectSettings: vi.fn(),
   renameProject: vi.fn(),
   fetchExportRunnerGate: vi.fn(),
+  fetchHoudiniProjectReports: vi.fn(),
+  repairHoudiniDefaults: vi.fn(),
+  repathHoudiniReferences: vi.fn(),
+  prefillHoudiniNetwork: vi.fn(),
+  rewireHoudiniNetwork: vi.fn(),
+  runHoudiniAssetRefresh: vi.fn(),
 }))
 vi.mock('#/lib/rom/api.ts', () => api)
 // The run controller and the start logic have suites of their own
@@ -114,6 +120,9 @@ describe('listTools', () => {
       'generate_character_files',
       'start_export',
       'stop_export',
+      'get_houdini_project_status',
+      'repair_houdini_project',
+      'dth_guide',
       'open_project',
       'show_character',
     ])
@@ -819,6 +828,280 @@ describe('the export run tools', () => {
     const result = await call('rename_character', { ...args, newName: 'Kira' })
     expect(result.isError).toBe(true)
     expect(result.text).toMatch(/run of this character is in progress/)
+  })
+})
+
+describe('the Houdini project tools', () => {
+  const HIP = `${PROJECT}/Lara/houdini/Lara.hiplc`
+  const FOLDER = `${PROJECT}/Lara`
+
+  function scan(overrides: Record<string, unknown> = {}) {
+    return {
+      hipPath: HIP,
+      ok: true,
+      error: '',
+      nodes: [{}, {}],
+      job: FOLDER,
+      fps: 30,
+      timeline: { start: 0, end: 483, known: true, abcStart: 0, abcEnd: 483, abcKnown: true },
+      imports: [`${FOLDER}/houdini/daz-export/Lara.dth`],
+      poseAssets: [],
+      exportDirs: [`${FOLDER}/export`],
+      exportSets: [],
+      ...overrides,
+    }
+  }
+
+  function reports(project: { scan: unknown; problems?: Array<{ code: string; label: string }> }) {
+    return {
+      characterFolder: FOLDER,
+      exportRoot: `${FOLDER}/houdini/daz-export`,
+      finalExportDir: `${FOLDER}/export`,
+      projects: [{ hipPath: HIP, scan: project.scan, problems: project.problems ?? [] }],
+    }
+  }
+
+  const utilReport = (section: string, rows: Array<unknown>) => ({ ok: true, error: '', [section]: rows })
+
+  beforeEach(() => {
+    api.fetchCharacter.mockResolvedValue(character({ houdiniProjects: [HIP] }))
+  })
+
+  describe('get_houdini_project_status', () => {
+    it('reads the store by default and names the repair for each finding', async () => {
+      api.fetchHoudiniProjectReports.mockResolvedValue(
+        reports({
+          scan: scan({ job: 'D:/Other/Raider' }),
+          problems: [
+            { code: 'job-differs', label: '$JOB points at D:/Other/Raider instead of the character folder.' },
+            { code: 'foreign-imports', label: 'An import reads another character.' },
+            { code: 'missing-textures', label: '1 baker texture is missing.' },
+          ],
+        }),
+      )
+      const { json } = await call('get_houdini_project_status', { project: PROJECT, character: 'lara-1' })
+      expect(api.fetchHoudiniProjectReports).toHaveBeenCalledWith({
+        data: { projectId: PROJECT, id: 'lara-1', rescan: false },
+      })
+      expect(json.characterFolder).toBe(FOLDER)
+      expect(json.projects[0]).toMatchObject({
+        hipPath: HIP,
+        scanned: true,
+        ok: false,
+        job: 'D:/Other/Raider',
+        materialNodes: 2,
+      })
+      expect(json.projects[0].problems.map((p: { repair: string | null }) => p.repair)).toEqual([
+        'project-settings',
+        'rewire',
+        null,
+      ])
+    })
+
+    it('reports an unscanned project as unknown, never as healthy', async () => {
+      api.fetchHoudiniProjectReports.mockResolvedValue(reports({ scan: null }))
+      const { json } = await call('get_houdini_project_status', { project: PROJECT, character: 'lara-1' })
+      expect(json.projects[0]).toEqual({ hipPath: HIP, scanned: false, ok: null, problems: [] })
+    })
+
+    it('passes rescan through and hands back why a scan could not run', async () => {
+      api.fetchHoudiniProjectReports.mockRejectedValue(new Error('No Houdini install is configured.'))
+      const result = await call('get_houdini_project_status', {
+        project: PROJECT,
+        character: 'lara-1',
+        rescan: true,
+      })
+      expect(api.fetchHoudiniProjectReports).toHaveBeenCalledWith({
+        data: { projectId: PROJECT, id: 'lara-1', rescan: true },
+      })
+      expect(result.isError).toBe(true)
+      expect(result.text).toContain('No Houdini install')
+    })
+  })
+
+  describe('repair_houdini_project', () => {
+    const args = { project: PROJECT, character: 'lara-1', hipPath: HIP }
+
+    it('is a dry run unless told otherwise', async () => {
+      api.fetchHoudiniProjectReports.mockResolvedValue(reports({ scan: null }))
+      api.repairHoudiniDefaults.mockResolvedValue(utilReport('defaults', [{ hipPath: HIP, changed: true }]))
+      const ctx = context()
+      const { json } = await call('repair_houdini_project', { ...args, action: 'project-settings' }, ctx)
+      expect(api.repairHoudiniDefaults).toHaveBeenCalledWith({
+        data: { targets: [{ hipPath: HIP, jobDir: FOLDER }], dryRun: true },
+      })
+      expect(json).toMatchObject({ action: 'project-settings', dryRun: true, ok: true })
+      expect(json.results).toEqual([{ hipPath: HIP, changed: true }])
+      expect(ctx.invalidate).not.toHaveBeenCalled()
+    })
+
+    it('writes with dryRun: false and refreshes the app', async () => {
+      api.fetchHoudiniProjectReports.mockResolvedValue(reports({ scan: scan() }))
+      api.rewireHoudiniNetwork.mockResolvedValue(utilReport('rewire', [{ hipPath: HIP, rewired: [] }]))
+      const ctx = context()
+      const { json } = await call(
+        'repair_houdini_project',
+        { ...args, action: 'rewire', dryRun: false, namesFrom: 'D:/Old/Raider.dth' },
+        ctx,
+      )
+      expect(api.rewireHoudiniNetwork).toHaveBeenCalledWith({
+        data: {
+          projectId: PROJECT,
+          id: 'lara-1',
+          hipPaths: [HIP],
+          scenePath: undefined,
+          namesFrom: 'D:/Old/Raider.dth',
+          dryRun: false,
+        },
+      })
+      expect(json.results).toEqual([{ hipPath: HIP, rewired: [] }])
+      expect(ctx.invalidate).toHaveBeenCalled()
+    })
+
+    it('refuses a project that is not linked to the character', async () => {
+      const result = await call('repair_houdini_project', {
+        ...args,
+        hipPath: 'D:/Elsewhere/other.hip',
+        action: 'project-settings',
+      })
+      expect(result.isError).toBe(true)
+      expect(result.text).toContain('not linked')
+      expect(api.repairHoudiniDefaults).not.toHaveBeenCalled()
+    })
+
+    it('matches the linked project whatever the spelling, and sends the stored one', async () => {
+      api.fetchHoudiniProjectReports.mockResolvedValue(reports({ scan: null }))
+      api.runHoudiniAssetRefresh.mockResolvedValue(utilReport('refresh', []))
+      await call('repair_houdini_project', {
+        ...args,
+        hipPath: HIP.replace(/\//g, '\\').toUpperCase(),
+        action: 'refresh-assets',
+      })
+      expect(api.runHoudiniAssetRefresh).toHaveBeenCalledWith({ data: { hipPaths: [HIP], dryRun: true } })
+    })
+
+    it.each(['paths-portable', 'fill-network', 'rewire'])(
+      'holds %s back without a current scan',
+      async (action) => {
+        api.fetchHoudiniProjectReports.mockResolvedValue(reports({ scan: null }))
+        const result = await call('repair_houdini_project', { ...args, action })
+        expect(result.isError).toBe(true)
+        expect(result.text).toContain('rescan: true')
+      },
+    )
+
+    it.each([
+      ['a wrong', 'D:/Other/Raider'],
+      ['an unknown', ''],
+    ])('holds fill-network back on %s $JOB', async (_label, job) => {
+      api.fetchHoudiniProjectReports.mockResolvedValue(reports({ scan: scan({ job }) }))
+      const result = await call('repair_houdini_project', { ...args, action: 'fill-network' })
+      expect(result.isError).toBe(true)
+      expect(result.text).toContain('project-settings')
+      expect(api.prefillHoudiniNetwork).not.toHaveBeenCalled()
+    })
+
+    it('runs the gated repairs once $JOB is right', async () => {
+      api.fetchHoudiniProjectReports.mockResolvedValue(reports({ scan: scan() }))
+      api.repathHoudiniReferences.mockResolvedValue(utilReport('repath', []))
+      api.prefillHoudiniNetwork.mockResolvedValue(utilReport('prefill', []))
+      await call('repair_houdini_project', { ...args, action: 'paths-portable' })
+      await call('repair_houdini_project', { ...args, action: 'fill-network' })
+      expect(api.repathHoudiniReferences).toHaveBeenCalledWith({
+        data: {
+          targets: [{ hipPath: HIP, jobDir: FOLDER }],
+          projectId: PROJECT,
+          characterId: 'lara-1',
+          dryRun: true,
+        },
+      })
+      expect(api.prefillHoudiniNetwork).toHaveBeenCalledWith({
+        data: { projectId: PROJECT, id: 'lara-1', hipPaths: [HIP], dryRun: true },
+      })
+    })
+
+    it('refuses rewire arguments on another action, and a scene that is not linked', async () => {
+      const other = await call('repair_houdini_project', {
+        ...args,
+        action: 'project-settings',
+        namesFrom: 'D:/Old/Raider.dth',
+      })
+      expect(other.text).toContain('only apply to the rewire action')
+      const scene = await call('repair_houdini_project', {
+        ...args,
+        action: 'rewire',
+        scenePath: 'D:/Elsewhere/outfit.duf',
+      })
+      expect(scene.text).toContain('not linked')
+    })
+
+    it('refuses to write while an export run is live — a dry run may still look', async () => {
+      runs.liveExportRun.mockReturnValue({})
+      api.fetchHoudiniProjectReports.mockResolvedValue(reports({ scan: null }))
+      api.repairHoudiniDefaults.mockResolvedValue(utilReport('defaults', []))
+      const wet = await call('repair_houdini_project', { ...args, action: 'project-settings', dryRun: false })
+      expect(wet.isError).toBe(true)
+      expect(wet.text).toContain('stop_export')
+      expect(api.repairHoudiniDefaults).not.toHaveBeenCalled()
+      const dry = await call('repair_houdini_project', { ...args, action: 'project-settings' })
+      expect(dry.isError).toBe(false)
+    })
+  })
+})
+
+describe('dth_guide', () => {
+  it('lists the overview first, then the user guide', async () => {
+    const { json } = await call('dth_guide', {})
+    const topics = json.topics.map((t: { topic: string }) => t.topic)
+    expect(topics[0]).toBe('overview')
+    expect(topics).toEqual(
+      expect.arrayContaining(['setup', 'first-character', 'dth-export', 'houdini-project-checks']),
+    )
+    expect(topics).not.toContain('readme')
+  })
+
+  it('returns a page in full, by topic or by file name', async () => {
+    const byTopic = await call('dth_guide', { topic: 'first-character' })
+    const byFile = await call('dth_guide', { topic: '04-first-character.md' })
+    expect(byTopic.json.text).toBe(byFile.json.text)
+    expect(byTopic.json.text.length).toBeGreaterThan(2000)
+  })
+
+  it('names the topics when asked for one that does not exist', async () => {
+    const result = await call('dth_guide', { topic: 'nope' })
+    expect(result.isError).toBe(true)
+    expect(result.text).toContain('houdini-utils')
+  })
+
+  it('finds the sections mentioning every word', async () => {
+    const { json } = await call('dth_guide', { search: 'golden palace' })
+    expect(json.hits.length).toBeGreaterThan(0)
+    for (const hit of json.hits) {
+      expect(`${hit.heading}\n${hit.excerpt}`.length).toBeLessThan(1200)
+    }
+    const none = await call('dth_guide', { search: 'zzzqqq' })
+    expect(none.json.hits).toEqual([])
+    expect(none.json.topics.length).toBeGreaterThan(5)
+  })
+
+  // The overview is prose ABOUT the tool table and the guide — the two things
+  // most likely to move under it. An agent sent to a tool or a page that does
+  // not exist is worse off than one told nothing.
+  it('keeps the overview in step with the tools and the topics it names', async () => {
+    const { json: overview } = await call('dth_guide', { topic: 'overview' })
+    const { json: index } = await call('dth_guide', {})
+    const names = new Set(listTools().tools.map((t) => t.name))
+    const topics = new Set(index.topics.map((t: { topic: string }) => t.topic))
+    const quoted = [...overview.text.matchAll(/`([a-z][a-z_-]+)`/g)].map((m) => m[1] as string)
+    const tools = quoted.filter((word) => word.includes('_'))
+    const pages = [...overview.text.matchAll(/→ `([a-z-]+)`/g)].map((m) => m[1] as string)
+    expect(tools.length).toBeGreaterThan(10)
+    expect(pages.length).toBeGreaterThan(5)
+    for (const name of tools) expect(names.has(name), name).toBe(true)
+    for (const page of pages) expect(topics.has(page), page).toBe(true)
+    // …and the other way round: a tool the overview never mentions is a tool
+    // an agent reading it will not think to use.
+    for (const name of names) expect(overview.text, name).toContain(`\`${name}\``)
   })
 })
 

@@ -273,6 +273,7 @@ export {
   restoreHoudiniBackup,
   retargetHoudiniReferences,
   fetchCachedHoudiniScans,
+  fetchHoudiniProjectReports,
   fetchHoudiniProjectStatus,
   fetchHoudiniSourceRecents,
   forgetHoudiniSource,
@@ -283,6 +284,8 @@ export {
 } from './api/houdini-material'
 export type {
   GroomOcclusionSection,
+  HoudiniProjectReport,
+  HoudiniProjectReports,
   HoudiniProjectStatus,
   MaterialSection,
   NodeKind,

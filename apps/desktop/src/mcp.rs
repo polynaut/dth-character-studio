@@ -279,6 +279,33 @@ fn rpc_error(id: Value, code: i64, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
 
+/// What a client shows its model about this server before any tool is called —
+/// and, in a client that loads tools on demand, what decides WHETHER they are
+/// loaded at all. So it names the topics that should bring an agent here, not
+/// just the rules for once it has arrived.
+///
+/// Kept short on purpose: a client may truncate this field (2 KB is the cap this
+/// is written against — an assumption, not a measured limit), and a cut-off
+/// instruction is worse than a brief one. The knowledge itself is
+/// behind `dth_guide` (`lib/mcp/guide.ts`), where it costs nothing until asked.
+const INSTRUCTIONS: &str = concat!(
+    "DTH Character Studio: the running desktop companion app for the DazToHue (DTH) ",
+    "pipeline, which takes Daz Studio characters through Houdini into Unreal Engine. ",
+    "Use this server whenever a task touches: DazToHue or DTH; a Daz Studio character ",
+    "(Genesis 3, 8, 8.1, 9) headed for Houdini or Unreal; a ROM (range of motion), its ",
+    "JCM / facial / expression / FBM morph poses or its frame numbers; a PoseAsset CSV; ",
+    "Golden Palace or Dicktator; a DTH Export; a .dcsp project, a .dth export, or a ",
+    "DazToHue Houdini project (.hip / .hiplc) and its $JOB, paths, textures or wiring. ",
+    "It can read and change character definitions, compute the ROM timeline, generate ",
+    "the Daz scripts and the PoseAsset CSV, run and follow exports, and check and ",
+    "repair Houdini projects. Before your first task call dth_guide with topic ",
+    "\"overview\": it explains the vocabulary and maps goals to tools, and dth_guide ",
+    "serves the whole user guide. A project is a FOLDER (the one holding its .dcsp ",
+    "file) and is always passed as that folder's absolute path. ROM frame numbers are ",
+    "never stored anywhere: ask get_rom_frames, never count poses yourself. Start with ",
+    "studio_info."
+);
+
 fn handle_request(
     mut request: tiny_http::Request,
     port: u16,
@@ -373,12 +400,7 @@ pub(crate) fn handle_message(message: &Value, version: &str, dispatch: &Dispatch
                     "title": "DTH Character Studio",
                     "version": version,
                 },
-                "instructions": concat!(
-                    "The running DTH Character Studio desktop app. A project is a FOLDER (the one ",
-                    "holding its .dcsp file) and is always passed as that folder's absolute path. ",
-                    "ROM frame numbers are never stored anywhere: ask get_rom_frames, never count ",
-                    "poses yourself. Start with studio_info."
-                ),
+                "instructions": INSTRUCTIONS,
             }))
         }
         "ping" => Ok(json!({})),
@@ -645,6 +667,17 @@ mod tests {
             &message.to_string(),
         );
         (status, serde_json::from_str(&body).unwrap_or(Value::Null))
+    }
+
+    #[test]
+    fn instructions_name_the_trigger_topics_and_fit_a_clients_limit() {
+        // The last sentences are the calling rules, so a client that cuts a
+        // long text would lose exactly those.
+        assert!(INSTRUCTIONS.len() < 2000, "{} bytes", INSTRUCTIONS.len());
+        for topic in ["DazToHue", "Genesis", "ROM", "PoseAsset", "Houdini", "Unreal", "dth_guide"] {
+            assert!(INSTRUCTIONS.contains(topic), "missing {topic}");
+        }
+        assert!(INSTRUCTIONS.ends_with("Start with studio_info."));
     }
 
     #[test]
