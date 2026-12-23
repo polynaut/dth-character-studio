@@ -1,5 +1,25 @@
 # @dth/desktop
 
+## 0.93.0
+
+### Minor Changes
+
+- [#1071](https://github.com/polynaut/dth-character-studio/pull/1071) [`7c8369a`](https://github.com/polynaut/dth-character-studio/commit/7c8369a602e9c69cb8acfdf4587292aa6e5ccd7e) Thanks [@polynaut](https://github.com/polynaut)! - Houdini Utils: **Rewire to this character**. A Houdini project copied in from another character keeps reading the old one's Daz export, and nothing looked broken — the card said "Needs attention" while the drawer said "Nothing to fix". The General tab now has a **Network wiring** row for it (an import reading another project's export, a PoseAsset CSV that is not its own network's, an export directory outside the character's export folder), the card flags all three, and the new action repoints them with a dry run that lists every old and new value.
+
+- [#1053](https://github.com/polynaut/dth-character-studio/pull/1053) [`beafa88`](https://github.com/polynaut/dth-character-studio/commit/beafa881fd3649d3fdfffd5461ffaf6df1dbfbce) Thanks [@polynaut](https://github.com/polynaut)! - MCP server: an agent can now start a DTH Export for a character, follow its progress and stop it. It is the same run the DTH Export panel starts and shows up on the character's page; nothing is sent to Unreal unless the agent names the project.
+
+  A DTH Export now keeps going when you leave the character's page — the Houdini projects and the Unreal send behind the Daz batch used to wait until you came back to it. Its finish report then names the character.
+
+- [#1053](https://github.com/polynaut/dth-character-studio/pull/1053) [`beafa88`](https://github.com/polynaut/dth-character-studio/commit/beafa881fd3649d3fdfffd5461ffaf6df1dbfbce) Thanks [@polynaut](https://github.com/polynaut)! - MCP server: an agent can now rename and delete characters, rename the project and change its project settings. Anything that removes files only happens when the call says so explicitly.
+
+  Renaming a character from its own page works again when its Daz scene lives inside the character folder — the page was blocking the rename itself, with "a file inside it is open in another program".
+
+- [#1050](https://github.com/polynaut/dth-character-studio/pull/1050) [`9732756`](https://github.com/polynaut/dth-character-studio/commit/9732756576d5effcdd30d39a25b6944a5dd3ada6) Thanks [@polynaut](https://github.com/polynaut)! - The studio now has its own MCP server, so an AI agent such as Claude Code can work with the running app: list projects and characters, look up which frame a pose lands on, change a character (saved and generated exactly like pressing Save) and bring a character up on screen. It is off by default — switch it on under Settings → General → MCP server, which also shows the command that connects Claude Code. It listens on this computer only and needs an access token. Starting an export from an agent is not part of this yet.
+
+### Patch Changes
+
+- [#1076](https://github.com/polynaut/dth-character-studio/pull/1076) [`39459c0`](https://github.com/polynaut/dth-character-studio/commit/39459c08de23618b2f68831dfa24c22fed2542e7) Thanks [@polynaut](https://github.com/polynaut)! - Dependency refresh: the Tauri dialog (2.9) and file-system (2.8) plugins, zip 9.10 and rustls 0.23.49 in the desktop shell; Tauri API 2.13, TanStack Router 1.171 and Radix UI 1.9 in the app.
+
 ## 0.92.8
 
 ### Patch Changes
