@@ -78,6 +78,11 @@ export function TooltipHost() {
     // Starts false: focus arriving with no input behind it (an autofocus on
     // mount) is nobody asking for a tooltip either.
     let keyboardInput = false
+    // The disabled, pointer-transparent control the move listener is tracking
+    // (see onMove). Cleared by every hide, so a tooltip a scroll or a click took
+    // away comes back on the next move over the control instead of staying gone
+    // until the pointer leaves and returns.
+    let passThrough: HTMLElement | null = null
 
     const hide = () => {
       window.clearTimeout(timer)
@@ -85,6 +90,7 @@ export function TooltipHost() {
       anchor = null
       pending = null
       clicked = null
+      passThrough = null
       tip.style.display = 'none'
     }
 
@@ -191,7 +197,6 @@ export function TooltipHost() {
     // that rect itself because the control will never emit `mouseleave`.
     // show()'s covered-anchor guard still applies: beneath an overlay the
     // hit-test answers with the overlay, which is not the button's ancestor.
-    let passThrough: HTMLElement | null = null
     const onMove = (e: MouseEvent) => {
       const { clientX: x, clientY: y } = e
       const under = (el: Element) => {
@@ -200,7 +205,6 @@ export function TooltipHost() {
       }
       if (passThrough) {
         if (passThrough.isConnected && passThrough.matches(':disabled') && under(passThrough)) return
-        passThrough = null
         hide()
       }
       const start = e.target as Element | null
