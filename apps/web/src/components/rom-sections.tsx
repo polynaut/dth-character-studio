@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react'
 
 import { ChevronRight, FolderOpen, Plus } from 'lucide-react'
 import { toast } from 'sonner'
@@ -397,8 +397,14 @@ export const RomSections = memo(function RomSections({
   // Two rAFs so the section body has mounted before we scroll.
   useEffect(() => {
     if (!revealMorph) return
+    // The click's `nonce` is the TRIGGER: the effect answers one click, and must
+    // not re-reveal when the map or the object identity changes underneath it.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
     const target = poseByMorphKey.get(revealMorph.key)
     if (!target) return
+    // Answering an EVENT the parent hands down as a prop: opening the section is
+    // what the click asked for, not state derived from props.
+    // oxlint-disable-next-line react/set-state-in-effect
     setOpen((o) => ({ ...o, [target.section]: true }))
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -416,7 +422,12 @@ export const RomSections = memo(function RomSections({
   // invalid name), then fall back to the first empty input (an empty required
   // field is flagged by emptiness, not aria-invalid).
   useEffect(() => {
+    // The blocked save's `nonce` is the TRIGGER: one reveal per blocked save, not
+    // one per new `revealPose` object identity.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
     if (!revealPose) return
+    // Answering an EVENT the parent hands down as a prop (see the effect above).
+    // oxlint-disable-next-line react/set-state-in-effect
     setOpen((o) => ({ ...o, [revealPose.section]: true }))
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -440,17 +451,21 @@ export const RomSections = memo(function RomSections({
   // ONE identity-stable groups handler shared by every section's (memoized) group
   // editor — the editor reports its section alongside the new groups, so no
   // per-section closure (which would defeat the memo) is needed. Latest-ref so the
-  // stable callback always sees the current sections / override.
+  // stable callback always sees the current sections / override; the writes sit
+  // in a bare insertion effect, which runs before every other effect of the
+  // same commit (a render-time `ref.current = x` is what `react/refs` forbids).
   const sectionsRef = useRef(sections)
-  sectionsRef.current = sections
   const onChangeRef = useRef(onChange)
-  onChangeRef.current = onChange
   const overrideDataRef = useRef(overrideData)
-  overrideDataRef.current = overrideData
   const onOverrideChangeRef = useRef(onOverrideChange)
-  onOverrideChangeRef.current = onOverrideChange
   const jcmMorphModsRef = useRef(jcmMorphMods)
-  jcmMorphModsRef.current = jcmMorphMods
+  useInsertionEffect(() => {
+    sectionsRef.current = sections
+    onChangeRef.current = onChange
+    overrideDataRef.current = overrideData
+    onOverrideChangeRef.current = onOverrideChange
+    jcmMorphModsRef.current = jcmMorphMods
+  })
   // THE per-scene section-config writer. On the primary scene it edits the base
   // section; on a non-primary scene it makes the scene OWN the section's config —
   // ANY config field (mode, preset assets, art direction, groups, custom path) can

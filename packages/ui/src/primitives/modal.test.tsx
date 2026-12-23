@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Modal } from './modal.tsx'
@@ -15,6 +15,20 @@ function renderModal(onClose = vi.fn()) {
   return { ...utils, onClose }
 }
 
+// One outside click the way a user makes it: the pointerdown, then the click
+// Radix Dialog defers the dismiss to (its originalEvent stays the pointerdown
+// the guards inspect). radix-ui 1.9 settles a SYNTHETIC click — `isTrusted`
+// false, which is every `fireEvent` — one microtask later; a real click still
+// dismisses synchronously. The helper waits that microtask out, so the "never
+// dismisses" assertions below look AFTER Radix decided, not before.
+async function clickOutside(target: Element = document.body) {
+  fireEvent.pointerDown(target)
+  fireEvent.click(target)
+  await act(async () => {
+    await Promise.resolve()
+  })
+}
+
 describe('Modal', () => {
   it('swallows the backdrop click that re-focuses the window; the next one dismisses', async () => {
     const { onClose } = renderModal()
@@ -22,13 +36,9 @@ describe('Modal', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     window.dispatchEvent(new Event('blur'))
     window.dispatchEvent(new Event('focus'))
-    // Radix Dialog defers the outside dismiss to the click that follows the
-    // pointerdown (its originalEvent stays the pointerdown the guard marked).
-    fireEvent.pointerDown(document.body)
-    fireEvent.click(document.body)
+    await clickOutside()
     expect(onClose).not.toHaveBeenCalled()
-    fireEvent.pointerDown(document.body)
-    fireEvent.click(document.body)
+    await clickOutside()
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
@@ -44,11 +54,9 @@ describe('Modal', () => {
     try {
       const { onClose } = renderModal()
       await new Promise((resolve) => setTimeout(resolve, 0))
-      fireEvent.pointerDown(toastClose)
-      fireEvent.click(toastClose)
+      await clickOutside(toastClose)
       expect(onClose).not.toHaveBeenCalled()
-      fireEvent.pointerDown(document.body)
-      fireEvent.click(document.body)
+      await clickOutside()
       expect(onClose).toHaveBeenCalledTimes(1)
     } finally {
       toastLayer.remove()
