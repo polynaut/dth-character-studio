@@ -35,6 +35,7 @@ const api = vi.hoisted(() => ({
   prefillHoudiniNetwork: vi.fn(),
   rewireHoudiniNetwork: vi.fn(),
   runHoudiniAssetRefresh: vi.fn(),
+  generateHoudiniProject: vi.fn(),
 }))
 vi.mock('#/lib/rom/api.ts', () => api)
 // The run controller and the start logic have suites of their own
@@ -122,6 +123,7 @@ describe('listTools', () => {
       'stop_export',
       'get_houdini_project_status',
       'repair_houdini_project',
+      'generate_houdini_project',
       'dth_guide',
       'open_project',
       'show_character',
@@ -1045,6 +1047,131 @@ describe('the Houdini project tools', () => {
       expect(api.repairHoudiniDefaults).not.toHaveBeenCalled()
       const dry = await call('repair_houdini_project', { ...args, action: 'project-settings' })
       expect(dry.isError).toBe(false)
+    })
+  })
+
+  describe('generate_houdini_project', () => {
+    const args = { project: PROJECT, character: 'lara-1' }
+    const PRIMARY = `${FOLDER}/daz3d/Lara.duf`
+    const OUTFIT = `${FOLDER}/daz3d/Lara_Outfit.duf`
+    const NEW_HIP = `${FOLDER}/houdini/Lara_new.hiplc`
+    const generated = (overrides: Record<string, unknown> = {}) => ({
+      scenePath: NEW_HIP,
+      networkAdded: true,
+      visibleTypes: ['Object/daztohue'],
+      prefilled: ['import.fbx'],
+      fps: 30,
+      range: { start: 0, end: 484 },
+      ...overrides,
+    })
+    const lara = (overrides: Partial<Character> = {}) =>
+      character({
+        scenePath: PRIMARY,
+        extraScenes: [OUTFIT],
+        exportPath: `${FOLDER}/houdini/daz-export`,
+        houdiniProjects: [HIP],
+        ...overrides,
+      })
+    const exportedScenes = (...paths: Array<string>) =>
+      [PRIMARY, OUTFIT].map((scenePath) => ({ scenePath, exportExists: paths.includes(scenePath) }))
+
+    beforeEach(() => {
+      api.fetchCharacter.mockResolvedValue(lara())
+      api.fetchExecuteScenes.mockResolvedValue(exportedScenes(PRIMARY, OUTFIT))
+      api.generateHoudiniProject.mockResolvedValue(generated())
+      api.saveCharacter.mockImplementation(async ({ data }: { data: { character: Character } }) => data.character)
+    })
+
+    it('generates for the primary scene under the character name, and links the file', async () => {
+      const ctx = context()
+      const { json } = await call('generate_houdini_project', args, ctx)
+      expect(api.generateHoudiniProject).toHaveBeenCalledWith({
+        data: { projectId: PROJECT, id: 'lara-1', sceneName: 'Lara', dazScenePath: PRIMARY },
+      })
+      expect(api.saveCharacter.mock.calls[0][0].data.character.houdiniProjects).toEqual([HIP, NEW_HIP])
+      expect(json).toMatchObject({
+        hipPath: NEW_HIP,
+        linked: true,
+        forScene: PRIMARY,
+        networkAdded: true,
+        fps: 30,
+        timeline: { start: 0, end: 484 },
+        warnings: [],
+      })
+      expect(ctx.invalidate).toHaveBeenCalled()
+    })
+
+    it('falls to the first exported scene when the primary has no export', async () => {
+      api.fetchExecuteScenes.mockResolvedValue(exportedScenes(OUTFIT))
+      const { json } = await call('generate_houdini_project', { ...args, name: ' Outfit ' })
+      expect(api.generateHoudiniProject).toHaveBeenCalledWith({
+        data: { projectId: PROJECT, id: 'lara-1', sceneName: 'Outfit', dazScenePath: OUTFIT },
+      })
+      expect(json.forScene).toBe(OUTFIT)
+    })
+
+    it('refuses before running hython when nothing is exported, or the export folder is unset', async () => {
+      api.fetchExecuteScenes.mockResolvedValue(exportedScenes())
+      const none = await call('generate_houdini_project', args)
+      expect(none.isError).toBe(true)
+      expect(none.text).toContain('start_export')
+
+      api.fetchExecuteScenes.mockResolvedValue(exportedScenes(PRIMARY))
+      api.fetchCharacter.mockResolvedValue(lara({ exportPath: '' }))
+      const unset = await call('generate_houdini_project', args)
+      expect(unset.isError).toBe(true)
+      expect(unset.text).toContain('export folder')
+      expect(api.generateHoudiniProject).not.toHaveBeenCalled()
+    })
+
+    it('refuses a scene that is not linked, or not exported', async () => {
+      api.fetchExecuteScenes.mockResolvedValue(exportedScenes(PRIMARY))
+      const foreign = await call('generate_houdini_project', { ...args, scenePath: 'D:/Other/Kira.duf' })
+      expect(foreign.isError).toBe(true)
+      expect(foreign.text).toContain('not linked')
+      const unexported = await call('generate_houdini_project', { ...args, scenePath: OUTFIT })
+      expect(unexported.isError).toBe(true)
+      expect(unexported.text).toContain('no Daz export')
+      expect(api.generateHoudiniProject).not.toHaveBeenCalled()
+    })
+
+    it('does not let an unreadable export state block the generation', async () => {
+      api.fetchExecuteScenes.mockRejectedValue(new Error('disk gone'))
+      const { json } = await call('generate_houdini_project', { ...args, scenePath: OUTFIT })
+      expect(json.forScene).toBe(OUTFIT)
+    })
+
+    it('refuses under unsaved edits in the app', async () => {
+      const release = registerOpenEditor({
+        projectId: PROJECT,
+        characterId: 'lara-1',
+        isBusy: () => true,
+        adopt: vi.fn(),
+      })
+      const result = await call('generate_houdini_project', args)
+      release()
+      expect(result.isError).toBe(true)
+      expect(result.text).toContain('unsaved changes')
+      expect(api.generateHoudiniProject).not.toHaveBeenCalled()
+    })
+
+    it('says where the file is when the link fails after the generation', async () => {
+      api.saveCharacter.mockRejectedValue(new Error('definition is read-only'))
+      const result = await call('generate_houdini_project', args)
+      expect(result.isError).toBe(true)
+      expect(result.text).toContain(NEW_HIP)
+      expect(result.text).toContain('definition is read-only')
+    })
+
+    it('reports a project that came out without a network, or on another frame rate', async () => {
+      api.generateHoudiniProject.mockResolvedValue(
+        generated({ networkAdded: false, visibleTypes: [], prefilled: [], fps: 24, range: null }),
+      )
+      const { json } = await call('generate_houdini_project', args)
+      expect(json.networkAdded).toBe(false)
+      expect(json.warnings).toHaveLength(2)
+      expect(json.warnings[0]).toContain('did not load')
+      expect(json.warnings[1]).toContain('24 fps')
     })
   })
 })

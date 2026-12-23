@@ -13,7 +13,7 @@ import {
 import * as api from '#/lib/rom/api.ts'
 import { characterSaveBlocker, saveBlockerMessage } from '#/lib/character-save-blockers.ts'
 import { dirOf, normalizePath, normalizePathLower } from '#/lib/path.ts'
-import { sameFolder } from '#/lib/rom/houdini-defaults.ts'
+import { DTH_FPS, sameFolder } from '#/lib/rom/houdini-defaults.ts'
 import {
   exportRunController,
   exportRunOutcomes,
@@ -1070,6 +1070,142 @@ const TOOLS: Array<Tool> = [
           case 'refresh-assets':
             return api.runHoudiniAssetRefresh({ data: { hipPaths: [linked], dryRun } })
         }
+      }
+    },
+  }),
+
+  tool({
+    name: 'generate_houdini_project',
+    title: 'Generate a Houdini project',
+    description:
+      "Create a new Houdini project (.hiplc) for a character and link it — the Houdini card's Generate project, from outside. The project lands in the character's Houdini folder with $JOB set to the character folder, the DazToHue network built, and its import paths, PoseAsset CSV and export directory filled in for ONE Daz scene's export. Needs that scene's Daz export on disk first (start_export), the character's export folder set, and Houdini configured in Settings. Never overwrites: an existing file of that name is refused. Refused while the character has unsaved edits in the app. Runs Houdini's hython and can take a minute.",
+    input: scope.extend({
+      name: z
+        .string()
+        .optional()
+        .describe('File name of the project, without extension. Omit for the character name.'),
+      scenePath: z
+        .string()
+        .optional()
+        .describe(
+          'The linked Daz scene (.duf) whose export the network imports. Omit for the primary scene, or the first exported one when the primary has no export.',
+        ),
+    }),
+    annotations: { destructiveHint: false },
+    run: async ({ project, character, name, scenePath }, context) => {
+      const projectId = projectDir(project)
+      const definition = await resolveCharacter(project, character)
+      const { id } = definition
+      // The button's own gate: no export folder, nothing to wire the imports to.
+      if (definition.exportPath.trim() === '') {
+        throw new Error(
+          `“${definition.name}” has no export folder yet — it is set when the character is saved with a linked scene.`,
+        )
+      }
+      const scenes = [definition.scenePath, ...definition.extraScenes].filter((s) => s.trim())
+      if (scenes.length === 0) {
+        throw new Error(`“${definition.name}” has no Daz scene linked — link one first.`)
+      }
+      // Which scenes have an export on disk. A read that FAILS restricts
+      // nothing (the dialog's rule: "can't tell" must not block).
+      let exported: ReadonlySet<string> | null
+      try {
+        const rows = await api.fetchExecuteScenes({ data: { projectId, id } })
+        exported = new Set(
+          rows.filter((row) => row.exportExists).map((row) => normalizePathLower(row.scenePath)),
+        )
+      } catch {
+        exported = null
+      }
+      const isExported = (scene: string) =>
+        exported === null || exported.has(normalizePathLower(scene))
+      if (exported !== null && exported.size === 0) {
+        throw new Error(
+          `No Daz export of “${definition.name}” is on disk yet — a project generated now would come out wired but empty. Run start_export first.`,
+        )
+      }
+      let dazScenePath: string
+      if (scenePath !== undefined && scenePath.trim() !== '') {
+        const wanted = normalizePathLower(scenePath)
+        const found = scenes.find((s) => normalizePathLower(s) === wanted)
+        if (!found) {
+          throw new Error(
+            `That scene is not linked to “${definition.name}”: ${scenePath}. Linked: ${scenes.join(', ')}`,
+          )
+        }
+        if (!isExported(found)) {
+          throw new Error(
+            `That scene has no Daz export on disk yet: ${found}. Exported: ${scenes.filter(isExported).join(', ')}`,
+          )
+        }
+        dazScenePath = found
+      } else {
+        dazScenePath = scenes.find(isExported) ?? scenes[0] ?? ''
+      }
+      // Linking the new file is a save of the definition — the same rule as
+      // every other write: never underneath unsaved edits.
+      const editor = openEditorFor(projectId, id)
+      if (editor?.isBusy()) {
+        throw new Error(
+          `“${definition.name}” is open in the app with unsaved changes (or a save in progress). Save or discard them there first — the new project could not be linked.`,
+        )
+      }
+
+      const generated = await api.generateHoudiniProject({
+        data: { projectId, id, sceneName: name?.trim() || definition.name, dazScenePath },
+      })
+
+      // The file is on disk from here on. A link that fails must say where it
+      // is, or the caller is left with a project nothing points at.
+      let saved: Character
+      try {
+        const alreadyLinked = definition.houdiniProjects.some(
+          (hip) => normalizePathLower(hip) === normalizePathLower(generated.scenePath),
+        )
+        saved = alreadyLinked
+          ? definition
+          : await api.saveCharacter({
+              data: {
+                projectId,
+                character: {
+                  ...definition,
+                  houdiniProjects: [...definition.houdiniProjects, generated.scenePath],
+                },
+              },
+            })
+      } catch (e) {
+        throw new Error(
+          `The project was generated but could NOT be linked to “${definition.name}”: ${e instanceof Error ? e.message : String(e)}\nIt is on disk at ${generated.scenePath} — link it with update_character (houdiniProjects).`,
+          { cause: e },
+        )
+      }
+      editor?.adopt(saved)
+      context.invalidate()
+
+      const warnings: Array<string> = []
+      if (!generated.networkAdded) {
+        warnings.push(
+          generated.visibleTypes.length === 0
+            ? 'hython saw no DazToHue node types — the DazToHue assets did not load (check the Houdini documents folder in Settings). The project is saved without a network.'
+            : 'The DazToHue network could not be built in hython — open the project in Houdini and click the DazToHue shelf tool once.',
+        )
+      }
+      if (generated.fps > 0 && Math.abs(generated.fps - DTH_FPS) > 0.001) {
+        warnings.push(
+          `The saved scene reports ${generated.fps} fps, not ${DTH_FPS} — repair_houdini_project with action project-settings sets it.`,
+        )
+      }
+      return {
+        hipPath: generated.scenePath,
+        linked: true,
+        forScene: dazScenePath,
+        networkAdded: generated.networkAdded,
+        prefilled: generated.prefilled,
+        // Read back off the saved scene by hython; 0 / null = it could not say.
+        fps: generated.fps,
+        timeline: generated.range,
+        warnings,
+        next: 'get_houdini_project_status with rescan: true checks the new project.',
       }
     },
   }),

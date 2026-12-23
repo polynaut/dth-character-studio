@@ -42,6 +42,7 @@ alignment is the point of the app.
 | Create or change a character (saved and generated like pressing Save) | `create_character`, `update_character`, `generate_character_files` |
 | Rename or delete a character, change project settings | `rename_character`, `delete_character`, `update_project_settings`, `rename_project` |
 | Run the pipeline (launches Daz Studio / Houdini on the user's machine) | `start_export`, `get_export_status`, `stop_export` |
+| Create a Houdini project for a character (needs its Daz export on disk first) | `generate_houdini_project` |
 | Check a Houdini project and repair what the checks find | `get_houdini_project_status`, `repair_houdini_project` |
 | Show the user something in the app | `open_project`, `show_character` |
 | Look something up in the user guide | `dth_guide` |
@@ -53,8 +54,8 @@ alignment is the point of the app.
   user to save or discard there; do not work around it.
 - Anything that removes files happens only when the call says so explicitly
   (the `confirm…` arguments). When in doubt, ask the user first.
-- `start_export` and a `repair_houdini_project` / `get_houdini_project_status`
-  call that runs hython start real programs and take from tens of seconds to
+- `start_export`, `generate_houdini_project` and a `repair_houdini_project` /
+  `get_houdini_project_status` call that runs hython start real programs and take from tens of seconds to
   many minutes. Say so before you start one.
 - `repair_houdini_project` is a dry run unless you pass `dryRun: false`. Read
   the dry run, tell the user what it would change, then run it for real.
