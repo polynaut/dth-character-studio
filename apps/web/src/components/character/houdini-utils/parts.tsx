@@ -22,6 +22,7 @@ import { DTH_FPS, defaultsRowsFor, formatFps, formatFrameRange } from '#/lib/rom
 import {
   countRehomable,
   groupTextureOwners,
+  problemsWithoutDrawerRow,
   unrehomedTextures,
 } from '#/lib/rom/houdini-validate.ts'
 import { mergeTouchCount, surfaceLabel } from '#/lib/rom/houdini-material-merge.ts'
@@ -155,6 +156,19 @@ export function GeneralTab({
                   ))}
                   <RefRows refs={project.refs} reason={repathReason} owners={textureOwners} />
                   <PrefillRow prefill={project.prefill} />
+                  {/* What the card counts and no row above shows. Printed
+                      verbatim — the card's own sentence — so the drawer can
+                      never call a project clean that its card flags. */}
+                  {problemsWithoutDrawerRow(project, charFolder).map((problem) => (
+                    <CheckRow
+                      key={problem.code}
+                      label="Also flagged on the card"
+                      warn
+                      verdict="no fix here"
+                    >
+                      <p>{problem.label}</p>
+                    </CheckRow>
+                  ))}
                 </ul>
               )}
             </ProjectCard>

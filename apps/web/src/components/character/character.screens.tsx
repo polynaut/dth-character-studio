@@ -73,6 +73,30 @@ export default defineScreens('Character', [
     },
   },
   {
+    id: 'houdini-utils-general-card-problem',
+    title: 'Houdini Utils: General, a problem no fix owns',
+    description:
+      'The card flags a PoseAsset CSV mismatch; the tab prints it as its own row and the footer no longer says every check passes.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp },
+    tune: (seed) => {
+      withHoudini(seed.files)
+      seed.materialScan = { [P.houdini]: [] }
+      seed.materialJob = { [P.houdini]: P.charFolder }
+      const csv = `${P.houdiniDir}/daz-export/primary/kira_pose_asset.csv`.toLowerCase()
+      seed.materialPoseAssets = {
+        [P.houdini]: [
+          { dth: 'd:/other-project/matt/houdini/mattdefault.dth', csv },
+          { dth: 'd:/other-project/matt/houdini/mattdefault.dth', csv },
+        ],
+      }
+    },
+    drive: async (root) => {
+      await clickByName(root, /^Utils/)
+      await waitFor(() => document.body.textContent?.includes('Also flagged on the card'))
+    },
+  },
+  {
     id: 'character-hair-drift',
     title: 'Character editor: hair drifted from the scene',
     description: 'Two warning lines: one hair is listed but gone from the scene, one is in the scene but unlisted.',

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   HEALTHY,
   groupTextureOwners,
+  problemsWithoutDrawerRow,
   unrehomedTextures,
   validateHoudiniProject,
 } from './houdini-validate.ts'
@@ -82,6 +83,26 @@ describe('validateHoudiniProject', () => {
     expect(health.ok).toBe(false)
     expect(health.problems.map((p) => p.code)).toEqual(['csv-mismatch'])
     expect(health.summary).toContain('d:/proj/kira/houdini/daz-export/thick/kira_thick_pose_asset.csv')
+  })
+
+  it("names the csv mismatch as a problem the Utils drawer has no row for — and nothing else", () => {
+    // The drawer said "every check already passes" on a project the card
+    // flagged: the mismatch was counted by the card only.
+    const project = scanned({
+      job: 'D:/somewhere/else',
+      prefill: { fillable: ['/obj/DazToHue/DazToHueExport1 export_directory'], missing: [] },
+      poseAssets: [
+        { dth: 'd:/old/matt/mattdefault.dth', csv: 'd:/proj/kira/houdini/daz-export/primary/kira_pose_asset.csv' },
+        { dth: 'd:/old/matt/mattdefault.dth', csv: 'd:/proj/kira/houdini/daz-export/primary/kira_pose_asset.csv' },
+      ],
+    })
+    expect(validateHoudiniProject(project, CHAR).problems.map((p) => p.code)).toEqual([
+      'job-differs',
+      'csv-mismatch',
+      'blank-parms',
+    ])
+    expect(problemsWithoutDrawerRow(project, CHAR).map((p) => p.code)).toEqual(['csv-mismatch'])
+    expect(problemsWithoutDrawerRow(scanned(), CHAR)).toEqual([])
   })
 
   it("a PoseAsset reading its own network's sibling CSV is healthy — spelling differences included", () => {

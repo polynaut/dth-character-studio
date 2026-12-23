@@ -160,6 +160,10 @@ export interface TauriMockSeed {
    *  list's one-row-per-network count). */
   materialExportSets?: Record<string, Array<string>>
   materialImports?: Record<string, Array<string>>
+  /** Each PoseAsset node's CSV beside the `.dth` its own network imports, per
+   *  `.hip` path — what the csv-consistency check reads. Default `[]` = "not
+   *  known", which the check never calls consistent or wrong. */
+  materialPoseAssets?: Record<string, Array<{ dth: string; csv: string }>>
   /** The `$JOB` a scanned project reports — the General tab's input. Omit and
    *  the project reads as unreadable, which the tab reports and never repairs. */
   materialJob?: Record<string, string>
@@ -925,6 +929,7 @@ export function installTauriMock(seed: TauriMockSeed): void {
               // auto-selection has to say so.
               exportSets: seed.materialExportSets?.[norm(hipPath)] ?? [],
               imports: seed.materialImports?.[norm(hipPath)] ?? [],
+              poseAssets: seed.materialPoseAssets?.[norm(hipPath)] ?? [],
               // $JOB/$HIP come off the same scan in the real Python. The seed
               // may name a $JOB; without one the project reads as already
               // correct, so the General tab is quiet unless a spec asks for it.

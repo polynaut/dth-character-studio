@@ -35,6 +35,34 @@ function healthySeed(): TauriMockSeed {
   return seed
 }
 
+test("a problem the card flags and no fix owns is shown in the drawer, which no longer calls the project clean", async ({ page }) => {
+  // Measured on a real two-network project: the card said "Needs attention"
+  // (both PoseAsset nodes read another set's CSV) while this tab said "Nothing
+  // to fix — every check already passes", because no row owned the problem.
+  const seed = healthySeed()
+  const foreign = 'd:/other-project/matt/houdini/mattdefault.dth'
+  const csv = `${P.houdiniDir}/daz-export/primary/kira_pose_asset.csv`.toLowerCase()
+  seed.materialPoseAssets = {
+    [P.houdini]: [
+      { dth: foreign, csv },
+      { dth: foreign, csv },
+    ],
+  }
+  await page.addInitScript(installTauriMock, seed)
+  await page.goto('/')
+  await page.getByRole('link', { name: /Kira/ }).click()
+  await page.getByText(/custom ROM frames/).waitFor()
+  await page.getByRole('button', { name: /^Utils/ }).click()
+  const drawer = page.getByRole('dialog')
+
+  await expect(drawer.getByText('Also flagged on the card')).toBeVisible()
+  await expect(drawer.getByText(/2 PoseAsset nodes read another export set's CSV/)).toBeVisible()
+  await expect(
+    drawer.getByText('Nothing here to run — 1 problem above needs fixing in Houdini.'),
+  ).toBeVisible()
+  await expect(drawer.getByText('Nothing to fix — every check already passes.')).toHaveCount(0)
+})
+
 /** Open the drawer (it opens on General) and get to the refresh confirm modal. */
 async function openRefresh(page: Page, seed: TauriMockSeed) {
   await page.addInitScript(installTauriMock, seed)

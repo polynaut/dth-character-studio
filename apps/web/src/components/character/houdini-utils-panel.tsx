@@ -59,7 +59,7 @@ import {
   projectsNeedingRepair,
   sameFolder,
 } from '#/lib/rom/houdini-defaults.ts'
-import { unrehomedTextures } from '#/lib/rom/houdini-validate.ts'
+import { problemsWithoutDrawerRow, unrehomedTextures } from '#/lib/rom/houdini-validate.ts'
 import type {
   CharacterWithProject,
   DimOwner,
@@ -915,6 +915,18 @@ export function HoudiniUtilsPanel({
     prefillTargets.length > 0,
   ].filter(Boolean).length
 
+  /** Problems the card counts that none of the three fixes owns — they keep
+   *  the footer from saying "every check already passes" about a project its
+   *  own card calls "Needs attention". */
+  const unfixableHere = useMemo(
+    () =>
+      targetScan.projects.reduce(
+        (n, p) => n + problemsWithoutDrawerRow(p, charFolder).length,
+        0,
+      ),
+    [targetScan, charFolder],
+  )
+
   /**
    * Remember what a real run just backed up, and whether it is still needed.
    *
@@ -1758,7 +1770,9 @@ export function HoudiniUtilsPanel({
                   targetScan.error || refreshTargets.length === 0
                   ? 'The checks could not run — see the error above.'
                   : fixesAvailable === 0
-                  ? 'Nothing to fix — every check already passes.'
+                  ? unfixableHere === 0
+                    ? 'Nothing to fix — every check already passes.'
+                    : `Nothing here to run — ${unfixableHere} problem${unfixableHere === 1 ? '' : 's'} above ${unfixableHere === 1 ? 'needs' : 'need'} fixing in Houdini.`
                   : `${fixesAvailable} of 3 checks need fixing`}
             </span>
             {/* First, because it can change WHICH parameters a project has: an

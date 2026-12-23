@@ -220,6 +220,45 @@ export function validateHoudiniProject(
   return finish(problems)
 }
 
+/**
+ * Does the Utils drawer's General tab have a ROW of its own for this problem?
+ *
+ * The card and the drawer read the same scan, but the drawer's rows are built
+ * per repair (project settings, references, blank parms, baker textures), not
+ * per problem — so a problem none of those repairs owns was counted on the card
+ * and invisible in the drawer, which then said "every check already passes"
+ * about a project the card called "Needs attention" (measured 2026-12-23, a
+ * two-network project whose PoseAsset nodes read another set's CSV).
+ *
+ * A `Record` over the whole code union on purpose: a NEW problem code does not
+ * compile until someone decides which side it is on.
+ */
+const HAS_DRAWER_ROW: Record<HoudiniProjectProblem['code'], boolean> = {
+  // The project card prints the scan error itself.
+  unreadable: true,
+  'job-unknown': true,
+  'job-differs': true,
+  'fps-differs': true,
+  'timeline-differs': true,
+  'broken-refs': true,
+  'hip-relative': true,
+  'blank-parms': true,
+  'missing-textures': true,
+  // No repair in the drawer rewires a PoseAsset CSV.
+  'csv-mismatch': false,
+}
+
+/** The card's problems the drawer's own rows do NOT show — what the General
+ *  tab has to print verbatim so the two can never disagree. */
+export function problemsWithoutDrawerRow(
+  project: MaterialScanProject | null | undefined,
+  charFolder: string,
+): Array<HoudiniProjectProblem> {
+  return validateHoudiniProject(project, charFolder).problems.filter(
+    (problem) => !HAS_DRAWER_ROW[problem.code],
+  )
+}
+
 /** The scan's own normalization (material_utils.py `_norm_path` + lowercase),
  *  re-applied defensively: stored entries predate any TS-side guarantees. */
 function normalizeScanPath(path: string): string {
