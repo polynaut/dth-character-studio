@@ -14,6 +14,15 @@ and the few settings that decide whether the figure bends correctly.
 | Every later update | The studio's [Send to Unreal](./06-into-houdini.md#send-to-unreal). It re-imports the meshes and their morph targets on top of what is there, wherever you moved the assets. |
 | Posing and animating | Unreal. The studio exports **no body poses**. The ROM is an animation only in name: it exists so Houdini can build the morphs and joint correctives from it. |
 
+**The `.dth` import needs one project setting, made by hand.** Unreal has to be
+told what to do with a `.dth`: under **Project Settings → Interchange**, the
+DazToHue translator is mapped to the two DazToHue pipelines
+(`DazToHueObjectPipeline` and `DazToHueImporterPipeline`). It is set once per
+project. Without it the import runs and creates nothing. A mapping that is
+stored only under the project's `Saved/Config` folder is not part of a
+versioned project, so a fresh checkout or a copied project does not have it;
+in `Config/DefaultEngine.ini` it travels with the project.
+
 A re-import does not run the first import's setup again. Blueprint, deformer,
 materials and curves stay as they are on the character.
 
@@ -48,6 +57,7 @@ Check these before changing a pose, a weight or a morph:
 
 | What you see | First check |
 | --- | --- |
+| Importing a `.dth` creates nothing | The Interchange mapping above: is the DazToHue translator mapped to the DazToHue pipelines in this project? |
 | An elbow, knee or shoulder that pinches or collapses | Is the Post Process Anim Blueprint set, and is it the one for this figure and skinning? On a DQS character, is `DG_DTH_DQS` set? |
 | It looks right in the level but wrong in an editor preview | Is the post-process blueprint running there? The Control Rig editor has its own **Enable** button for it. |
 | Face controls do nothing | The post-process blueprint is not running, or the character's animation curves are missing (Quick Start: *Adding the missing facial animation curves*). |
