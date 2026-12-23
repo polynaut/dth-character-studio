@@ -13,15 +13,18 @@ import {
 import * as api from '#/lib/rom/api.ts'
 import { characterSaveBlocker, saveBlockerMessage } from '#/lib/character-save-blockers.ts'
 import { dirOf, normalizePath, normalizePathLower } from '#/lib/path.ts'
+import { sameFolder } from '#/lib/rom/houdini-defaults.ts'
 import {
   exportRunController,
   exportRunOutcomes,
   liveExportRun,
 } from '#/lib/rom/export-run/controller.ts'
 import { isUnrealOnlyRun, launchExportRun, planExportRun } from '#/lib/rom/export-run/start.ts'
+import { GUIDE_URL, OVERVIEW_TOPIC, guidePages, searchGuide } from './guide.ts'
 import { exportRunningFor as exportRunOnScreen, openEditorFor, openEditorIn } from './open-editor.ts'
 
 import type { Character } from '@dth/rom'
+import type { HoudiniProjectProblem } from '#/lib/rom/houdini-validate.ts'
 
 // THE tool table of the studio's MCP server — the one place a tool's name,
 // description, input schema and behaviour are defined. `apps/desktop/src/mcp.rs`
@@ -231,6 +234,30 @@ async function generateReport(
 }
 
 // --- the tools -------------------------------------------------------------------
+
+/** Which `repair_houdini_project` action answers a finding — null for the
+ *  ones no repair owns (an unreadable project, a texture no library holds). */
+const REPAIR_FOR: Partial<Record<HoudiniProjectProblem['code'], string>> = {
+  'job-unknown': 'project-settings',
+  'job-differs': 'project-settings',
+  'fps-differs': 'project-settings',
+  'timeline-differs': 'project-settings',
+  'broken-refs': 'paths-portable',
+  'hip-relative': 'paths-portable',
+  'blank-parms': 'fill-network',
+  'foreign-imports': 'rewire',
+  'csv-mismatch': 'rewire',
+  'export-dir-differs': 'rewire',
+}
+
+/** The section of the hython report each repair action fills. */
+const REPORT_SECTION = {
+  'project-settings': 'defaults',
+  'paths-portable': 'repath',
+  'fill-network': 'prefill',
+  rewire: 'rewire',
+  'refresh-assets': 'refresh',
+} as const
 
 const TOOLS: Array<Tool> = [
   tool({
@@ -878,6 +905,217 @@ const TOOLS: Array<Tool> = [
         )
       }
       throw new Error('The run is between steps — ask again in a moment.')
+    },
+  }),
+
+  tool({
+    name: 'get_houdini_project_status',
+    title: 'Houdini project status',
+    description:
+      "What the studio's checks say about a character's linked Houdini projects (.hip / .hiplc) — the same findings the project card and the Utils drawer's General tab show: $JOB, timeline FPS and frame range, broken or non-portable references, blank DazToHue parameters, missing baker textures, and a network that reads or writes ANOTHER character's files (a project copied in from elsewhere). Each project comes with what the scan read out of it (its $JOB, the .dth files its import nodes load, its PoseAsset CSVs, its export directories) and, per problem, the repair_houdini_project action that fixes it. By default this only reads the stored scan and starts nothing: a project with `scanned: false` has never been scanned or was saved since. Pass rescan: true to scan those now — that runs hython (Houdini's Python) on this machine and takes tens of seconds per project.",
+    input: scope.extend({
+      rescan: z
+        .boolean()
+        .default(false)
+        .describe('Scan the projects the store has no current answer for (runs hython).'),
+    }),
+    annotations: { readOnlyHint: true },
+    run: async ({ project, character, rescan }) => {
+      const projectId = projectDir(project)
+      const { id, name } = await resolveCharacter(project, character)
+      const reports = await api.fetchHoudiniProjectReports({ data: { projectId, id, rescan } })
+      return {
+        character: { id, name },
+        characterFolder: reports.characterFolder,
+        dazExportRoot: reports.exportRoot,
+        finalExportDir: reports.finalExportDir,
+        projects: reports.projects.map(({ hipPath, scan, problems }) => ({
+          hipPath,
+          scanned: scan !== null,
+          // Unscanned is "unknown", never "healthy" — the card may stay quiet
+          // about it, an agent asked on purpose must not read it as a pass.
+          ok: scan === null ? null : problems.length === 0,
+          problems: problems.map((problem) => ({
+            ...problem,
+            repair: REPAIR_FOR[problem.code] ?? null,
+          })),
+          ...(scan?.ok
+            ? {
+                job: scan.job,
+                fps: scan.fps,
+                timeline: scan.timeline,
+                imports: scan.imports,
+                poseAssets: scan.poseAssets,
+                exportDirs: scan.exportDirs,
+                exportSets: scan.exportSets,
+                materialNodes: scan.nodes.length,
+              }
+            : {}),
+        })),
+      }
+    },
+  }),
+
+  tool({
+    name: 'repair_houdini_project',
+    title: 'Repair a Houdini project',
+    description:
+      "Run one of the Utils drawer's General-tab repairs on ONE linked Houdini project. It opens the .hip in hython (tens of seconds) and — unless it is a dry run — SAVES it, after writing a backup beside it (`backupPath` in the result). dryRun defaults to TRUE: the result then lists exactly what a real run would write and nothing is changed; pass dryRun: false to write. Close the project in Houdini first — a save from an open session afterwards would overwrite the repair. Actions: project-settings = set $JOB to the character folder, the timeline to 30 fps and the frame range to the imported Alembic's. paths-portable = store references relative to $HIP / $JOB / the Daz library and rebuild broken DazToHue import paths. fill-network = fill BLANK DazToHue parameters (never overwrites a set one). rewire = for a project copied from another character: point its import nodes at THIS character's Daz export, its PoseAsset CSV and export directory at this character, and translate shape names an older export spelled differently (overwrites set parameters — that is its purpose). refresh-assets = run DazToHue's own Refresh Assets shelf tool, updating the project's embedded DazToHue assets to the installed release (its dry run still executes the tool, it only skips the save). paths-portable, fill-network and rewire need the project's $JOB to be right first and a current scan (get_houdini_project_status with rescan: true); run project-settings before them when $JOB is flagged.",
+    input: scope.extend({
+      hipPath: z
+        .string()
+        .min(1)
+        .describe('The linked Houdini project to repair — a hipPath from get_houdini_project_status.'),
+      action: z.enum(['project-settings', 'paths-portable', 'fill-network', 'rewire', 'refresh-assets']),
+      dryRun: z
+        .boolean()
+        .default(true)
+        .describe('true (default) = report what would change, write nothing. false = write.'),
+      scenePath: z
+        .string()
+        .optional()
+        .describe(
+          'rewire only: the linked Daz scene (.duf) whose export the import nodes are pointed at. Omit for the primary scene.',
+        ),
+      namesFrom: z
+        .string()
+        .optional()
+        .describe(
+          'rewire only: the .dth file of the OLDER export the project was built on, to translate stored shape names from — needed only when the imports were already repointed by hand.',
+        ),
+    }),
+    annotations: { destructiveHint: true },
+    run: async ({ project, character, hipPath, action, dryRun, scenePath, namesFrom }, context) => {
+      const projectId = projectDir(project)
+      const definition = await resolveCharacter(project, character)
+      const { id } = definition
+      const wanted = normalizePathLower(hipPath)
+      const found = definition.houdiniProjects.find((hip) => normalizePathLower(hip) === wanted)
+      if (!found) {
+        throw new Error(
+          `That Houdini project is not linked to “${definition.name}”: ${hipPath}. Linked: ${definition.houdiniProjects.join(', ') || 'none'}`,
+        )
+      }
+      // The definition's own spelling — the scan store and the hython report key on it.
+      const linked: string = found
+      if (action !== 'rewire' && (scenePath !== undefined || namesFrom !== undefined)) {
+        throw new Error('scenePath and namesFrom only apply to the rewire action.')
+      }
+      if (scenePath !== undefined) {
+        const scene = normalizePathLower(scenePath)
+        const scenes = [definition.scenePath, ...definition.extraScenes].filter((s) => s.trim())
+        if (!scenes.some((s) => normalizePathLower(s) === scene)) {
+          throw new Error(
+            `That scene is not linked to “${definition.name}”: ${scenePath}. Linked: ${scenes.join(', ') || 'none'}`,
+          )
+        }
+      }
+      // A run started while an export drives the same files would race it.
+      if (!dryRun && exportRunningFor(projectId, id)) {
+        throw new Error('A DTH Export run is live for this character — wait for it or stop_export first.')
+      }
+
+      const reports = await api.fetchHoudiniProjectReports({ data: { projectId, id } })
+      const jobDir = reports.characterFolder
+      const target = [{ hipPath: linked, jobDir }]
+      // The gate the drawer puts on these three buttons. The written values
+      // are anchored on $JOB, so a wrong one stores paths that resolve into
+      // another folder while looking right in the parameter field — and only
+      // a CURRENT scan can say what $JOB is.
+      if (action === 'paths-portable' || action === 'fill-network' || action === 'rewire') {
+        const scan = reports.projects.find((p) => normalizePathLower(p.hipPath) === wanted)?.scan
+        if (!scan) {
+          throw new Error(
+            `No current scan of this project — run get_houdini_project_status with rescan: true first (${action} is gated on what the scan says $JOB is).`,
+          )
+        }
+        if (!scan.ok) throw new Error(`The project could not be read: ${scan.error}`)
+        if (scan.job.trim() === '' || !sameFolder(scan.job, jobDir)) {
+          throw new Error(
+            `$JOB is ${scan.job.trim() ? `“${scan.job}”` : 'not set'}, not the character folder (${jobDir}) — run the project-settings action first, then rescan.`,
+          )
+        }
+      }
+
+      const report = await runRepair()
+      if (!dryRun) context.invalidate()
+      return {
+        action,
+        hipPath: linked,
+        dryRun,
+        ok: report.ok,
+        error: report.error,
+        results: report[REPORT_SECTION[action]],
+        ...(dryRun
+          ? { next: 'Nothing was written. Call again with dryRun: false to apply exactly this.' }
+          : {
+              next: 'The stored scan is now out of date — get_houdini_project_status with rescan: true shows the result.',
+            }),
+      }
+
+      function runRepair() {
+        switch (action) {
+          case 'project-settings':
+            return api.repairHoudiniDefaults({ data: { targets: target, dryRun } })
+          case 'paths-portable':
+            return api.repathHoudiniReferences({
+              data: { targets: target, projectId, characterId: id, dryRun },
+            })
+          case 'fill-network':
+            return api.prefillHoudiniNetwork({ data: { projectId, id, hipPaths: [linked], dryRun } })
+          case 'rewire':
+            return api.rewireHoudiniNetwork({
+              data: { projectId, id, hipPaths: [linked], scenePath, namesFrom, dryRun },
+            })
+          case 'refresh-assets':
+            return api.runHoudiniAssetRefresh({ data: { hipPaths: [linked], dryRun } })
+        }
+      }
+    },
+  }),
+
+  tool({
+    name: 'dth_guide',
+    title: 'DazToHue & studio guide',
+    description:
+      'Reference knowledge about the DazToHue (DTH) pipeline — Daz Studio → Houdini → Unreal Engine — and about DTH Character Studio: what a ROM (range of motion) is and how its sections (RET, JCM, FAC, EXP, GEN, PHY, FBM, MISC) work, Genesis 3/8/8.1/9 characters, Golden Palace / Dicktator, custom morph poses, outfits and extra Daz scenes, the DTH Export run, the PoseAsset CSV, Houdini project checks and repairs, copying material / skeleton / occlusion setups, product scanning, setup of the DTH release and the Exporter Plugin. Read the `overview` topic before your first task here: it explains the vocabulary and maps goals to tools. No arguments = the list of topics; `topic` = that page in full (the user guide, Markdown); `search` = the sections mentioning every word of the query.',
+    input: z.object({
+      topic: z.string().optional().describe('A topic from the list, e.g. “overview” or “dth-export”.'),
+      search: z.string().optional().describe('Words to find, e.g. “golden palace” or “$JOB”.'),
+    }),
+    annotations: { readOnlyHint: true },
+    run: async ({ topic, search }) => {
+      const pages = await guidePages()
+      const topics = pages.map((page) => ({ topic: page.topic, title: page.title }))
+      if (topic !== undefined && topic.trim() !== '') {
+        const wanted = topic.trim().toLowerCase().replace(/\.md$/, '').replace(/^\d+-/, '')
+        const page = pages.find((candidate) => candidate.topic === wanted)
+        if (!page) {
+          throw new Error(
+            `No guide topic “${topic}”. Topics: ${topics.map((t) => t.topic).join(', ')}`,
+          )
+        }
+        return {
+          topic: page.topic,
+          title: page.title,
+          note: `Links like ./dth-export.md are other topics of this tool. Images are not included — the illustrated guide is at ${GUIDE_URL}`,
+          text: page.text,
+        }
+      }
+      if (search !== undefined && search.trim() !== '') {
+        const { hits, more } = searchGuide(pages, search)
+        return {
+          search,
+          hits,
+          ...(more > 0 ? { more: `${more} more sections match — narrow the search.` } : {}),
+          ...(hits.length === 0 ? { topics } : {}),
+        }
+      }
+      return {
+        start: `Read the “${OVERVIEW_TOPIC}” topic first.`,
+        topics,
+        illustratedGuide: GUIDE_URL,
+      }
     },
   }),
 

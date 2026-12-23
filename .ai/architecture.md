@@ -436,6 +436,37 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
   and a hand-written "Runner finished" job file. NOT run: a real Daz batch, the
   Houdini queue, the Unreal send, and interrupt on a worked batch through
   these tools (unit + smoke only).
+- **The Houdini tools are the Utils drawer's General tab as data.**
+  `get_houdini_project_status` reads `fetchHoudiniProjectReports` (the scan
+  store + `validateHoudiniProject`, the card's own verdict — but it THROWS
+  where the card's reader swallows, and reports an unscanned project as
+  `ok: null`, never healthy). `repair_houdini_project` calls the drawer's api
+  functions for ONE linked `.hip`; `dryRun` defaults to TRUE (the drawer's two
+  buttons, with the safe one as the default). The `$JOB` gate on
+  paths-portable / fill-network / rewire lives in the drawer's `useMemo`s, not
+  in the api — the tool re-states it (`sameFolder` on a CURRENT scan), because
+  for fill-network nothing below it refuses. A change to those gates in
+  `houdini-utils-panel.tsx` has to be made in `tools.ts` too. Live run
+  2026-12-23 (isolated `tauri dev`, a COPY of a real two-network project in a
+  throwaway folder, Houdini 22.0.508): rescan, the three refusals, the dry runs
+  of all but refresh-assets, and real writes of project-settings and rewire —
+  the project scanned clean afterwards. NOT run: refresh-assets, a rewire that
+  repoints imports or translates names, `scenePath` / `namesFrom`, a write
+  during a live export.
+- **Knowledge travels two ways.** `INSTRUCTIONS` in `mcp.rs` is what a client
+  shows its model before any call — and what a client that loads tools on
+  demand decides on — so it lists the TOPICS the server is for and stays under
+  2 KB (a test pins both). The content is behind `dth_guide`
+  (`lib/mcp/guide.ts`): `agent-overview.md` plus the public `docs/guide` pages,
+  imported lazily, never copied. Only `docs/guide` — nothing from `.ai/` or
+  any private doc may be served, it leaves the machine in a model's context.
+  `tools.test.ts` fails when the overview names a tool or topic that does not
+  exist, or omits a tool — a new tool needs its line there. Observed once
+  (2026-12-23): a fresh Claude Code session with only this server connected,
+  asked "ich möchte gerne eine figur einbauen", loaded the tools, called
+  `studio_info` → `dth_guide` overview → `list_characters` and asked for name,
+  generation, gender and scene. One run in an otherwise empty folder — not a
+  measurement of how it competes with other context.
 - Every window invokes `mcp_bridge_ready` + `mcp_configure` at startup, so the
   smoke fake (`apps/web/smoke/tauri-mock.ts`) must keep answering all four
   commands or every spec asserting `unhandled == []` fails.

@@ -206,6 +206,11 @@ locks out every client set up with the old one.
   the same run the **DTH Export** panel starts, shown on the character's page
   like any other. The project has to be open in the studio, the character
   saved, and nothing is sent to Unreal unless the agent names the project.
+- An agent can read what the **Utils** checks say about a Houdini project and
+  run their repairs. A repair is a dry run unless the agent's call says to
+  write, and a written one leaves the same backup beside the project.
+- The server also hands an agent this guide, so it can look up how DazToHue
+  and the studio work instead of guessing.
 - Agents cannot delete a project.
 
 Changes here apply at once — they don't wait for **Save**.

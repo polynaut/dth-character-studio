@@ -26,6 +26,7 @@ import type { HoudiniScanStore } from '../houdini-project-cache.ts'
 import { DTH_FPS } from '../houdini-defaults.ts'
 import { markHoudiniScanning } from '../houdini-scan-progress.ts'
 import { validateHoudiniProject } from '../houdini-validate.ts'
+import type { HoudiniProjectProblem } from '../houdini-validate.ts'
 import { charsRoot, locateCharacter, resolveProject } from './core'
 import type { Character } from '@dth/rom'
 import { materialUtilReportSchema } from './native-types.ts'
@@ -784,6 +785,75 @@ export async function fetchHoudiniProjectStatus({
   } catch {
     return []
   }
+}
+
+/** One linked project as the checks see it: the scan it was judged on and
+ *  everything {@link validateHoudiniProject} found. */
+export interface HoudiniProjectReport {
+  hipPath: string
+  /** null = no CURRENT scan stored (never scanned, or saved since). */
+  scan: MaterialScanProject | null
+  /** Empty for an unscanned project too — absence of data is not a fault. */
+  problems: Array<HoudiniProjectProblem>
+}
+
+/** A character's linked projects with the folders they are judged against. */
+export interface HoudiniProjectReports {
+  /** The character folder — what every project's `$JOB` has to be. */
+  characterFolder: string
+  /** Where this character's Daz exports live (what the imports must read). */
+  exportRoot: string
+  /** Where Houdini's own export goes (what the export nodes must write). */
+  finalExportDir: string
+  projects: Array<HoudiniProjectReport>
+}
+
+const projectReportsInput = characterScopeInput.extend({
+  /** true = scan whatever the store has no current answer for (hython). */
+  rescan: z.boolean().default(false),
+})
+
+/**
+ * Every linked project with its scan and its findings — the Utils drawer's
+ * view as DATA, for a caller that is not the drawer (the MCP tools).
+ *
+ * {@link fetchHoudiniProjectStatus} answers the card ("healthy or not, one
+ * tooltip line") and swallows every failure, because a card must never toast.
+ * This one is asked for on purpose, so it THROWS — a caller that asked "what is
+ * wrong with this project" must not read "nothing" off a missing Houdini.
+ *
+ * Covers projects linked from OUTSIDE the character folder as well, like the
+ * drawer does: the background sweep skips those, but a scan one was given
+ * (here with `rescan`, or by the drawer) is stored and served.
+ */
+export async function fetchHoudiniProjectReports({
+  data,
+}: {
+  data: unknown
+}): Promise<HoudiniProjectReports> {
+  const { projectId, id, rescan } = projectReportsInput.parse(data)
+  if (!isTauri()) {
+    throw new Error('Reading Houdini project scans needs the desktop app.')
+  }
+  const { character, charFolder, finalExportAbs } = await prefillContext({ projectId, id })
+  const roots = { exportRoot: character.exportPath, finalExportDir: finalExportAbs }
+  if (rescan && character.houdiniProjects.length > 0) {
+    // Through the one scan entry point: current projects are served from the
+    // cache without starting hython, and every result lands in the store.
+    await scanHoudiniMaterials({
+      data: { hipPaths: character.houdiniProjects, projectId, characterId: id },
+    })
+  }
+  const stored = await readScanStore(await scanStorePath(projectId, id))
+  const exportRoot = await scanExportRoot(projectId, id)
+  const tooling = await installedHdaKey()
+  const projects = await Promise.all(
+    character.houdiniProjects.map(async (hipPath) => {
+      const scan = freshScan(stored, hipPath, await scanKey(hipPath, exportRoot, tooling))
+      return { hipPath, scan, problems: validateHoudiniProject(scan, charFolder, roots).problems }
+    }),
+  )
+  return { characterFolder: charFolder, ...roots, projects }
 }
 
 /**
