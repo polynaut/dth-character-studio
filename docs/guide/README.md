@@ -35,6 +35,8 @@ None of these are needed to generate a ROM:
   setup between Houdini projects.
 - [Project checks and repairs](./houdini-project-checks.md) — a project's `$JOB`,
   timeline, paths and blank DazToHue parameters, checked and put right.
+- [The figure in Unreal](./unreal-figure.md) — who does the first import, and the
+  two settings that decide whether the character bends correctly.
 - [The Tools page](./tools.md) — **Scan & index**, installing your own Daz &
   Houdini content, deduplicating downloads, refreshing generated files.
 - [Attachments](./attachments.md) — reusable Daz scenes and Houdini templates.

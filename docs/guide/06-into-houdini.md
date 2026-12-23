@@ -190,7 +190,8 @@ export just wrote. It does **not** re-run the DazToHue import pipeline, so
 materials, curves and the anim blueprint stay as that character's first import
 built them.
 
-For the Unreal side itself, continue with the
+[The figure in Unreal](./unreal-figure.md) has the short version of what the
+character needs there. For the Unreal side itself, continue with the
 [DazToHue](https://docs.google.com/document/d/1LYXl90FCXPX5KVpru4_T_hCY_XLr9vinR_9zYENPHUw/edit?tab=t.0)
 documentation.
 

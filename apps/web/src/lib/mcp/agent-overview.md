@@ -77,3 +77,5 @@ alignment is the point of the app.
 - `$JOB`, timeline, paths, blank parameters, a project copied from another
   character → `houdini-project-checks`
 - copying material / skeleton / occlusion setups between projects → `houdini-utils`
+- the character in Unreal: first import, a joint that pinches, JCMs or DQS not
+  working, post-process anim blueprint, mesh deformer → `unreal-figure`
