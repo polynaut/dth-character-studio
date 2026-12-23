@@ -15,7 +15,15 @@ pub(crate) fn ensure_crypto_provider() {
     static INIT: OnceLock<()> = OnceLock::new();
     INIT.get_or_init(|| {
         // Err just means another provider was already installed — fine either way.
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        //
+        // rustls 0.23.48 deprecated the ring provider ("no support for
+        // post-quantum algorithms") to steer callers to aws-lc-rs. ring stays on
+        // purpose: it is the provider the updater's stack already builds, and
+        // aws-lc-rs would add a C build (cmake/NASM) for the one host this
+        // client talks to, api.github.com (Cargo.toml, at the rustls dep).
+        // `allow`, not `expect`: the lock may still hold a pre-deprecation rustls.
+        #[allow(deprecated)]
+        let _ =rustls::crypto::ring::default_provider().install_default();
     });
 }
 
