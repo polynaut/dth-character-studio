@@ -146,6 +146,19 @@ export async function pickHipPath(title: string, defaultPath?: string): Promise<
   return notePick(typeof selected === 'string' ? selected : '')
 }
 
+/** Native picker for a DazToHue export descriptor (`.dth`). '' on cancel. */
+export async function pickDthPath(title: string, defaultPath?: string): Promise<string> {
+  if (!isTauri()) return ''
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    title,
+    defaultPath,
+    filters: [{ name: 'DazToHue export', extensions: ['dth'] }],
+  })
+  return notePick(typeof selected === 'string' ? selected : '')
+}
+
 /**
  * Native folder picker via the Tauri dialog plugin. Returns the picked absolute
  * path, or '' if the user cancelled. `defaultPath` opens the dialog there.

@@ -1211,6 +1211,11 @@ const rewireInput = z.object({
   /** The scene whose Daz export a foreign import is pointed at. Omitted = the
    *  primary scene. */
   scenePath: z.string().optional(),
+  /** An OLDER export's `.dth` to translate stored shape names from — for a
+   *  project whose imports were already repointed by hand, where nothing in
+   *  the file names the old export any more. A rewired import needs none: its
+   *  own previous `.dth` is the source. */
+  namesFrom: z.string().optional(),
   dryRun: z.boolean(),
 })
 
@@ -1224,6 +1229,11 @@ const rewireInput = z.object({
  * export directory may point anywhere. `op_rewire` (material_utils.py) rewrites
  * exactly those three, only where they DIFFER from the character, and reports
  * every write with old and new.
+ *
+ * It also translates the shape NAMES a rewired network stores as text
+ * (predelete lists, shape groups): the exporter renamed its shapes between
+ * generations, so a network built on an old export names shapes the new one
+ * does not contain (`_shape_name_map`, matched through the Daz asset label).
  *
  * Unlike {@link prefillHoudiniNetwork} this overwrites SET parms. That is the
  * point — and why it is a separate action with its own confirmation.
@@ -1249,6 +1259,7 @@ export async function rewireHoudiniNetwork({
     jobDir: charFolder,
     exportRoot: character.exportPath,
     finalExportDir: finalExportAbs,
+    namesFrom: input.namesFrom?.trim() ?? '',
     values: buildHoudiniPrefill(character, {
       hipRefPrefix: relative ? hipRefPrefixFor([hipPath], charFolder, character.exportPath) : '',
       scenesRootAbs,

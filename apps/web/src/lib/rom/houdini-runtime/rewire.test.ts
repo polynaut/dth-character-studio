@@ -112,7 +112,14 @@ interface RewireRun {
 
 function rewire(
   nodes: ReadonlyArray<FakeNode>,
-  options: { dryRun?: boolean; job?: string; existing?: Array<string> } = {},
+  options: {
+    dryRun?: boolean
+    job?: string
+    existing?: Array<string>
+    /** `.dth` contents by path — what the faked `open` serves. */
+    dth?: Record<string, unknown>
+    namesFrom?: string
+  } = {},
 ): RewireRun {
   const dir = mkdtempSync(join(tmpdir(), 'dth-rewire-'))
   const mu = readFileSync(MATERIAL_UTILS, 'utf8')
@@ -133,6 +140,10 @@ function rewire(
       pyFunction(mu, '_norm_abs'),
       pyFunction(mu, '_under'),
       pyFunction(mu, '_expand'),
+      pyFunction(mu, '_dth_names_by_label'),
+      pyFunction(mu, '_shape_name_map'),
+      pyFunction(mu, '_translate_shape_names'),
+      pyFunction(mu, '_network_nodes_of'),
       pyFunction(mu, 'op_rewire'),
     ].join('\n\n\n'),
     'utf8',
@@ -144,6 +155,7 @@ function rewire(
       hip: HIP,
       job: options.job ?? JOB,
       existing: options.existing ?? [`${HIP}/daz-export/primary/Matt.dth`],
+      dth: options.dth ?? {},
       request: {
         dryRun: Boolean(options.dryRun),
         targets: [
@@ -153,6 +165,7 @@ function rewire(
             exportRoot: `${HIP}/daz-export`,
             finalExportDir: `${JOB}/export`,
             values: VALUES,
+            namesFrom: options.namesFrom ?? '',
           },
         ],
       },
@@ -161,7 +174,7 @@ function rewire(
   )
   writeFileSync(
     driverPath,
-    `import io, json, os, sys
+    `import io, json, os, re, sys
 
 with io.open(sys.argv[2], "r", encoding="utf-8") as handle:
     data = json.load(handle)
@@ -169,6 +182,16 @@ ENV = {"HIP": data["hip"], "JOB": data["job"]}
 EXISTING = set(p.replace("\\\\", "/").lower() for p in data["existing"])
 os.path.exists = lambda p: p.replace("\\\\", "/").lower() in EXISTING
 STATE = {"saved": False}
+DTH = dict((k.lower(), v) for k, v in data["dth"].items())
+
+
+def open(path, *args, **kwargs):
+    # The .dth files of the fake scene: served from the test's own table, and
+    # missing ones fail exactly like a missing file.
+    key = path.replace("\\\\", "/").lower()
+    if key not in DTH:
+        raise IOError(path)
+    return io.StringIO(json.dumps(DTH[key]))
 
 
 def expand(value):
@@ -192,6 +215,9 @@ class Parm(object):
 
     def set(self, value):
         self._node._spec["parms"][self._name] = value
+
+    def name(self):
+        return self._name
 
 
 class Type(object):
@@ -299,6 +325,19 @@ def _backup(path):
     return path + ".bak"
 
 
+def _text_parms(node):
+    # FAKED: the real one asks each parm's template whether it is a plain
+    # string (not a file reference, not expression-driven). Here every parm
+    # that is not one of the path parms counts.
+    out = []
+    for name, value in sorted(node._spec["parms"].items()):
+        if name.endswith("_file") or name.endswith("_path") or name == "export_directory":
+            continue
+        if value:
+            out.append((Parm(node, name), value))
+    return out
+
+
 def fire_import_callback(node):
     # What the HDA's own routine is KNOWN to do (measured off its script): fill
     # the siblings from the .dth, and overwrite the character name with the
@@ -329,6 +368,115 @@ sys.stdout.write(
     execFileSync(python, [driverPath, rulePath, inputPath], { encoding: 'utf8' }),
   ) as RewireRun
 }
+
+/** The two exports of the measured pair: the old one names shapes by label
+ *  with the spaces removed, the new one by Daz asset name. */
+const material = (name: string, label: string) => ({ 'Asset Name': name, 'Asset Label': label })
+const OLD_DTH = {
+  Materials: [
+    material('WorkerUniformOverall', 'Worker Uniform Overall'),
+    material('WorkerUniformOverall', 'Worker Uniform Overall'),
+    material('ButtonL(2)', 'Button L (2)'),
+    material('DicktatorG9', 'DicktatorG9'),
+    material('DicktatorG9Shell', 'DicktatorG9_Shell'),
+    material('Puller', 'Puller'),
+    material('OnlyInOld', 'Gone'),
+  ],
+}
+const NEW_DTH = {
+  Materials: [
+    material('Overall_9751', 'Worker Uniform Overall'),
+    material('Button_L_1', 'Button L (2)'),
+    material('G9Dicktator_8666', 'DicktatorG9'),
+    material('DicktatorG9_Shell', 'DicktatorG9_Shell'),
+    material('Puller', 'Puller'),
+  ],
+}
+const DTH_FILES = {
+  [`${FOREIGN}.dth`]: OLD_DTH,
+  [`${HIP}/daz-export/primary/Matt.dth`]: NEW_DTH,
+}
+const PREDELETE =
+  '@path=/DicktatorG9Shell.Shape/DicktatorG9Shell.Shape Eye_Left @path=/DicktatorG9.Shape/DicktatorG9.Shape ' +
+  '@path=/ButtonL(2).Shape/ButtonL(2).Shape @path=/Puller.Shape/Puller.Shape @name=OnlyInOld.Shape'
+const PREDELETE_NEW =
+  '@path=/DicktatorG9_Shell.Shape/DicktatorG9_Shell.Shape Eye_Left @path=/G9Dicktator_8666.Shape/G9Dicktator_8666.Shape ' +
+  '@path=/Button_L_1.Shape/Button_L_1.Shape @path=/Puller.Shape/Puller.Shape @name=OnlyInOld.Shape'
+
+/** {@link copiedProject} with shape names stored as text in the second network. */
+function withShapeNames(nodes: Array<FakeNode>): Array<FakeNode> {
+  return [
+    ...nodes.map((n) =>
+      n.path === '/obj/DazToHue/DazToHueImport1'
+        ? { ...n, parms: { ...n.parms, import_alembic_predelete_geometry: PREDELETE } }
+        : n,
+    ),
+    {
+      path: '/obj/DazToHue/DazToHueSkin1',
+      type: 'daztohueskin',
+      inputs: ['/obj/DazToHue/DazToHueImport1'],
+      parms: {
+        skin_skinned_shape_group1: '@name=ButtonL(2).Shape @name=WorkerUniformOverall.Shape',
+        // A texture-like name that merely STARTS with a shape name stays.
+        note: 'DicktatorG9_DK_TM and WorkerUniformOverallExtra',
+      },
+    },
+  ]
+}
+
+describe.skipIf(!python)('op_rewire — shape names the old export spelled differently', () => {
+  it("translates them in the rewired network's text parms, through the asset label", () => {
+    const run = rewire(withShapeNames(copiedProject()), { dth: DTH_FILES })
+    expect(run.result.error).toBe('')
+    expect(run.result.ok).toBe(true)
+    expect(run.parms['/obj/DazToHue/DazToHueImport1'].import_alembic_predelete_geometry).toBe(PREDELETE_NEW)
+    expect(run.parms['/obj/DazToHue/DazToHueSkin1'].skin_skinned_shape_group1).toBe(
+      '@name=Button_L_1.Shape @name=Overall_9751.Shape',
+    )
+    // Whole names only.
+    expect(run.parms['/obj/DazToHue/DazToHueSkin1'].note).toBe(
+      'DicktatorG9_DK_TM and WorkerUniformOverallExtra',
+    )
+    // The export-set name is never a shape list.
+    expect(run.parms['/obj/DazToHue/DazToHueImport1'].import_character_name).toBe('MattNaked')
+    // Reported as the names replaced, not the whole parm text.
+    expect(run.result.rewired).toContainEqual({
+      label: '/obj/DazToHue/DazToHueSkin1 skin_skinned_shape_group1',
+      from: 'ButtonL(2), WorkerUniformOverall',
+      to: 'Button_L_1, Overall_9751',
+    })
+  })
+
+  it('a dry run lists the same translations and writes none', () => {
+    const run = rewire(withShapeNames(copiedProject()), { dth: DTH_FILES, dryRun: true })
+    expect(run.result.rewired.filter((r) => r.label.includes('predelete') || r.label.includes('shape_group'))).toHaveLength(2)
+    expect(run.parms['/obj/DazToHue/DazToHueImport1'].import_alembic_predelete_geometry).toBe(PREDELETE)
+    expect(run.saved).toBe(false)
+  })
+
+  it('a project already repointed by hand takes the old names from a picked .dth', () => {
+    // The measured follow-up: the imports already read this character's
+    // export, so nothing in the file names the old one any more.
+    const first = rewire(copiedProject(), { dth: {} })
+    const repointed = withShapeNames(
+      copiedProject().map((n) => ({ ...n, parms: first.parms[n.path] })),
+    )
+    const idle = rewire(repointed, { dth: DTH_FILES })
+    expect(idle.result.rewired).toEqual([])
+
+    const run = rewire(repointed, { dth: DTH_FILES, namesFrom: `${FOREIGN}.dth` })
+    expect(run.result.ok).toBe(true)
+    expect(run.parms['/obj/DazToHue/DazToHueImport1'].import_alembic_predelete_geometry).toBe(PREDELETE_NEW)
+    expect(run.result.rewired).toHaveLength(2)
+    expect(run.saved).toBe(true)
+  })
+
+  it('an unreadable old .dth translates nothing and fails nothing', () => {
+    const run = rewire(withShapeNames(copiedProject()), { dth: {} })
+    expect(run.result.ok).toBe(true)
+    expect(run.parms['/obj/DazToHue/DazToHueImport1'].import_alembic_predelete_geometry).toBe(PREDELETE)
+  })
+})
 
 describe.skipIf(!python)('op_rewire — a project copied in from another one', () => {
   it('rewires BOTH networks: imports, PoseAsset CSVs and the stray export directory', () => {

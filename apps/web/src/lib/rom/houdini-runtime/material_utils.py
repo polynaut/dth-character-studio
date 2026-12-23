@@ -2516,6 +2516,142 @@ def _expand(value):
         return ""
 
 
+def _dth_names_by_label(dth_path):
+    """`{asset label: asset name}` off a `.dth`'s material list — only labels
+    that name exactly ONE asset. {} when the file cannot be read.
+
+    The label is what the user sees in Daz ("Worker Uniform Overall") and does
+    not depend on the exporter; the asset NAME is what the exporter writes into
+    the FBX/Alembic as the shape name, and that changed between exporter
+    generations (see `_shape_name_map`).
+    """
+    try:
+        with open(dth_path, "r", encoding="utf-8-sig") as handle:
+            data = json.load(handle)
+    except Exception:
+        return {}
+    seen = {}
+    for material in data.get("Materials") or []:
+        try:
+            label = str(material.get("Asset Label") or "").strip()
+            name = str(material.get("Asset Name") or "").strip()
+        except Exception:
+            continue
+        if label and name:
+            seen.setdefault(label, set()).add(name)
+    return dict((label, list(names)[0]) for label, names in seen.items() if len(names) == 1)
+
+
+def _shape_name_map(old_dth, new_dth):
+    """`{old shape name: new shape name}` between two exports of one character,
+    matched through the asset LABEL — only names that actually differ.
+
+    Measured 2026-12-23 on a real pair: an export from February (the `.dth`
+    says "DTH Version 1") names every shape by its label with the spaces
+    removed — `WorkerUniformOverall.Shape`, `ButtonL(2).Shape`,
+    `DicktatorG9Shell.Shape` — and the current exporter (2.1.4) by the Daz
+    asset name — `Overall_9751.Shape`, `Button_L_1.Shape`,
+    `DicktatorG9_Shell.Shape` (counted in both FBX files). A network built on
+    the old export stores those names as TEXT (the import node's predelete
+    lists, the skin node's shape groups), so pointing it at a new export left
+    every one of them matching nothing: the "naked" network kept its overall.
+
+    A label on only one side, or one that names two assets on either side, is
+    left out — a guess here rewrites a group to the wrong shape.
+    """
+    old = _dth_names_by_label(old_dth)
+    new = _dth_names_by_label(new_dth)
+    mapping = {}
+    for label, old_name in old.items():
+        new_name = new.get(label)
+        if new_name and new_name != old_name:
+            mapping[old_name] = new_name
+    # Two old names must never land on one string ambiguously — and an old name
+    # that is ALSO a new name of something else would be rewritten twice.
+    for name in list(mapping):
+        if name in mapping.values():
+            del mapping[name]
+    return mapping
+
+
+def _translate_shape_names(text, mapping):
+    """`(new text, [(old, new), …])` — every WHOLE-NAME occurrence replaced.
+
+    Whole name: not touching a letter, digit or underscore on either side, so
+    `DicktatorG9` inside `DicktatorG9Shell` or `DicktatorG9_DK_TM.jpg` is left
+    alone. One pass over the text with every name at once, longest first — a
+    replacement can then never be rewritten by a later one.
+    """
+    if not text or not mapping:
+        return text, []
+    names = sorted(mapping, key=len, reverse=True)
+    pattern = re.compile(
+        "(?<![A-Za-z0-9_])(" + "|".join(re.escape(n) for n in names) + ")(?![A-Za-z0-9_])"
+    )
+    hits = []
+
+    def swap(match):
+        old = match.group(1)
+        if (old, mapping[old]) not in hits:
+            hits.append((old, mapping[old]))
+        return mapping[old]
+
+    return pattern.sub(swap, text), hits
+
+
+def _text_parms(node):
+    """Every plain-text string parm on a node, with its raw value — the parms a
+    shape name can be written in. File references are left out (a path is not
+    a shape list), and so is anything driven by an expression."""
+    out = []
+    try:
+        parms = node.parms()
+    except Exception:
+        return out
+    for parm in parms:
+        try:
+            template = parm.parmTemplate()
+            if not isinstance(template, hou.StringParmTemplate):
+                continue
+            if template.stringType() == hou.stringParmType.FileReference:
+                continue
+            if parm.expression():
+                continue
+        except hou.OperationFailed:
+            pass
+        except Exception:
+            continue
+        try:
+            raw = parm.unexpandedString()
+        except Exception:
+            continue
+        if raw:
+            out.append((parm, raw))
+    return out
+
+
+def _network_nodes_of(import_node):
+    """The import node and every DazToHue node whose OWN import it is."""
+    found = [import_node]
+    try:
+        own_path = import_node.path()
+    except Exception:
+        return found
+    for node in hou.node("/").allSubChildren():
+        try:
+            if "daztohue" not in node.type().name().lower() or node.path() == own_path:
+                continue
+        except Exception:
+            continue
+        owner = _own_import_node(node)
+        try:
+            if owner is not None and owner.path() == own_path:
+                found.append(node)
+        except Exception:
+            continue
+    return found
+
+
 #: The DazToHueImport path parms a rewire writes, with the request key of each.
 REWIRE_IMPORT_PARMS = (
     ("import_character_dtu_file", "dth"),
@@ -2529,7 +2665,7 @@ def op_rewire(request):
     """Point a project's networks at THIS character's Daz export and export
     folder — the repair for a project brought in from somewhere else.
 
-    Three writes, each only where the scene DIFFERS from the character:
+    Four writes, each only where the scene DIFFERS from the character:
 
     1. An import node whose `.dth` resolves OUTSIDE the character's Daz-export
        root reads another project's export. Its four path parms are set to the
@@ -2541,6 +2677,15 @@ def op_rewire(request):
        of the export it now reads.
     3. An export node whose directory is not the character's export folder is
        set to it.
+
+    4. Shape NAMES stored as text in a rewired network are translated from
+       the old export's naming to the new one's (`_shape_name_map`) — the
+       exporter renamed its shapes between generations, and a predelete list
+       naming `WorkerUniformOverall.Shape` matches nothing in an export that
+       calls it `Overall_9751.Shape`. The old names come from the `.dth` the
+       import read BEFORE this run, or — for a project whose imports were
+       already repointed by hand — from `namesFrom`, an older `.dth` the user
+       picks. Reported as the names replaced, not the whole parm text.
 
     Unlike `op_prefill` this OVERWRITES set parms, which is the point: every
     value it replaces is one that belongs to another project. That is also why
@@ -2594,6 +2739,11 @@ def op_rewire(request):
 
             # 1. imports reading another project's export
             planned = {}
+            # import node path → the `.dth` whose shape names its network was
+            # built on (step 4). Filled for a rewired import; every OTHER
+            # import falls back to the user-picked `namesFrom`.
+            old_names_from = {}
+            names_from = str(target.get("namesFrom") or "").strip()
             new_dth = str(values.get("dth") or "")
             new_dth_abs = _expand(new_dth)
             for node in hou.node("/").allSubChildren():
@@ -2615,6 +2765,7 @@ def op_rewire(request):
                         "Export the Daz scene first." % (node.path(), current_dth, new_dth_abs or new_dth)
                     )
                 planned[node.path()] = new_dth_abs
+                old_names_from[node.path()] = current_dth
                 name_parm = node.parm("import_character_name")
                 kept_name = None
                 if name_parm is not None:
@@ -2713,6 +2864,40 @@ def op_rewire(request):
                         parm.set(new_dir)
                     note(node, "export_directory", raw, new_dir)
                     changed += 1
+
+            # 4. shape names the old export spelled differently
+            for node in hou.node("/").allSubChildren():
+                try:
+                    type_name = node.type().name().lower()
+                except Exception:
+                    continue
+                if "daztohueimport" not in type_name or "groom" in type_name:
+                    continue
+                old_dth = old_names_from.get(node.path()) or names_from
+                now_dth = planned.get(node.path()) or _import_parm_text(node, "import_character_dtu_file")
+                if not old_dth or not now_dth:
+                    continue
+                if _norm_abs(old_dth) == _norm_abs(now_dth):
+                    continue
+                mapping = _shape_name_map(old_dth, now_dth)
+                if not mapping:
+                    continue
+                for member in _network_nodes_of(node):
+                    for parm, raw in _text_parms(member):
+                        if parm.name() == "import_character_name":
+                            continue
+                        translated, hits = _translate_shape_names(raw, mapping)
+                        if not hits:
+                            continue
+                        if not dry_run:
+                            parm.set(translated)
+                        note(
+                            member,
+                            parm.name(),
+                            ", ".join(old for old, _new in hits),
+                            ", ".join(new for _old, new in hits),
+                        )
+                        changed += 1
 
             if changed and not dry_run:
                 result["backupPath"] = _backup(path)
