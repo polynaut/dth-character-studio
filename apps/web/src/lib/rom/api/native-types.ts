@@ -517,6 +517,16 @@ export const prefillResultSchema = z.object({
   backupPath: z.string(),
 })
 
+/** What the `rewire` op did (or would do) to one project — every parm it
+ *  pointed at THIS character's Daz export / export folder, old and new. */
+export const rewireResultSchema = z.object({
+  hipPath: z.string(),
+  ok: z.boolean(),
+  error: z.string(),
+  rewired: z.array(repairedRefSchema),
+  backupPath: z.string(),
+})
+
 /** What the `refresh` op did (or would do) to one project.
  *
  *  It runs the DazToHue shelf's own "Refresh Assets" tool — the vendor's answer
@@ -601,6 +611,12 @@ export const materialScanProjectSchema = z.object({
    *  means "not known" (a pre-field stored entry, or an HDA without the CSV
    *  parm — DazToHue 2.5), never "no PoseAsset nodes". */
   poseAssets: z.array(z.object({ dth: z.string(), csv: z.string() })).default([]),
+  /** Every export node's `export_directory`, expanded (normalized lowercase,
+   *  no trailing slash; blank ones left out). The HDA writes
+   *  `export_directory + character_name`, so this is where a network's set
+   *  LANDS — the export-dir check (`houdini-validate.ts`) compares it with the
+   *  character's own export folder. Defaulted: empty means "not known". */
+  exportDirs: z.array(z.string()).default([]),
   /** What a repath would do to this project's stored file references. */
   refs: projectRefInfoSchema,
   /** Which DazToHue parms the studio could fill here, and which this DazToHue
@@ -736,6 +752,8 @@ export const materialUtilReportSchema = z.object({
   retarget: z.array(retargetResultSchema),
   /** Populated by `prefill` — one entry per project it was asked about. */
   prefill: z.array(prefillResultSchema),
+  /** Populated by `rewire` — one entry per project it was asked about. */
+  rewire: z.array(rewireResultSchema).default([]),
   /** Populated by `refresh` — one entry per project it was asked about. */
   refresh: z.array(houdiniRefreshResultSchema),
   sourceBakers: z.number(),
@@ -786,6 +804,7 @@ export type RepathResult = z.infer<typeof repathResultSchema>
 export type RetargetResult = z.infer<typeof retargetResultSchema>
 export type ProjectPrefillInfo = z.infer<typeof projectPrefillInfoSchema>
 export type PrefillResult = z.infer<typeof prefillResultSchema>
+export type RewireResult = z.infer<typeof rewireResultSchema>
 /** Named for Houdini on purpose: the studio's OWN "Refresh assets" sweep
  *  (Tools tab) already owns the plain `RefreshResult`, and the two have nothing
  *  to do with each other. */

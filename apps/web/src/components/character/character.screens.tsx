@@ -73,6 +73,35 @@ export default defineScreens('Character', [
     },
   },
   {
+    id: 'houdini-utils-general-rewire',
+    title: 'Houdini Utils: General, a project copied in from another one',
+    description:
+      'The Network wiring row lists what the card flags (a foreign import, the wrong PoseAsset CSV, a stray export directory) and Rewire to this character is enabled.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp },
+    tune: (seed) => {
+      withHoudini(seed.files)
+      seed.materialScan = { [P.houdini]: [] }
+      seed.materialJob = { [P.houdini]: P.charFolder }
+      const foreign = 'd:/other-project/matt/houdini/mattdefault.dth'
+      const csv = `${P.exportDir}/primary/kira_pose_asset.csv`.toLowerCase()
+      seed.materialImports = { [P.houdini]: [foreign] }
+      seed.materialPoseAssets = {
+        [P.houdini]: [
+          { dth: foreign, csv },
+          { dth: foreign, csv },
+        ],
+      }
+      seed.materialExportDirs = {
+        [P.houdini]: [`${P.charFolder}/export`.toLowerCase(), 'd:/dth projects/demo/_export'],
+      }
+    },
+    drive: async (root) => {
+      await clickByName(root, /^Utils/)
+      await waitFor(() => document.body.textContent?.includes('Network wiring'))
+    },
+  },
+  {
     id: 'character-hair-drift',
     title: 'Character editor: hair drifted from the scene',
     description: 'Two warning lines: one hair is listed but gone from the scene, one is in the scene but unlisted.',

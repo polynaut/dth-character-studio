@@ -39,6 +39,26 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   called the pure function directly). The general
   lesson: a detector's wiring is part of the detector — verify what production
   actually passes in, not what the test hands it.
+- **A Houdini project COPIED from another character reads the old one's files,
+  and nothing is "broken".** Measured 2026-12-23 on a real two-network project
+  copied between project folders: both `DazToHueImport` nodes still named the
+  old project's `.dth`/`.fbx`/`.abc` (the files still existed, so `refs.broken`
+  was empty and they counted only as "foreign"), Fill network had filled both
+  blank PoseAsset CSV parms with THIS character's CSV (a value the studio's own
+  csv-mismatch check then flagged — prefill picks its value set by the wired
+  import and falls back to the primary scene when the import is unknown), and
+  the second export node held `$HIP/../../_export/`, which no repair touched
+  (prefill writes blanks only; repath only rewrites what lands under a known
+  root). The card said "Needs attention", the drawer "every check already
+  passes". Three scan-derived checks now share one drawer row and one repair
+  (`foreign-imports`, `csv-mismatch`, `export-dir-differs` → Utils → Rewire to
+  this character, `op_rewire`). Two things to keep: the roots the checks judge
+  against are OPTIONAL and an unknown root skips its check; and `op_rewire`
+  restores `import_character_name` after firing the `.dth` callback, because
+  the HDA overwrites it with the figure name and the export node appends it to
+  its directory — two networks on one export would collapse into one set
+  folder. What the callback resets BEYOND that on a configured network is not
+  measured; `rewire.test.ts` fakes the callback.
 - **`pnpm dev:desktop` cannot run while the INSTALLED build is open** — and the
   failure names neither cause nor culprit. `tauri_plugin_single_instance` keys
   on the app identifier (`com.polynaut.dthcharacterstudio`, tauri.conf.json),

@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Blocks,
+  Cable,
   FolderOpen,
   Loader2,
   RefreshCw,
@@ -38,7 +39,9 @@ import {
   MATERIAL_SECTIONS,
   OCCLUSION_SECTIONS,
   SKELETON_SECTIONS,
+  fetchHoudiniWiringRoots,
   prefillHoudiniNetwork,
+  rewireHoudiniNetwork,
   runHoudiniAssetRefresh,
   repairHoudiniDefaults,
   repathHoudiniReferences,
@@ -59,7 +62,8 @@ import {
   projectsNeedingRepair,
   sameFolder,
 } from '#/lib/rom/houdini-defaults.ts'
-import { unrehomedTextures } from '#/lib/rom/houdini-validate.ts'
+import { rewireProblems, unrehomedTextures } from '#/lib/rom/houdini-validate.ts'
+import type { HoudiniWiringRoots } from '#/lib/rom/houdini-validate.ts'
 import type {
   CharacterWithProject,
   DimOwner,
@@ -114,6 +118,7 @@ import {
   MergePreview,
   NodePicker,
   PrefillReport,
+  RewireReport,
   RefreshReport,
   RepathReport,
   TransferReport,
@@ -276,6 +281,24 @@ export function HoudiniUtilsPanel({
   const [defaultsOpen, setDefaultsOpen] = useState(false)
   const [repathOpen, setRepathOpen] = useState(false)
   const [prefillOpen, setPrefillOpen] = useState(false)
+  const [rewireOpen, setRewireOpen] = useState(false)
+  /** The scene a foreign import is rewired to — '' = the primary scene. */
+  const [rewireScene, setRewireScene] = useState('')
+  /** Where this character's networks must read from and write to. Empty until
+   *  it answers (and in a browser): unknown roots skip their checks. */
+  const [wiringRoots, setWiringRoots] = useState<HoudiniWiringRoots>({})
+  useEffect(() => {
+    if (!projectId) return
+    let live = true
+    void fetchHoudiniWiringRoots({ data: { projectId, id: character.id } }).then((roots) => {
+      if (live) setWiringRoots(roots)
+    })
+    return () => {
+      live = false
+    }
+    // Once per open: the drawer is mounted only while it is open and is modal,
+    // so the folders this is built from cannot change underneath it.
+  }, [projectId, character.id])
   const [refreshOpen, setRefreshOpen] = useState(false)
   /** The last file-level action's result — one slot for all three (see
    *  {@link ActionReport}), so a fresh run replaces the previous answer instead
@@ -894,6 +917,39 @@ export function HoudiniUtilsPanel({
     [targetScan, charFolder],
   )
 
+  /** Projects whose networks read or write some OTHER character's files — and
+   *  whose `$JOB` is right, for the same reason Fill network asks for it: the
+   *  values written are anchored on it. */
+  const rewireTargets = useMemo(
+    () =>
+      targetScan.projects
+        .filter(
+          (p) =>
+            p.ok &&
+            rewireProblems(p, charFolder, wiringRoots).length > 0 &&
+            p.job.trim() !== '' &&
+            sameFolder(p.job, charFolder),
+        )
+        .map((p) => p.hipPath),
+    [targetScan, charFolder, wiringRoots],
+  )
+  const rewireBlockedByJob = useMemo(
+    () =>
+      targetScan.projects.filter(
+        (p) =>
+          p.ok &&
+          rewireProblems(p, charFolder, wiringRoots).length > 0 &&
+          (p.job.trim() === '' || !sameFolder(p.job, charFolder)),
+      ).length,
+    [targetScan, charFolder, wiringRoots],
+  )
+  /** The scenes a rewire can aim at — the primary first. One entry means no
+   *  picker: there is nothing to choose. */
+  const rewireScenes = useMemo(
+    () => [character.scenePath, ...character.extraScenes].filter((scene) => scene.trim() !== ''),
+    [character.scenePath, character.extraScenes],
+  )
+
   /** Every project the scan could open — what a refresh would be run against.
    *
    *  No condition to filter on, unlike the three fixes above: a `.hip` carries
@@ -905,7 +961,7 @@ export function HoudiniUtilsPanel({
     [targetScan],
   )
 
-  /** How many of the tab's three CHECKS have a fix waiting — the footer's
+  /** How many of the tab's four CHECKS have a fix waiting — the footer's
    *  one-line verdict for the whole tab. Refresh assets is not among them: it
    *  answers to no check, so counting it would put a number on the tab that
    *  never reaches zero. */
@@ -913,6 +969,7 @@ export function HoudiniUtilsPanel({
     staleSettingProjects.length > 0,
     repath.targets.length > 0,
     prefillTargets.length > 0,
+    rewireTargets.length + rewireBlockedByJob > 0,
   ].filter(Boolean).length
 
   /**
@@ -1043,6 +1100,40 @@ export function HoudiniUtilsPanel({
             `Filled ${filled} parameter${filled === 1 ? '' : 's'} the studio already knew.`,
           )
           setPrefillOpen(false)
+        }
+        void scanTargets()
+      }
+    } catch (error) {
+      utilsToast.error(error instanceof Error ? error.message : String(error))
+    } finally {
+      setRunning('')
+    }
+  }
+
+  async function runRewire(dryRun: boolean) {
+    if (rewireTargets.length === 0 || !projectId) return
+    setRunning(dryRun ? 'dry' : 'run')
+    setActionReport(null)
+    try {
+      const result = await rewireHoudiniNetwork({
+        data: {
+          projectId,
+          id: character.id,
+          hipPaths: rewireTargets,
+          scenePath: rewireScene || undefined,
+          dryRun,
+        },
+      })
+      setActionReport({ kind: 'rewire', report: result })
+      if (!dryRun) {
+        noteBackups(result)
+        const failed = result.rewire.filter((r) => !r.ok)
+        if (failed.length > 0) {
+          utilsToast.error(`${failed.length} of ${result.rewire.length} projects failed — see below.`)
+        } else {
+          const n = result.rewire.reduce((sum, r) => sum + r.rewired.length, 0)
+          utilsToast.success(`Rewired ${n} parameter${n === 1 ? '' : 's'} to this character.`)
+          setRewireOpen(false)
         }
         void scanTargets()
       }
@@ -1259,6 +1350,7 @@ export function HoudiniUtilsPanel({
             <GeneralTab
               scan={targetScan}
               charFolder={charFolder}
+              roots={wiringRoots}
               result={actionReport}
               repathReason={repath.reason}
               restore={restore}
@@ -1759,7 +1851,7 @@ export function HoudiniUtilsPanel({
                   ? 'The checks could not run — see the error above.'
                   : fixesAvailable === 0
                   ? 'Nothing to fix — every check already passes.'
-                  : `${fixesAvailable} of 3 checks need fixing`}
+                  : `${fixesAvailable} of 4 checks need fixing`}
             </span>
             {/* First, because it can change WHICH parameters a project has: an
                 asset refresh replaces the stored DazToHue definitions with the
@@ -1831,6 +1923,25 @@ export function HoudiniUtilsPanel({
               }}
             >
               <Wand2 /> Fill network
+            </Button>
+            {/* Last: it is the one action here that OVERWRITES set parameters,
+                and only a project brought in from elsewhere ever needs it. */}
+            <Button
+              variant="outline"
+              disabled={busy || rewireTargets.length === 0 || !projectId}
+              title={
+                rewireBlockedByJob > 0
+                  ? 'Repair the project settings first — the new paths are anchored on $JOB.'
+                  : rewireTargets.length === 0
+                    ? 'This project already reads and writes this character’s own folders'
+                    : undefined
+              }
+              onClick={() => {
+                setActionReport(null)
+                setRewireOpen(true)
+              }}
+            >
+              <Cable /> Rewire to this character
             </Button>
           </div>
         ) : (
@@ -2119,6 +2230,77 @@ export function HoudiniUtilsPanel({
               {running === 'dry' ? <Loader2 className="animate-spin" /> : null} Dry run
             </Button>
             <Button disabled={busy} onClick={() => void runPrefill(false)}>
+              {running === 'run' ? <Loader2 className="animate-spin" /> : null} Run
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {rewireOpen && (
+        <Modal
+          open
+          onClose={() => setRewireOpen(false)}
+          dismissible={!busy}
+          title="Rewire this project to the character?"
+        >
+          <div className="space-y-2 text-sm">
+            <p>
+              Point the DazToHue networks of{' '}
+              <strong>{rewireTargets.map(fileName).join(', ')}</strong> at{' '}
+              <strong>{character.name}</strong>: imports that read another project&apos;s Daz
+              export, PoseAsset CSVs that are not their own network&apos;s, and export
+              directories outside this character&apos;s export folder.
+            </p>
+            {rewireScenes.length > 1 && (
+              <div className="space-y-1">
+                <Label>Daz scene to import</Label>
+                <Select
+                  value={rewireScene || rewireScenes[0]}
+                  onValueChange={(value) => setRewireScene(value === rewireScenes[0] ? '' : value)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {rewireScenes.map((scene) => (
+                      <SelectItem key={scene} value={scene}>
+                        {fileName(scene)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Every import that reads another project is pointed at this one scene.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* The opposite promise to Fill network's, stated as plainly. */}
+          <p className="rounded-md border p-3 text-xs text-muted-foreground">
+            Unlike Fill network this <strong>replaces</strong> values that are set — the ones
+            that belong to another project. Each network keeps its own character name, so its
+            export set keeps its folder. The dry run lists every parameter with its old and new
+            value before anything is written.
+          </p>
+
+          <p className="text-xs text-muted-foreground">
+            A real run saves the project. Close it in Houdini first — Houdini writes the whole
+            scene on save and would overwrite this.
+          </p>
+
+          {actionReport?.kind === 'rewire' && (
+            <RewireReport report={actionReport.report} restore={restore} />
+          )}
+
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" disabled={busy} onClick={() => setRewireOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={() => void runRewire(true)}>
+              {running === 'dry' ? <Loader2 className="animate-spin" /> : null} Dry run
+            </Button>
+            <Button disabled={busy} onClick={() => void runRewire(false)}>
               {running === 'run' ? <Loader2 className="animate-spin" /> : null} Run
             </Button>
           </div>

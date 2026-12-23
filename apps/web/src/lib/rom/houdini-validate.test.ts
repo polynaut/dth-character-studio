@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   HEALTHY,
   groupTextureOwners,
+  rewireProblems,
   unrehomedTextures,
   validateHoudiniProject,
 } from './houdini-validate.ts'
@@ -31,6 +32,7 @@ function scanned(over: Partial<MaterialScanProject> = {}): MaterialScanProject {
     imports: [],
     exportSets: [],
     poseAssets: [],
+    exportDirs: [],
     refs: { collapsible: 0, foreign: 0, broken: [], hipRelative: [], missingTextures: [], rehomable: [] },
     prefill: { fillable: [], missing: [] },
     // The schema's own default — what an entry stored before the field existed
@@ -82,6 +84,61 @@ describe('validateHoudiniProject', () => {
     expect(health.ok).toBe(false)
     expect(health.problems.map((p) => p.code)).toEqual(['csv-mismatch'])
     expect(health.summary).toContain('d:/proj/kira/houdini/daz-export/thick/kira_thick_pose_asset.csv')
+  })
+
+  describe('a project copied in from another one', () => {
+    const ROOTS = { exportRoot: `${CHAR}/houdini/daz-export`, finalExportDir: `${CHAR}/export` }
+    // The measured shape: both networks import the OLD project's export, both
+    // PoseAssets were filled with this character's CSV, and the second export
+    // node writes beside the characters folder.
+    const copied = scanned({
+      imports: ['d:/old/matt/houdini/mattdefault.dth'],
+      poseAssets: [
+        { dth: 'd:/old/matt/houdini/mattdefault.dth', csv: 'd:/proj/kira/houdini/daz-export/primary/kira_pose_asset.csv' },
+        { dth: 'd:/old/matt/houdini/mattdefault.dth', csv: 'd:/proj/kira/houdini/daz-export/primary/kira_pose_asset.csv' },
+      ],
+      exportDirs: [`${CHAR}/export`.toLowerCase(), 'd:/proj/_export'],
+    })
+
+    it('flags the foreign import and the stray export directory, and Rewire owns all three', () => {
+      const health = validateHoudiniProject(copied, CHAR, ROOTS)
+      expect(health.problems.map((p) => p.code)).toEqual([
+        'foreign-imports',
+        'csv-mismatch',
+        'export-dir-differs',
+      ])
+      expect(health.summary).toContain('d:/proj/_export')
+      expect(rewireProblems(copied, CHAR, ROOTS).map((p) => p.code)).toEqual([
+        'foreign-imports',
+        'csv-mismatch',
+        'export-dir-differs',
+      ])
+    })
+
+    it('judges neither without knowing the roots — unknown is never "wrong place"', () => {
+      expect(validateHoudiniProject(copied, CHAR).problems.map((p) => p.code)).toEqual(['csv-mismatch'])
+    })
+
+    it('does not judge against a relative root — every import would read as foreign', () => {
+      expect(
+        validateHoudiniProject(copied, CHAR, { exportRoot: 'houdini/daz-export', finalExportDir: 'export' })
+          .problems.map((p) => p.code),
+      ).toEqual(['csv-mismatch'])
+    })
+
+    it("a project reading and writing this character's own folders is healthy — spelling aside", () => {
+      const own = scanned({
+        imports: ['d:/proj/kira/houdini/daz-export/primary/kira.dth'],
+        exportDirs: ['d:/proj/kira/export'],
+      })
+      expect(
+        validateHoudiniProject(own, CHAR, {
+          exportRoot: 'D:\\proj\\Kira\\houdini\\daz-export\\',
+          finalExportDir: 'D:/proj/Kira/export/',
+        }),
+      ).toEqual(HEALTHY)
+      expect(rewireProblems(own, CHAR, ROOTS)).toEqual([])
+    })
   })
 
   it("a PoseAsset reading its own network's sibling CSV is healthy — spelling differences included", () => {

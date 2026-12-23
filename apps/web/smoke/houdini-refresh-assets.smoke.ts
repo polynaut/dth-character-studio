@@ -35,6 +35,88 @@ function healthySeed(): TauriMockSeed {
   return seed
 }
 
+/** A project copied in from another one: both networks still import the old
+ *  project's export, the PoseAssets carry this character's CSV, and one export
+ *  node writes beside the characters folder. Measured on a real project. */
+function copiedInSeed(): TauriMockSeed {
+  const seed = healthySeed()
+  const foreign = 'd:/other-project/matt/houdini/mattdefault.dth'
+  const csv = `${P.exportDir}/primary/kira_pose_asset.csv`.toLowerCase()
+  seed.materialImports = { [P.houdini]: [foreign] }
+  seed.materialPoseAssets = {
+    [P.houdini]: [
+      { dth: foreign, csv },
+      { dth: foreign, csv },
+    ],
+  }
+  seed.materialExportDirs = {
+    [P.houdini]: [`${P.charFolder}/export`.toLowerCase(), 'd:/dth projects/demo/_export'],
+  }
+  return seed
+}
+
+test('a project copied in from another one is flagged in the drawer and can be rewired', async ({
+  page,
+}) => {
+  // The card said "Needs attention" while this tab said "Nothing to fix —
+  // every check already passes": no row owned what the card counted.
+  await page.addInitScript(installTauriMock, copiedInSeed())
+  await page.goto('/')
+  await page.getByRole('link', { name: /Kira/ }).click()
+  await page.getByText(/custom ROM frames/).waitFor()
+  await page.getByRole('button', { name: /^Utils/ }).click()
+  const drawer = page.getByRole('dialog')
+
+  await expect(drawer.getByText('Network wiring')).toBeVisible()
+  await expect(drawer.getByText('3 to rewire')).toBeVisible()
+  await expect(drawer.getByText(/imports a Daz export outside this character's/)).toBeVisible()
+  await expect(drawer.getByText(/2 PoseAsset nodes read another export set's CSV/)).toBeVisible()
+  await expect(drawer.getByText(/writes to d:\/dth projects\/demo\/_export/)).toBeVisible()
+  await expect(drawer.getByText('1 of 4 checks need fixing')).toBeVisible()
+  await expect(drawer.getByText('Nothing to fix — every check already passes.')).toHaveCount(0)
+
+  await drawer.getByRole('button', { name: 'Rewire to this character' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Rewire this project to the character?' })
+  await confirm.getByRole('button', { name: 'Dry run' }).click()
+  await expect(confirm.getByText('Dry run — nothing was written')).toBeVisible()
+  await expect(confirm.getByText('1 parameter would change')).toBeVisible()
+
+  // What the Python is asked: this character's roots, and values anchored on
+  // the project's own variables.
+  expect(await lastRequest(page)).toMatchObject({
+    op: 'rewire',
+    dryRun: true,
+    targets: [
+      {
+        hipPath: P.houdini,
+        jobDir: P.charFolder,
+        exportRoot: P.exportDir,
+        finalExportDir: `${P.charFolder}/export`,
+        values: { exportDirectory: '$JOB/export/' },
+      },
+    ],
+  })
+
+  await confirm.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.getByText('Rewired 1 parameter to this character.')).toBeVisible()
+  expect(await lastRequest(page)).toMatchObject({ op: 'rewire', dryRun: false })
+})
+
+test('Rewire is held back while $JOB is wrong — the new paths are anchored on it', async ({ page }) => {
+  const seed = copiedInSeed()
+  seed.materialJob = { [P.houdini]: 'D:/other-project/matt' }
+  await page.addInitScript(installTauriMock, seed)
+  await page.goto('/')
+  await page.getByRole('link', { name: /Kira/ }).click()
+  await page.getByText(/custom ROM frames/).waitFor()
+  await page.getByRole('button', { name: /^Utils/ }).click()
+  const drawer = page.getByRole('dialog')
+
+  await expect(drawer.getByText('Network wiring')).toBeVisible()
+  await expect(drawer.getByRole('button', { name: 'Rewire to this character' })).toBeDisabled()
+  await expect(drawer.getByText('2 of 4 checks need fixing')).toBeVisible()
+})
+
 /** Open the drawer (it opens on General) and get to the refresh confirm modal. */
 async function openRefresh(page: Page, seed: TauriMockSeed) {
   await page.addInitScript(installTauriMock, seed)

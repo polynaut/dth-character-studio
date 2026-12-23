@@ -47,11 +47,21 @@ export interface HoudiniProjectProblem {
     | 'fps-differs'
     | 'timeline-differs'
     | 'broken-refs'
+    | 'foreign-imports'
     | 'csv-mismatch'
+    | 'export-dir-differs'
     | 'hip-relative'
     | 'blank-parms'
     | 'missing-textures'
   label: string
+}
+
+/** The two folders a project's networks must read from and write to. */
+export interface HoudiniWiringRoots {
+  /** The character's Daz-export root (`<char>/<houdiniSubdir>/daz-export`). */
+  exportRoot?: string
+  /** The character's final export folder (`<char>/<exportSubdir>`). */
+  finalExportDir?: string
 }
 
 export interface HoudiniProjectHealth {
@@ -70,6 +80,10 @@ export function validateHoudiniProject(
   project: MaterialScanProject | null | undefined,
   /** The character folder — what `$JOB` has to be (v0.64). */
   charFolder: string,
+  /** Where this character's Daz exports and Houdini exports live. Optional,
+   *  and each check that needs one is SKIPPED without it: an unknown root is
+   *  not a reason to call a project wired to the wrong place. */
+  roots: HoudiniWiringRoots = {},
 ): HoudiniProjectHealth {
   if (!project) return HEALTHY
   const problems: Array<HoudiniProjectProblem> = []
@@ -135,6 +149,30 @@ export function validateHoudiniProject(
     })
   }
 
+  // A network importing a `.dth` from OUTSIDE this character's Daz-export
+  // root reads another project's export — the state of a project copied in
+  // from somewhere else (measured 2026-12-23: both networks of a copied
+  // project still read the old project's files, which still existed, so
+  // nothing called them broken). Everything downstream then describes the
+  // wrong figure while every path resolves.
+  const exportRoot = normalizeScanPath(roots.exportRoot ?? '')
+  // Absolute or not judged: the scan's paths are, and against a relative root
+  // every import on disk would read as foreign.
+  if (isAbsolutePath(exportRoot)) {
+    const foreign = project.imports
+      .map(normalizeScanPath)
+      .filter((dth) => dth !== '' && !isInside(dth, exportRoot))
+    if (foreign.length > 0) {
+      const n = foreign.length
+      problems.push({
+        code: 'foreign-imports',
+        label:
+          `${n === 1 ? 'A network imports' : `${n} imports read`} a Daz export outside this character's ` +
+          `(${foreign[0]}) — Utils → Rewire to this character points ${n === 1 ? 'it' : 'them'} at its own.`,
+      })
+    }
+  }
+
   // The PoseAsset CSV must be the sibling `<name>_pose_asset.csv` of the
   // `.dth` its OWN network imports: the export run always delivers the CSV
   // beside the set it belongs to under the set's base name (csvCopyBlock in
@@ -168,6 +206,28 @@ export function validateHoudiniProject(
           ? `Point it at ${expected}.`
           : `Each belongs beside its own network's .dth — the first at ${expected}.`),
     })
+  }
+
+  // Where each network's export set LANDS. The HDA writes
+  // `export_directory + character_name`, and everything after Houdini (the
+  // Unreal leg, the card's export sets) reads the character's own export
+  // folder — a directory anywhere else is a set nobody picks up. Fill network
+  // only writes blanks and Make paths portable only rewrites what lands under
+  // a known root, so before this check nothing named it.
+  const finalExportDir = normalizeScanPath(roots.finalExportDir ?? '')
+  if (isAbsolutePath(finalExportDir)) {
+    const stray = project.exportDirs
+      .map(normalizeScanPath)
+      .filter((dir) => dir !== '' && dir !== finalExportDir)
+    if (stray.length > 0) {
+      const n = stray.length
+      problems.push({
+        code: 'export-dir-differs',
+        label:
+          `${n === 1 ? 'An export node writes' : `${n} export nodes write`} to ${stray[0]} instead of this ` +
+          `character's export folder — Utils → Rewire to this character repoints ${n === 1 ? 'it' : 'them'}.`,
+      })
+    }
   }
 
   if (project.refs.hipRelative.length > 0) {
@@ -220,10 +280,44 @@ export function validateHoudiniProject(
   return finish(problems)
 }
 
+/** The problems ONE action repairs — Utils → Rewire to this character. They
+ *  share a row in the drawer because they are one condition seen three ways:
+ *  the project's networks describe some other character's files. */
+const REWIRE_CODES: ReadonlySet<HoudiniProjectProblem['code']> = new Set([
+  'foreign-imports',
+  'csv-mismatch',
+  'export-dir-differs',
+])
+
+/** What Rewire to this character would repair on this project — empty when
+ *  there is nothing for it to do. The card counts these too, which is what
+ *  keeps the drawer from calling a project clean that its card flags
+ *  (measured 2026-12-23: "Needs attention" on the card, "every check already
+ *  passes" in the drawer, over a csv-mismatch no row owned). */
+export function rewireProblems(
+  project: MaterialScanProject | null | undefined,
+  charFolder: string,
+  roots: HoudiniWiringRoots,
+): Array<HoudiniProjectProblem> {
+  return validateHoudiniProject(project, charFolder, roots).problems.filter((problem) =>
+    REWIRE_CODES.has(problem.code),
+  )
+}
+
 /** The scan's own normalization (material_utils.py `_norm_path` + lowercase),
  *  re-applied defensively: stored entries predate any TS-side guarantees. */
 function normalizeScanPath(path: string): string {
-  return path.trim().replace(/\\/g, '/').toLowerCase()
+  return path.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+}
+
+/** A drive path, a UNC share or a POSIX root — already normalized. */
+function isAbsolutePath(path: string): boolean {
+  return /^[a-z]:\//.test(path) || path.startsWith('/')
+}
+
+/** `path` is `root` or below it — both already {@link normalizeScanPath}'d. */
+function isInside(path: string, root: string): boolean {
+  return path === root || path.startsWith(`${root}/`)
 }
 
 /** How many of `missing` the repath can rehome — the `missingTextures` ∩
