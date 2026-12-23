@@ -444,9 +444,16 @@ export function toPoseAssetCsv(
   // first custom pose lands at frame 0 (see referenceFrames). NEVER clamp to 0 —
   // that desyncs the CSV from Daz.
   const lastPresetFrame = presetEndFrame(character.sections, character.gender, frames)
+  const rows = customPoseAssetRows(character, lastPresetFrame)
   return {
     fileName: poseAssetFileName(character, sceneSlug),
-    content: customPoseAssetRows(character, lastPresetFrame).join('\n') + '\n',
+    // No rows = an EMPTY file, never a lone newline. The PoseAsset node reads
+    // `row[0]` of every line `csv.reader` yields, and a blank line yields `[]`
+    // — so the one-byte "\n" this used to write threw `IndexError: list index
+    // out of range` in the node's OnLoaded the moment the project opened
+    // (measured 2026-12-23: G9 male, Dicktator preset, no custom poses). A
+    // zero-byte file yields no rows at all and imports as nothing.
+    content: rows.length > 0 ? rows.join('\n') + '\n' : '',
     target: 'houdini',
     experimental: true,
   }

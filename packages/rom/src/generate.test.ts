@@ -1384,6 +1384,19 @@ describe('toPoseAssetCsv', () => {
     expect(lines).toContain('FBM,331,BodyTone,')
   })
 
+  it('an experimental CSV with no custom rows is EMPTY, never a lone blank line', () => {
+    // Measured 2026-12-23 (G9 male, Dicktator preset, no custom poses): the
+    // file was the single byte "\n". The PoseAsset node reads `row[0]` of every
+    // line, a blank line parses to `[]`, and the project threw IndexError on
+    // open. Zero bytes parse to zero rows.
+    const sections = makeSections()
+    sections.FBM.enabled = false
+    sections.GEN.enabled = true
+    const file = toPoseAssetCsv(makeCharacter({ gender: 'male', sections }), FRAMES, '2.0')
+    expect(file.experimental).toBe(true)
+    expect(file.content).toBe('')
+  })
+
   it('a male/DK character continues custom frames after base+dk (the dk term pinned)', () => {
     // The dk term of presetEndFrame is where the one historical frame-math crack
     // lived (a base+gp splice that lacked it). A G9 male with the Dicktator block

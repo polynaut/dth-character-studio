@@ -84,6 +84,7 @@ test('without a Daz export on disk, Generate project is off and says why', async
   // A disabled kit button lets the pointer pass through, so the tooltip host
   // has to find it by its rect — a real hover in a real engine is the only
   // thing that proves the reason is actually readable.
+  await generate.scrollIntoViewIfNeeded()
   const box = await generate.boundingBox()
   if (!box) throw new Error('Generate project has no box')
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
