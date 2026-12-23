@@ -93,7 +93,8 @@ export default defineScreens('Character', [
     title: 'Generate Houdini project: name already taken',
     description: 'A dialog with an error line under its field and a disabled primary button.',
     route,
-    seed: { demo: true, activeProjectFile: P.dcsp },
+    // Generate is offered only once a Daz export is on disk.
+    seed: { demo: true, activeProjectFile: P.dcsp, landedExports: true },
     // The folder already holds a scene by the name the user types.
     tune: (seed) => {
       withHoudini(seed.files)
@@ -105,6 +106,18 @@ export default defineScreens('Character', [
       await waitFor(() => document.body.textContent?.includes('already exists'))
     },
     height: 760,
+  },
+  {
+    id: 'houdini-generate-needs-export',
+    title: 'Generate Houdini project: no Daz export yet',
+    description: 'Generate project is disabled until a linked Daz scene has been exported; its tooltip says to run DTH Export first.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp },
+    drive: async () => {
+      await waitFor(() =>
+        document.querySelector('button[data-tooltip="Export the Daz scene first with DTH Export"]'),
+      )
+    },
   },
   {
     id: 'character-files-missing',

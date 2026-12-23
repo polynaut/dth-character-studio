@@ -54,16 +54,17 @@ says so). A parameter your installed DazToHue doesn't have yet is skipped.
 - The new scene's **timeline is set to 30 fps**, the rate the ROM is built at —
   one pose per frame. Houdini's default is 24, which would put every imported ROM
   frame between two of the scene's own.
-- It **opens with its character already loaded**, on the rest pose. Generate
-  before the Daz export has produced the files and it comes out wired but
-  unloaded.
+- It **opens with its character already loaded**, on the rest pose. That needs
+  the Daz export's files, so **Generate project stays disabled until a linked
+  scene has been exported** with DTH Export.
 - The **export directory** is a different folder from the imports on purpose: the
   imports read the `daz-export` intermediates, while Houdini writes its
   Unreal-bound output to the character's **`export/`** folder (`$JOB/export/`).
   One `export/` per character, shared by every scene's project.
 - A character with several Daz scenes gets a **Daz scene to import** picker, on
   every project including the first. It starts on the primary scene, so pressing
-  Generate straight away wires that one. Each scene exports into its own folder,
+  Generate straight away wires that one. A scene that has not been exported yet
+  cannot be picked. Each scene exports into its own folder,
   so the pick decides which export set the imports point at. Generate one project
   per scene to cover them all.
 

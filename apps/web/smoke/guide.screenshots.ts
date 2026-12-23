@@ -489,10 +489,10 @@ test('houdini-generate-dialog', async ({ page }) => {
   // TWO scenes, so the dialog shows its "Daz scene to import" picker — the shot
   // is what the guide points at when it explains generating one project per
   // scene. (A single-scene character has nothing to pick and isn't asked.)
-  await openCharacter(page, { extraScene: true })
+  await openCharacter(page, { extraScene: true, landedExports: true })
   // The demo character carries the new-character export setup (seeded export
-  // dir + `<Project>_<Character>` project folder), so Generate project is
-  // available; the dialog opens prefilled with the same default name.
+  // dir + `<Project>_<Character>` project folder) and a landed Daz export, so
+  // Generate project is available; the dialog opens prefilled with the same default name.
   await page.getByRole('button', { name: 'Generate project' }).click()
   const dialog = page.getByRole('dialog')
   // The CHARACTER's name, not `<Project>_<Character>`: a generated scene already
