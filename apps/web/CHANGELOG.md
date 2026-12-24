@@ -1,5 +1,18 @@
 # @dth/web
 
+## 0.94.0
+
+### Minor Changes
+
+- [#1079](https://github.com/polynaut/dth-character-studio/pull/1079) [`60b7999`](https://github.com/polynaut/dth-character-studio/commit/60b799920ff2186a97ab8813ad4e0c45bfc17e6a) Thanks [@polynaut](https://github.com/polynaut)! - MCP server: an agent can generate a Houdini project for a character (`generate_houdini_project`) — the Houdini card's Generate project, with the same preconditions, linked to the character when done.
+
+### Patch Changes
+
+- [#1080](https://github.com/polynaut/dth-character-studio/pull/1080) [`85b9380`](https://github.com/polynaut/dth-character-studio/commit/85b9380f7715f2ec907c9d4601ba9fed0c95fae3) Thanks [@polynaut](https://github.com/polynaut)! - Guide: a new page, "The figure in Unreal" — who makes the first import, and the two settings (post-process anim blueprint, DQS mesh deformer) that decide whether a character bends correctly. The MCP server hands it to agents as the `unreal-figure` topic.
+- Updated dependencies []:
+  - @dth/rom@0.94.0
+  - @dth/ui@0.94.0
+
 ## 0.93.0
 
 ### Minor Changes
