@@ -54,6 +54,7 @@ const NAV = [
       'bundled-scripts.md',
       'houdini-utils.md',
       'houdini-project-checks.md',
+      'unreal-figure.md',
       'tools.md',
       'attachments.md',
       'product-scanning.md',

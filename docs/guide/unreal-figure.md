@@ -1,0 +1,78 @@
+# The figure in Unreal
+
+The studio's part ends when the export reaches your Unreal project. Setting the
+character up there is DazToHue's part, and its
+[Quick Start](https://docs.google.com/document/d/1LYXl90FCXPX5KVpru4_T_hCY_XLr9vinR_9zYENPHUw/edit?tab=t.0)
+walks through it step by step. This page is the short version: who does what,
+and the few settings that decide whether the figure bends correctly.
+
+## Who does what
+
+| Step | Done by |
+| --- | --- |
+| The **first import** of a character into a project | You, in Unreal: import the `.dth` file of the Houdini export (in the character's `export/<set>/` folder) once, into the folder where the character should live. That import sets up the materials, the curves and the animation blueprint. |
+| Every later update | The studio's [Send to Unreal](./06-into-houdini.md#send-to-unreal). It re-imports the meshes and their morph targets on top of what is there, wherever you moved the assets. |
+| Posing and animating | Unreal. The studio exports **no body poses**. The ROM is an animation only in name: it exists so Houdini can build the morphs and joint correctives from it. |
+
+**The `.dth` import needs one project setting, made by hand.** Unreal has to be
+told what to do with a `.dth`: under **Project Settings → Interchange**, the
+DazToHue translator is mapped to the two DazToHue pipelines
+(`DazToHueObjectPipeline` and `DazToHueImporterPipeline`). It is set once per
+project. Without it the import runs and creates nothing. A mapping that is
+stored only under the project's `Saved/Config` folder is not part of a
+versioned project, so a fresh checkout or a copied project does not have it;
+in `Config/DefaultEngine.ini` it travels with the project.
+
+A re-import does not run the first import's setup again. Blueprint, deformer,
+materials and curves stay as they are on the character.
+
+## What makes the figure bend correctly
+
+Two settings on the character's **Skeletal Mesh** asset carry the result of the
+whole pipeline. Both follow from the **skinning** the character was built with
+(DQS or Linear, shown in the
+[character's subtitle](./04-first-character.md)): it is one decision from the
+ROM through Houdini to here, and the two ends have to agree.
+
+- **Post Process Anim Blueprint.** The joint correctives (JCMs) are not baked
+  into the mesh. An animation blueprint applies them while the character moves,
+  from the real joint angles, and it drives the face as well. DazToHue ships
+  one per base figure, per skeleton (its own or the UE5 Mannequin) and per
+  skinning method. For a Genesis 9 on the Mannequin skeleton that is
+  `ABP_DTH_DQS_Genesis9_UE` for DQS and `ABP_DTH_Genesis9_UE5` for Linear.
+- **Default Mesh Deformer** (DQS only): `DG_DTH_DQS`. Without it Unreal skins
+  the character linearly, and the DQS correctives are then the wrong ones for
+  it. Use it only on a character that was DQS from the start. A Linear
+  character gets no deformer; DazToHue recommends recomputing tangents on its
+  strongly morphed material sections instead.
+
+Both live on the **skeletal mesh**. A static mesh made from the character, or
+any baked copy of it, has neither: it keeps the pose and loses the correctives
+and the skinning. Keep the character a skeletal mesh wherever it has to look
+right.
+
+## When a joint looks wrong
+
+Check these before changing a pose, a weight or a morph:
+
+| What you see | First check |
+| --- | --- |
+| Importing a `.dth` creates nothing | The Interchange mapping above: is the DazToHue translator mapped to the DazToHue pipelines in this project? |
+| An elbow, knee or shoulder that pinches or collapses | Is the Post Process Anim Blueprint set, and is it the one for this figure and skinning? On a DQS character, is `DG_DTH_DQS` set? |
+| It looks right in the level but wrong in an editor preview | Is the post-process blueprint running there? The Control Rig editor has its own **Enable** button for it. |
+| Face controls do nothing | The post-process blueprint is not running, or the character's animation curves are missing (Quick Start: *Adding the missing facial animation curves*). |
+| Shading breaks where a morph deforms strongly (Linear) | *Recompute Tangents* on that material section, with *Support Compute Skin Cache* on in the project settings. |
+| Limbs stretch or shrink under an animation made for the Mannequin | The skeleton's translation retargeting options (Quick Start: *Setting retargeting options*). |
+
+## Animations and rigs
+
+A character exported for the **UE5 Mannequin** skeleton shares that skeleton
+(`SK_Mannequin`, not the UE4 `SK_Mannequin_Skeleton`), so animations made for
+the Mannequin play on it, and the post-process blueprint adds the correctives
+on top of whatever plays.
+
+For your own poses and animations DazToHue ships **modular Control Rig**
+modules, body and face among them. The Quick Start's *Adding a
+control rig* section sets one up.
+
+[← The docs index](./README.md)
