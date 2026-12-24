@@ -2,7 +2,19 @@ import { useCallback, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button, Input, Label, Section, StatusIndicator, Switch, useRefetchOnFocus } from '@dth/ui'
+import {
+  Button,
+  Input,
+  Label,
+  Section,
+  StatusIndicator,
+  Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  useRefetchOnFocus,
+} from '@dth/ui'
 import { configureMcpServer, fetchMcpServerState } from '#/lib/rom/api.ts'
 import { useConfirm } from '#/lib/use-confirm.tsx'
 
@@ -13,9 +25,51 @@ const SERVER_NAME = 'dth-studio'
 
 const PORT_INPUT_ID = 'mcp-port'
 
-/** The one-line command that connects Claude Code to this studio. */
-export function mcpClientCommand(port: number, token: string): string {
-  return `claude mcp add --transport http ${SERVER_NAME} http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${token}"`
+function serverUrl(port: number): string {
+  return `http://127.0.0.1:${port}/mcp`
+}
+
+/**
+ * The agent clients the section has ready-made setup text for. Each client
+ * keeps its MCP servers in its own configuration, so one studio is set up once
+ * per client (not once per model).
+ *
+ * Codex has no command-line flag for a fixed header (`codex mcp add` only reads
+ * a bearer token from an environment variable), so it gets the configuration
+ * entry instead of a command.
+ */
+export const MCP_CLIENTS = [
+  {
+    id: 'claude',
+    label: 'Claude Code',
+    hint: 'Run this once in a terminal.',
+    copyLabel: 'Copy command',
+    setup: (port: number, token: string) =>
+      `claude mcp add --transport http ${SERVER_NAME} ${serverUrl(port)} --header "Authorization: Bearer ${token}"`,
+  },
+  {
+    id: 'codex',
+    label: 'Codex',
+    hint: 'Add this to the file config.toml in the .codex folder of your user folder.',
+    copyLabel: 'Copy entry',
+    setup: (port: number, token: string) =>
+      `[mcp_servers.${SERVER_NAME}]\nurl = "${serverUrl(port)}"\nhttp_headers = { Authorization = "Bearer ${token}" }`,
+  },
+  {
+    id: 'grok',
+    label: 'Grok',
+    hint: 'Run this once in a terminal.',
+    copyLabel: 'Copy command',
+    setup: (port: number, token: string) =>
+      `grok mcp add --transport http ${SERVER_NAME} ${serverUrl(port)} --header "Authorization: Bearer ${token}"`,
+  },
+] as const
+
+export type McpClientId = (typeof MCP_CLIENTS)[number]['id']
+
+/** The setup text (a command, or a configuration entry) for one client. */
+export function mcpClientSetup(client: McpClientId, port: number, token: string): string {
+  return MCP_CLIENTS.find((entry) => entry.id === client)!.setup(port, token)
 }
 
 /**
@@ -34,15 +88,16 @@ export function McpSection() {
   /** The port field's text — committed on blur/Enter, not per keystroke (each
    *  commit restarts the server). */
   const [portText, setPortText] = useState('')
+  const [client, setClient] = useState<McpClientId>('claude')
   const [copied, setCopied] = useState(false)
 
-  async function copyCommand(command: string) {
+  async function copySetup(text: string) {
     try {
-      await navigator.clipboard.writeText(command)
+      await navigator.clipboard.writeText(text)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1500)
     } catch {
-      toast.error('Could not copy — select the command and copy it by hand.')
+      toast.error('Could not copy — select the text and copy it by hand.')
     }
   }
 
@@ -109,7 +164,7 @@ export function McpSection() {
       title="MCP server"
       info={
         <>
-            Lets an AI agent on this computer (Claude Code, or any other MCP client) work with the
+            Lets an AI agent on this computer (Claude Code, Codex, Grok, or any other MCP client) work with the
             studio while it is running: look up projects, characters and ROM frame numbers, change
             a character and regenerate its files. Off unless you switch it on. It listens on this
             computer only, and a client needs the access token below.
@@ -161,23 +216,47 @@ export function McpSection() {
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-sm font-medium">Connect Claude Code</p>
+            <p className="text-sm font-medium">Connect an agent</p>
             <p className="text-xs text-muted-foreground">
-              Run this once in a terminal. It contains the access token — treat it like a
-              password.
+              Set it up once for each agent program you use. The text contains the access token —
+              treat it like a password.
             </p>
-            <code className="block rounded bg-muted px-2 py-1.5 text-xs break-all text-foreground select-all">
-              {mcpClientCommand(state.port, state.token)}
-            </code>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void copyCommand(mcpClientCommand(state.port, state.token))}
+            <Tabs
+              value={client}
+              onValueChange={(next) => {
+                setClient(next as McpClientId)
+                setCopied(false)
+              }}
+              className="gap-1.5"
             >
-              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-              {copied ? 'Copied' : 'Copy command'}
-            </Button>
+              <TabsList aria-label="Agent program">
+                {MCP_CLIENTS.map((entry) => (
+                  <TabsTrigger key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              {MCP_CLIENTS.map((entry) => {
+                const text = entry.setup(state.port, state.token)
+                return (
+                  <TabsContent key={entry.id} value={entry.id} className="space-y-1.5">
+                    <p className="text-xs text-muted-foreground">{entry.hint}</p>
+                    <code className="block rounded bg-muted px-2 py-1.5 text-xs break-all whitespace-pre-wrap text-foreground select-all">
+                      {text}
+                    </code>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void copySetup(text)}
+                    >
+                      {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+                      {copied ? 'Copied' : entry.copyLabel}
+                    </Button>
+                  </TabsContent>
+                )
+              })}
+            </Tabs>
             <p className="text-xs text-muted-foreground">
               Other clients: Streamable HTTP at{' '}
               <code className="rounded bg-muted px-1 py-0.5">

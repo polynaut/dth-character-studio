@@ -186,12 +186,15 @@ that, per project. See
 ## MCP server — let an AI agent work with the studio
 
 Off by default. Switch **MCP server** on and an AI agent on this computer —
-Claude Code, or any other MCP client — can work with the studio while it is
+Claude Code, Codex, Grok, or any other MCP client — can work with the studio while it is
 running: look up your projects and characters, ask which frame a pose lands on,
 change a character and regenerate its files, and run a DTH Export.
 
-The section shows the one command that connects Claude Code; click it to copy.
-It contains an access token — treat it like a password. **Replace access token**
+Under **Connect an agent**, pick your agent program — **Claude Code**, **Codex** or
+**Grok** — and copy what it shows: a command to run once in a terminal, or for
+Codex an entry for its `config.toml`. Each program keeps its own list of servers,
+so set the studio up once per program you use; every model inside that program
+then has it. The text contains an access token — treat it like a password. **Replace access token**
 locks out every client set up with the old one.
 
 - The server listens on this computer only, and only while the studio is open.

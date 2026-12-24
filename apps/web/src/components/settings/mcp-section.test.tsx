@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({ fetchMcpServerState: vi.fn(), configureMcpServer
 vi.mock('#/lib/rom/api.ts', () => api)
 vi.mock('#/lib/use-confirm.tsx', () => ({ useConfirm: () => vi.fn(async () => true) }))
 
-import { McpSection, mcpClientCommand } from './mcp-section.tsx'
+import { MCP_CLIENTS, McpSection, mcpClientSetup } from './mcp-section.tsx'
 
 const off: McpServerState = {
   enabled: false,
@@ -33,7 +33,7 @@ describe('McpSection', () => {
     const toggle = await screen.findByRole('switch', { name: 'MCP server' })
     await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
     expect(toggle.getAttribute('aria-checked')).toBe('false')
-    expect(screen.queryByText('Connect Claude Code')).toBeNull()
+    expect(screen.queryByText('Connect an agent')).toBeNull()
   })
 
   it('switching it on applies at once and shows the client command with the token', async () => {
@@ -43,10 +43,21 @@ describe('McpSection', () => {
     const toggle = await screen.findByRole('switch', { name: 'MCP server' })
     await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
     fireEvent.click(toggle)
-    await screen.findByText('Connect Claude Code')
+    await screen.findByText('Connect an agent')
     expect(api.configureMcpServer).toHaveBeenCalledWith({ data: { enabled: true } })
     expect(screen.getByText(/Running on this computer, port 4337/)).toBeTruthy()
-    expect(screen.getByText(mcpClientCommand(4337, 'tok123'))).toBeTruthy()
+    expect(screen.getByText(mcpClientSetup('claude', 4337, 'tok123'))).toBeTruthy()
+  })
+
+  it.each(MCP_CLIENTS)('offers $label its own setup text', async (client) => {
+    api.fetchMcpServerState.mockResolvedValue(on)
+    render(<McpSection />)
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: client.label }), { button: 0 })
+    const shown = await screen.findByText(
+      (_, node) => node?.tagName === 'CODE' && node.textContent === client.setup(4337, 'tok123'),
+    )
+    expect(shown).toBeTruthy()
+    expect(screen.getByRole('button', { name: client.copyLabel })).toBeTruthy()
   })
 
   it('says why when the server is on but not running', async () => {
@@ -81,10 +92,22 @@ describe('McpSection', () => {
   })
 })
 
-describe('mcpClientCommand', () => {
+describe('mcpClientSetup', () => {
   it('is the Claude Code add command for a loopback HTTP server', () => {
-    expect(mcpClientCommand(4337, 'abc')).toBe(
+    expect(mcpClientSetup('claude', 4337, 'abc')).toBe(
       'claude mcp add --transport http dth-studio http://127.0.0.1:4337/mcp --header "Authorization: Bearer abc"',
+    )
+  })
+
+  it('is the Codex configuration entry, with the token as a fixed header', () => {
+    expect(mcpClientSetup('codex', 4337, 'abc')).toBe(
+      '[mcp_servers.dth-studio]\nurl = "http://127.0.0.1:4337/mcp"\nhttp_headers = { Authorization = "Bearer abc" }',
+    )
+  })
+
+  it('is the Grok add command', () => {
+    expect(mcpClientSetup('grok', 4337, 'abc')).toBe(
+      'grok mcp add --transport http dth-studio http://127.0.0.1:4337/mcp --header "Authorization: Bearer abc"',
     )
   })
 })
