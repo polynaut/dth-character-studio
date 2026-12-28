@@ -1,4 +1,5 @@
 ---
+# bump: patch is deliberate — romBatchFinished() is only the readiness check behind this fix, no new capability
 '@dth/web': patch
 ---
 
