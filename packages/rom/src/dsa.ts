@@ -375,6 +375,57 @@ print("Hair items exported: " + dthGroomLabels.length);
 }
 
 /**
+ * Makes sure Daz can evaluate meshes before an export walks the timeline.
+ *
+ * Measured 2026-12-28 (DS 4.24, Matt): Daz re-evaluates a figure's cached mesh
+ * only while a 3D viewport is really on screen. With an empty window layout (no
+ * activity layout, every viewport hidden) or a MINIMIZED main window,
+ * 'Scene.setFrame' moves the time but every frame returns the same vertices, so
+ * the exporter writes a statue. Same session, same scene: loading a layout /
+ * restoring the window made the mesh move at once. A minimized window still
+ * reports its viewport as 'visible', so the two states are tested separately.
+ *
+ * Repairs what it can: restores the window, and loads Daz's default layout ONLY
+ * when there is no layout at all. A layout the user built without a viewport is
+ * theirs, so that one is reported instead. Returns "" when the export may run,
+ * else the message. An API a Daz build does not have is no evidence and never
+ * blocks. Defined in the carrier: the export-only ones include no runtime.
+ */
+export const VIEWPORT_GUARD_HELPER = `// Daz only re-evaluates meshes while a viewport is on screen: with none, every
+// exported frame is identical (a statue). Repair that, or say why it cannot run.
+var dthViewportProblem = function () {
+    try {
+        if (MainWindow.minimized === true) return "The Daz Studio window is minimized. Daz does not update meshes while it is minimized, so every exported frame would be identical.\\n\\nRestore the Daz Studio window, leave it open during the export, then run the export again.";
+        var dthVpMgr = MainWindow.getViewportMgr();
+        if (dthVpMgr && dthVpMgr.visible === false) return "Daz Studio shows no 3D viewport. Daz does not update meshes without one, so every exported frame would be identical.\\n\\nIn Daz Studio choose Window > Workspace > Select Layout, pick a layout with a viewport, then run the export again.";
+    } catch (dthVpErr) {
+        print("Could not check the Daz viewport: " + dthVpErr);
+    }
+    return "";
+};
+var dthEnsureViewport = function () {
+    try {
+        if (MainWindow.minimized === true) {
+            if (MainWindow.maximized === true) MainWindow.showMaximized();
+            else MainWindow.showNormal();
+            processEvents();
+            print("The Daz Studio window was minimized - restored it for the export.");
+        }
+        var dthVpMgr = MainWindow.getViewportMgr();
+        var dthVpPanes = MainWindow.getPaneMgr();
+        if (dthVpMgr && dthVpMgr.visible === false && dthVpPanes.getNumActivityLayouts() == 0) {
+            dthVpPanes.restoreLayout(dthVpPanes.getDefaultLayout(), true);
+            processEvents();
+            print("Daz Studio had no window layout and no viewport - loaded its default layout for the export.");
+        }
+    } catch (dthVpErr) {
+        print("Could not restore the Daz viewport: " + dthVpErr);
+    }
+    return dthViewportProblem();
+};
+`
+
+/**
  * The motion-summary parser, as CARRIER text (runtime v102).
  *
  * It lives here rather than in DthUtils.dsa for the same reason
@@ -826,9 +877,15 @@ ${refFramesBlock}${
     }
     dthFinishPreviousSet(dthExportDir, !dthExportLanded);
     dthFinishPreviousSet(dthExportDir + "/Reference Skeletons", !dthExportLanded);
-    if (dthExportThrew !== null) throw dthExportThrew;
+    if (dthExportThrew !== null) {
+        // Minimized or closed DURING the walk: the exporter only reports a
+        // statue, so record the likely cause beside its error.
+        var dthViewportLost = dthViewportProblem();
+        if (dthViewportLost != "") dthExportLogProblem(dthViewportLost);
+        throw dthExportThrew;
+    }
     if (dthMotionStatue) {
-        dthExportAlert("The DTH Exporter sampled NO motion on any node across the whole ROM - the scene never re-evaluated while exporting (exporter staleness), so the output was a statue. It was discarded and the previous export files were put back untouched.\\n\\nRe-run the export; if it repeats, restart Daz Studio first.");
+        dthExportAlert("The DTH Exporter sampled NO motion on any node across the whole ROM - the scene never re-evaluated while exporting (exporter staleness), so the output was a statue. It was discarded and the previous export files were put back untouched.\\n\\nKeep the Daz Studio window open with its 3D viewport visible (not minimized) and re-run the export; if it repeats, restart Daz Studio first.");
     } else if (!dthExportLanded) {
         dthExportAlert("The DTH Exporter produced no " + dthExportName + ".dth - the previous export files were put back untouched.\\n\\nCheck Daz's log for the exporter's own error, then run the export again.");
     } else {
@@ -1060,7 +1117,7 @@ var dthExportAlert = function (dthAlertMsg) {
     }
 };
 `
-  return `${alertHelper}${MOTION_SUMMARY_HELPER}var dthExportAction = MainWindow.getActionMgr().findAction("DazToHueExporterAction");
+  return `${alertHelper}${MOTION_SUMMARY_HELPER}${VIEWPORT_GUARD_HELPER}var dthExportAction = MainWindow.getActionMgr().findAction("DazToHueExporterAction");
 if (!dthExportAction) {
     // Daz Studio 4 names it differently — find it so "installed but not
     // scriptable" can be told apart from "not installed".
@@ -1074,7 +1131,12 @@ if (!dthExportAction) {
         if (dthCandidateName == "DazToHue_Action") { dthExportAction = dthCandidate; break; }
     }
 }
-if (dthExportAction && typeof dthExportAction.doExport == "function") {
+var dthCanExport = dthExportAction && typeof dthExportAction.doExport == "function";
+// Before anything is moved aside: a refused export leaves the folder untouched.
+var dthViewportMsg = dthCanExport ? dthEnsureViewport() : "";
+if (dthViewportMsg != "") {
+    dthExportAlert("The export did NOT run.\\n\\n" + dthViewportMsg);
+} else if (dthCanExport) {
     var dthExportDir = ${dazJson(exportDir.replace(/\\/g, '/'))};
 ${sceneSubfolderBlock}${exportBody}} else if (dthExportAction) {
     dthExportAlert("The ROM was built, but the export did NOT run.\\n\\nThe DazToHue Exporter is installed here, but this build exposes no scripted export, so the studio cannot drive it. Being callable from Daz script is a feature of the Daz Studio 6 exporter plugin (1.8.1+).\\n\\nRun the ROM script from Daz Studio 6, or export by hand from the DazToHue Exporter dialog.\\n\\nThe ROM on the timeline is fine - only the export was skipped.");
@@ -2455,7 +2517,7 @@ var dthCancelPath = ${dazJson(cancelFlagPath(carrier.metaDirAbs))};
 ${runtimeIncludeBlock(runtimeRootAbs, indexSync)}
 ${carrierVars}${sceneGuardSnippet(character)}
 ${openSceneFileSnippet()}${romAnimationSourceSnippet(romAnimationSourceMap(character))}
-${carrierFns}var dthAction = MainWindow.getActionMgr().findAction("DazToHueExporterAction");
+${carrierFns}${VIEWPORT_GUARD_HELPER}var dthAction = MainWindow.getActionMgr().findAction("DazToHueExporterAction");
 ${figureAutoSelectSnippet(character.genesis)}var dthSceneLinkErr = dthSceneLinkError();
 if (dthSceneLinkErr) {
     ${
@@ -2470,7 +2532,15 @@ if (dthSceneLinkErr) {
     ${fail(`No ${character.genesis} figure found in the scene - load the character's scene and re-run.`, 'no figure found - nothing was exported')}
 } else {
 ${indentLines(indexSyncSnippet(indexSync))}${groomSceneLookupSnippet(groomMap)}
-    if (dthGroomLabels.length == 0) {
+    var dthViewportMsg = dthGroomLabels.length == 0 ? "" : dthEnsureViewport();
+    if (dthViewportMsg != "") {
+        ${
+          unattended
+            ? `print("DTH Character Studio: the hair export did NOT run. " + dthViewportMsg);
+        dthProgressLog(100, "no usable Daz viewport - nothing was exported");`
+            : 'MessageBox.critical("The hair export did NOT run.\\n\\n" + dthViewportMsg, "DTH Character Studio", "&OK");'
+        }
+    } else if (dthGroomLabels.length == 0) {
         ${
           unattended
             ? `// No modal — an empty hair list is a per-scene no-op, not a batch stopper.
