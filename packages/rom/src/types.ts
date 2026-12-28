@@ -96,7 +96,7 @@ export interface DthPoseAsset {
   /** Path relative to the Poses folder, with forward slashes. */
   relPath: string
   genesis: GenesisVersion | null
-  skinning: 'linear' | 'dqs' | null
+  skinning: Skinning | null
   section: RomSection | null
   /** JCM assets only: whether the FAC poses are baked into the base ROM. */
   includesFac: boolean
@@ -613,8 +613,11 @@ export function genDefaultNode(gender: Gender): string {
   return gender === 'female' ? 'GoldenPalace_G9' : 'DicktatorG9'
 }
 
+/** The figure's skinning, as the DTH base ROMs come in. */
+export type Skinning = 'linear' | 'dqs'
+
 /**
- * The validated PoseAsset-CSV template a generation ships, described by the
+ * The validated PoseAsset-CSV template a generation ships for one skinning, described by the
  * BAKED lengths its ground-truth export fixed. The gate
  * ({@link poseAssetCsvValidated}) and the splice read the SAME numbers from
  * here, so a base/GP that measures differently (a future or custom asset)
@@ -640,6 +643,16 @@ export interface GenerationTemplate {
   allowPhys: boolean
 }
 
+/** What the two G9 templates share: only the base ROM's length depends on the skinning. */
+const G9_TEMPLATE_BLOCKS = {
+  gpFrames: 104,
+  dkFrames: 54,
+  physFrames: 43,
+  era: '2.0',
+  allowGen: true,
+  allowPhys: true,
+} as const satisfies Omit<GenerationTemplate, 'baseFrames'>
+
 /**
  * Per-generation facts, so a new generation is one table row (+ one template
  * file in generate.ts) instead of a literal string-compare scattered across the
@@ -652,14 +665,15 @@ export interface GenerationDescriptor {
   /** Earlier generations ship per-gender figures; G9 is gender-neutral. */
   figureHasGender: boolean
   /** DTH-recommended skinning when the JCM asset doesn't state one. */
-  skinningDefault: 'linear' | 'dqs'
+  skinningDefault: Skinning
   /** The FACS-detail / flexion strength dials exist only on Genesis 9 figures. */
   hasStrengthDials: boolean
   /** The stock figure asset file names — the rename-proof identity the runtime's
    *  auto-select and the standalone scripts match figures by. */
   assetFiles: Array<string>
-  /** The validated PoseAsset-CSV template, or `null` when none ships. */
-  template: GenerationTemplate | null
+  /** The validated PoseAsset-CSV templates per skinning. A skinning without one
+   *  falls to the experimental custom-only CSV. */
+  templates: Partial<Record<Skinning, GenerationTemplate>>
 }
 
 export const GENERATIONS: Record<GenesisVersion, GenerationDescriptor> = {
@@ -669,14 +683,9 @@ export const GENERATIONS: Record<GenesisVersion, GenerationDescriptor> = {
     skinningDefault: 'dqs',
     hasStrengthDials: true,
     assetFiles: ['genesis9.dsf'],
-    template: {
-      baseFrames: 328,
-      gpFrames: 104,
-      dkFrames: 54,
-      physFrames: 43,
-      era: '2.0',
-      allowGen: true,
-      allowPhys: true,
+    templates: {
+      dqs: { baseFrames: 328, ...G9_TEMPLATE_BLOCKS },
+      linear: { baseFrames: 626, ...G9_TEMPLATE_BLOCKS },
     },
   },
   'G8.1': {
@@ -687,7 +696,7 @@ export const GENERATIONS: Record<GenesisVersion, GenerationDescriptor> = {
     assetFiles: ['genesis8_1female.dsf', 'genesis8_1male.dsf'],
     // Era-independent: the G8.1 CTL-tail template targets the pre-2.0 HDA and
     // the base assets are byte-identical across releases (188 frames anywhere).
-    template: { baseFrames: 188, era: null, allowGen: false, allowPhys: false },
+    templates: { dqs: { baseFrames: 188, era: null, allowGen: false, allowPhys: false } },
   },
   G8: {
     figureBase: 'Genesis8',
@@ -695,7 +704,7 @@ export const GENERATIONS: Record<GenesisVersion, GenerationDescriptor> = {
     skinningDefault: 'linear',
     hasStrengthDials: false,
     assetFiles: ['genesis8female.dsf', 'genesis8male.dsf'],
-    template: null,
+    templates: {},
   },
   G3: {
     figureBase: 'Genesis3',
@@ -703,7 +712,7 @@ export const GENERATIONS: Record<GenesisVersion, GenerationDescriptor> = {
     skinningDefault: 'linear',
     hasStrengthDials: false,
     assetFiles: ['genesis3female.dsf', 'genesis3male.dsf'],
-    template: null,
+    templates: {},
   },
 }
 
@@ -1158,14 +1167,14 @@ export function characterSlug(character: Pick<Character, 'name'>): string {
 
 /**
  * Skinning is not stored — it is defined by the selected JCM preset asset
- * (e.g. "G9 DQS JCM FAC - Base.duf"). DQS = 328 base frames, linear = 617.
+ * (e.g. "G9 DQS JCM FAC - Base.duf"). DQS = 328 base frames, linear = 626 (617 before DTH 2.0).
  * Without an explicit selection the DTH-recommended DQS is assumed — except
  * for generations DTH ships no DQS ROM for (G8, G3, Linear-only), where the
  * auto-selected asset can only be Linear; an explicit DQS pick still wins.
  */
 export function characterSkinning(
   character: Pick<Character, 'sections'> & Partial<Pick<Character, 'genesis'>>,
-): 'linear' | 'dqs' {
+): Skinning {
   const jcm = character.sections.JCM
   const asset =
     jcm.mode === 'preset' ? jcm.presetAssets[0] : jcm.mode === 'custom' ? jcm.customAssetPath : undefined

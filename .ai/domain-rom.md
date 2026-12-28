@@ -48,6 +48,15 @@ first and the GP rows moved back by 54 (`genRomStartFrame`'s order) — that
 combination is derived, not exported from a node, and stays flagged
 experimental.
 
+**Linear G9 is its own template** (`templates/poseasset-g9-linear-jcmfac-gp-ue5.csv`,
+converted from "G9 LINEAR UE5 JCM FAC GP9"): base ROM 0–625, GP or DK @ 626,
+custom sections after it. The GP and DK blocks are the DQS ones plus 298 on every
+frame, so the DK file is renumbered instead of shipped twice. Templates are keyed
+by generation AND skinning (`GENERATIONS[g].templates`). Before DTH 2.0 the linear
+base was 617 frames, and mrpdean's Dicktator guide still counts from there
+(measured 2026-12-28): its frame numbers are 9 too low for a current release,
+while the spreadsheet it links already starts at 626.
+
 **Where template ground truth comes from — DTH ships it.** Each release carries
 `Houdini Assets/presets/Sop/DazToHuePoseAsset.idx`: the PoseAsset node's own
 presets, one per configuration (`G9 DQS UE5 JCM FAC GP9`, `… DK9`, `G8.1 …`,
@@ -57,8 +66,8 @@ dumps, and the node's `do_export_to_csv` is a direct parm → row mapping
 (multiparm indices 0-based). Converting the `… GP9` preset that way reproduces
 `poseasset-g9-dqs-jcmfac-gp-ue5.csv` BYTE FOR BYTE (measured 2026-12-23), which
 is what makes the same conversion of `… DK9` ground truth too; the two presets
-differ in their GEN rows and nothing else. A new configuration (linear, DTH
-skeleton target, G8.1 GEN) is a conversion of its preset, not a guess and not a
+differ in their GEN rows and nothing else. A new configuration (DTH
+skeleton target, G8.1 linear, G8.1 GEN) is a conversion of its preset, not a guess and not a
 node export someone has to make by hand. Until 2026-12-23 a Dicktator selection
 was refused by the template gate outright, so a male character got only its
 custom rows — and with none, an empty file.
