@@ -1,5 +1,14 @@
 # @dth/web
 
+## 0.95.1
+
+### Patch Changes
+
+- [#1085](https://github.com/polynaut/dth-character-studio/pull/1085) [`9c782ee`](https://github.com/polynaut/dth-character-studio/commit/9c782eeef2c469431197f72b23ce13ca419c846e) Thanks [@polynaut](https://github.com/polynaut)! - DTH Export no longer fails with a "statue export" when Daz Studio starts without a 3D viewport or its window is minimized. The export restores the window and, if Daz has no window layout at all, loads its default one. If there is still no viewport, it stops before touching the previous export and says what to do. Run Tools > Refresh assets to update existing scripts.
+- Updated dependencies [[`9c782ee`](https://github.com/polynaut/dth-character-studio/commit/9c782eeef2c469431197f72b23ce13ca419c846e)]:
+  - @dth/rom@0.95.1
+  - @dth/ui@0.95.1
+
 ## 0.95.0
 
 ### Minor Changes
