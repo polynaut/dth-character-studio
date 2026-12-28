@@ -1163,8 +1163,10 @@ function SettingsPage() {
               {settings.dazLibraryFolder ? (
                 <>
                   Installed at{' '}
-                  <PathCode
-                    path={`${settings.dazLibraryFolder}\\Scripts\\DTH-Character-Studio\\Prepare_For_Transfer.dsa`}
+                  <PathChip
+                    path={displayPath(
+                      `${settings.dazLibraryFolder}/Scripts/DTH-Character-Studio/Prepare_For_Transfer.dsa`,
+                    )}
                   />{' '}
                   — find it in Daz&apos;s Content Library under Scripts.
                 </>
