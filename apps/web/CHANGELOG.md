@@ -1,5 +1,17 @@
 # @dth/web
 
+## 0.95.0
+
+### Minor Changes
+
+- [#1082](https://github.com/polynaut/dth-character-studio/pull/1082) [`75706ef`](https://github.com/polynaut/dth-character-studio/commit/75706efd428488a25b67def978a907ff10c24037) Thanks [@polynaut](https://github.com/polynaut)! - Settings → MCP server: pick Claude Code, Codex or Grok and copy the matching setup text, instead of the Claude Code command only.
+
+### Patch Changes
+
+- Updated dependencies [[`f40cce6`](https://github.com/polynaut/dth-character-studio/commit/f40cce69d93c79387f9604515a17f4a74dc90c5f)]:
+  - @dth/rom@0.95.0
+  - @dth/ui@0.95.0
+
 ## 0.94.0
 
 ### Minor Changes

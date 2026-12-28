@@ -1,5 +1,11 @@
 # @dth/desktop
 
+## 0.95.0
+
+### Patch Changes
+
+- [#1083](https://github.com/polynaut/dth-character-studio/pull/1083) [`f40cce6`](https://github.com/polynaut/dth-character-studio/commit/f40cce69d93c79387f9604515a17f4a74dc90c5f) Thanks [@polynaut](https://github.com/polynaut)! - A generated Houdini project now gets its playbar from the Alembic file (it stayed on 1–300), the Houdini project check reports a playbar that does not match the Alembic, and an export whose motion could not be checked says so in the run report instead of reading as a clean success.
+
 ## 0.94.0
 
 No changes in this release.
