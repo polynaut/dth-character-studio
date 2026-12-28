@@ -1109,3 +1109,53 @@ describe('failed-morph row marking (run report)', () => {
     expect(marked[0].getAttribute('data-pose-id')).toBe('p2')
   })
 })
+
+describe('RomSections Dicktator art direction', () => {
+  function Harness({ onSections }: { onSections: (s: RomSectionsModel) => void }) {
+    const [sections, setSections] = useState(() => {
+      const s = defaultSections()
+      s.GEN.enabled = true
+      s.GEN.mode = 'preset'
+      return s
+    })
+    return (
+      <RomSections
+        sections={sections}
+        genesis="G9"
+        gender="male"
+        skinning="dqs"
+        catalog={{ folder: '', assets: [], error: null }}
+        presetFrames={{ base: 328, gp: 104, dk: 54, phys: 43 }}
+        onChange={(next) => {
+          setSections(next)
+          onSections(next)
+        }}
+      />
+    )
+  }
+
+  it("adds the frame's DTH corrective, once", () => {
+    let latest: RomSectionsModel | undefined
+    render(<Harness onSections={(s) => (latest = s)} />)
+    fireEvent.click(screen.getByText('Genitalia'))
+    fireEvent.click(screen.getByText('ScrotumBendLeft'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add DTH corrective' }))
+    expect(latest?.GEN.artDirection).toMatchObject([
+      {
+        rom: 'dk',
+        frame: 15,
+        name: 'ScrotumBendLeft',
+        morphs: [{ node: 'DicktatorG9', prop: 'dth_dk9_scrotum_side_left', value: 1 }],
+      },
+    ])
+    expect(screen.queryByRole('button', { name: 'Add DTH corrective' })).toBeNull()
+  })
+
+  it('offers none on a frame DTH ships no corrective for', () => {
+    render(<Harness onSections={() => {}} />)
+    fireEvent.click(screen.getByText('Genitalia'))
+    fireEvent.click(screen.getByText('ScrotumStretch'))
+    expect(screen.getByRole('button', { name: 'Add morph' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Add DTH corrective' })).toBeNull()
+  })
+})

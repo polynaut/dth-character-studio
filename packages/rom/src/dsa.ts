@@ -115,6 +115,7 @@ import {
   sceneOverrideSlug,
 } from './scene-override'
 import {
+  ART_DIRECTION_CATALOG,
   characterSkinning,
   characterSlug,
   GENERATIONS,
@@ -253,12 +254,19 @@ export function buildArtDirectionData(
       version: '1.0',
       description: `${character.name} ${label} art direction - relative offsets from the ${section} ROM start`,
     },
-    frames: frames.map((frame) => ({
-      frame: frame.frame,
-      section,
-      name: frame.name,
-      morphs: frame.morphs.map(morphJson),
-    })),
+    frames: frames.map((frame) => {
+      const holdThrough = ART_DIRECTION_CATALOG[rom].find((f) => f.frame === frame.frame)?.holdThrough
+      return {
+        frame: frame.frame,
+        section,
+        name: frame.name,
+        // Bounded like the frames themselves: a hold never reaches past the block.
+        ...(holdThrough === undefined
+          ? {}
+          : { holdThrough: Math.min(holdThrough, (blockLength ?? Infinity) - 1) }),
+        morphs: frame.morphs.map(morphJson),
+      }
+    }),
   }
 }
 

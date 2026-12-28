@@ -59,6 +59,8 @@ interface RawSnapshot {
 interface UtilsModule {
   memorizeRawDials: (nodes: Array<unknown>) => RawSnapshot
   restoreZeroedDials: (nodes: Array<unknown>, baseline: RawSnapshot) => number
+  memorizeGraftDials: (node: unknown) => RawSnapshot
+  holdGraftDials: (node: unknown, baseline: RawSnapshot, start: number, boundary: number) => void
 }
 
 /** A DzFloatProperty as far as the pass is concerned: a raw dial value, an
@@ -159,7 +161,8 @@ function loadUtils(): { utils: UtilsModule; printed: () => string } {
   const src = readFileSync(join(dir, 'DthUtils.dsa'), 'utf8')
   const lines: Array<string> = []
   const utils = runInNewContext(
-    `${src}\n;({ memorizeRawDials: memorizeRawDials, restoreZeroedDials: restoreZeroedDials })`,
+    `${src}\n;({ memorizeRawDials: memorizeRawDials, restoreZeroedDials: restoreZeroedDials,` +
+      ` memorizeGraftDials: memorizeGraftDials, holdGraftDials: holdGraftDials })`,
     {
       print: (...args: Array<unknown>) => lines.push(args.map(String).join(' ')),
       Math,
@@ -371,5 +374,53 @@ describe('restoreZeroedDials', () => {
     expect(restored).toBe(1)
     expect(breasts.keys.map(([, v]) => v)).toEqual([1, 1, 1, 1])
     expect(clean.keys.map(([, v]) => v)).toEqual([0, 0, 0, 0])
+  })
+})
+
+describe('holdGraftDials: a preset block keeps the graft shape (v110)', () => {
+  // The DK9 preset on Matt: rest keys at offsets 39/46/47/49/52, the size pose
+  // at 53, the block at 626-679.
+  const presetKeys = (base: number, last?: number): Array<[number, number]> => [
+    [0, base],
+    [626 * TICKS, base],
+    ...[39, 46, 47, 49, 52].map((o): [number, number] => [(626 + o) * TICKS, 0]),
+    ...(last === undefined ? [] : [[679 * TICKS, last] as [number, number]]),
+  ]
+  const frames = (p: FakeProp) => Object.fromEntries(p.keys.map(([t, v]) => [t / TICKS, v]))
+
+  it('puts the rest keys back, keeps the pose, and closes both kinds of dial', () => {
+    const length = new FakeProp('DK_ShaftLength', 0.076)
+    // No mesh deltas: owned by the node, not a modifier.
+    const scale = new FakeProp('DK_Shaft_Scale2', 0.211, [], 0, true, '/Adjustments/03-Shaft/1-General')
+    const transform = new FakeProp('XScale', 1, [], 0, true, '/General/Transforms/Scale')
+    const node = morphNode('G9Dicktator_8666', [length], [scale, transform])
+    const { utils } = loadUtils()
+    const base = utils.memorizeGraftDials(node)
+    expect(base.values).toEqual({ 'mod|DK_ShaftLength': 0.076, 'prop|DK_Shaft_Scale2': 0.211 })
+
+    length.keys = presetKeys(0.076, -0.5)
+    scale.keys = presetKeys(0.211, -0.5)
+    utils.holdGraftDials(node, base, 626, 680)
+    for (const [prop, v] of [
+      [length, 0.076],
+      [scale, 0.211],
+    ] as const) {
+      expect(frames(prop)).toEqual({
+        0: v, 626: v, 665: v, 672: v, 673: v, 675: v, 678: v, 679: -0.5, 680: v,
+      })
+    }
+  })
+
+  it('leaves an undialed dial and keys outside the block alone', () => {
+    const pose = new FakeProp('DK_ShaftRoot_Bend', 0)
+    const dialed = new FakeProp('DK_ShaftLength', 0.076)
+    const node = morphNode('G9Dicktator_8666', [pose, dialed])
+    const { utils } = loadUtils()
+    const base = utils.memorizeGraftDials(node)
+    pose.keys = [[627 * TICKS, 1], [628 * TICKS, -1], [629 * TICKS, 0]]
+    dialed.keys = [[100 * TICKS, 0], [665 * TICKS, 0]]
+    utils.holdGraftDials(node, base, 626, 680)
+    expect(frames(pose)).toEqual({ 627: 1, 628: -1, 629: 0 })
+    expect(frames(dialed)).toEqual({ 100: 0, 665: 0.076 })
   })
 })

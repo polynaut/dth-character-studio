@@ -24,6 +24,9 @@ import { GuideLink } from '#/components/guide-link.tsx'
 import { NumberCell, TextCell } from './cells.tsx'
 import { MorphNameCell } from './morph-name-cell.tsx'
 
+/** The Dicktator graft's node name, which also carries DTH's corrective morphs. */
+const DK_NODE = 'DicktatorG9'
+
 /**
  * Per-character art direction for the pre-made GP/DK ROM blocks: the
  * catalog's art-directable frames, each with an editable morph list.
@@ -125,7 +128,7 @@ function ArtDirectionFrameRow({
   onReset,
   onCommit,
 }: {
-  catalogFrame: { frame: number; name: string; required: boolean; note?: string }
+  catalogFrame: (typeof ART_DIRECTION_CATALOG)['gp' | 'dk'][number]
   /** Absolute timeline frame, or null when the preset lengths couldn't be measured. */
   absoluteFrame: number | null
   entry: ArtDirectionFrame
@@ -137,6 +140,12 @@ function ArtDirectionFrameRow({
 }) {
   const [open, setOpen] = useState(false)
   const hasMorphs = entry.morphs.length > 0
+  const nextNode =
+    entry.morphs[entry.morphs.length - 1]?.node ??
+    (entry.rom === 'gp' ? 'GoldenPalace_G9' : DK_NODE)
+  const { corrective } = catalogFrame
+  const offerCorrective =
+    corrective !== undefined && !entry.morphs.some((m) => m.prop === corrective)
 
   function patchMorph(index: number, patch: Partial<Morph>) {
     onCommit({
@@ -239,26 +248,41 @@ function ArtDirectionFrameRow({
               </Button>
             </div>
           ))}
+          {catalogFrame.holdThrough !== undefined && (
+            <p className="text-xs text-muted-foreground">
+              Set the fully covered shape here. It stays
+              {absoluteFrame === null
+                ? ' for the bend and twist frames that follow.'
+                : ` through frame ${absoluteFrame + catalogFrame.holdThrough - catalogFrame.frame}, so the bend and twist frames move it.`}
+            </p>
+          )}
           {/* Same vertical margin as the pose-table expansion's Add-morph button. */}
-          <Button
-            variant="outline"
-            size="sm"
-            className="my-4 h-7 text-xs"
-            onClick={() =>
-              onCommit({
-                ...entry,
-                morphs: [
-                  ...entry.morphs,
-                  newMorph(
-                    entry.morphs[entry.morphs.length - 1]?.node ??
-                      (entry.rom === 'gp' ? 'GoldenPalace_G9' : 'DicktatorG9'),
-                  ),
-                ],
-              })
-            }
-          >
-            <Plus className="size-3.5" /> Add morph
-          </Button>
+          <div className="my-4 flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => onCommit({ ...entry, morphs: [...entry.morphs, newMorph(nextNode)] })}
+            >
+              <Plus className="size-3.5" /> Add morph
+            </Button>
+            {offerCorrective && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs"
+                title={`Adds ${corrective} at full strength. Made for the base Dicktator shape: check it in Daz, and lower the value if it looks wrong.`}
+                onClick={() =>
+                  onCommit({
+                    ...entry,
+                    morphs: [...entry.morphs, newMorph(DK_NODE, { prop: corrective })],
+                  })
+                }
+              >
+                <Plus className="size-3.5" /> Add DTH corrective
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </div>

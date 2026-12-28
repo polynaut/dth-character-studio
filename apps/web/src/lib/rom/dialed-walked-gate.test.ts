@@ -106,6 +106,7 @@ interface FakeNode {
   getObject: () => unknown
   findNodeChild: (n: string) => FakeNode | null
   findNodeChildByLabel: (n: string) => FakeNode | null
+  getNodeChildren: () => Array<FakeNode>
   findProperty: (n: string) => FakeProp | null
   findPropertyByLabel: (n: string) => FakeProp | null
 }
@@ -119,12 +120,13 @@ function fakeNode(
   props: Array<FakeProp>,
   children: Array<FakeNode> = [],
   nodeProps: Array<FakeProp> = [],
+  label = name,
 ): FakeNode {
   const byName = new Map(props.map((p) => [p.name, p]))
   const nodeByName = new Map(nodeProps.map((p) => [p.name, p]))
   return {
     getName: () => name,
-    getLabel: () => name,
+    getLabel: () => label,
     getObject: () => ({
       findModifier: (n: string) => {
         const prop = byName.get(n)
@@ -134,7 +136,8 @@ function fakeNode(
       getModifier: () => null,
     }),
     findNodeChild: (n: string) => children.find((c) => c.getName() === n) ?? null,
-    findNodeChildByLabel: (n: string) => children.find((c) => c.getName() === n) ?? null,
+    findNodeChildByLabel: (n: string) => children.find((c) => c.getLabel() === n) ?? null,
+    getNodeChildren: () => children,
     findProperty: (n: string) => nodeByName.get(n) ?? null,
     findPropertyByLabel: (n: string) => nodeProps.find((p) => p.getLabel() === n) ?? null,
   }
@@ -320,9 +323,12 @@ describe('resolveKeyDataProp — the node-property tail reaches both policemen',
 })
 
 describe('applyArtDirectionData — the art-direction leg of the gate', () => {
-  const artJson = (frames: Array<{ frame: number; prop: string; value?: number }>) => ({
+  const artJson = (
+    frames: Array<{ frame: number; prop: string; value?: number; holdThrough?: number }>,
+  ) => ({
     frames: frames.map((f, i) => ({
       frame: f.frame,
+      holdThrough: f.holdThrough,
       name: `Art${i}`,
       morphs: [{ node: 'GoldenPalace_G9', prop: f.prop, value: f.value ?? 0.8 }],
     })),
@@ -386,5 +392,64 @@ describe('applyArtDirectionData — the art-direction leg of the gate', () => {
     expect(utils.getRunLog().failedMorphs).toEqual([])
     expect(utils.runLogProblemCount()).toBe(0)
     expect(clean.writes).toHaveLength(3)
+  })
+
+  /** The timeline the writes leave behind: the last write per frame wins. */
+  const timeline = (prop: FakeProp) => Object.fromEntries(prop.writes)
+  const applyTo = (prop: FakeProp, frames: Parameters<typeof artJson>[0]) => {
+    const root = fakeNode('Genesis9', [], [fakeNode('GoldenPalace_G9', [prop])])
+    loadUtils().utils.applyArtDirectionData(artJson(frames), root, 600)
+    return timeline(prop)
+  }
+
+  it('one dial on consecutive frames keeps every value (v108)', () => {
+    const ramp = [0.2, 0.4, 0.6, 0.8, 1]
+    const frames = applyTo(
+      new FakeProp('Cover', 0),
+      ramp.map((value, i) => ({ frame: 34 + i, prop: 'Cover', value })),
+    )
+    expect(frames).toEqual({ 633: 0, 634: 0.2, 635: 0.4, 636: 0.6, 637: 0.8, 638: 1, 639: 0 })
+  })
+
+  it('holdThrough keeps the shape on the frames after it, then releases it', () => {
+    const frames = applyTo(new FakeProp('Cover', 0), [
+      { frame: 37, prop: 'Cover', value: 0.8 },
+      { frame: 38, prop: 'Cover', value: 1, holdThrough: 41 },
+    ])
+    expect(frames).toEqual({ 636: 0, 637: 0.8, 638: 1, 639: 1, 640: 1, 641: 1, 642: 0 })
+  })
+
+  it('finds Dicktator by the name a picked suggestion stores, as one dial (v109)', () => {
+    const cover = new FakeProp('Cover', 0)
+    const dk = fakeNode('G9Dicktator_8666', [cover], [], [], 'DicktatorG9')
+    const { utils } = loadUtils()
+    const morph = (node: string, value: number) => [{ node, prop: 'Cover', value }]
+    utils.applyArtDirectionData(
+      {
+        frames: [
+          { frame: 34, name: 'A', morphs: morph('G9Dicktator', 0.2) },
+          { frame: 35, name: 'B', morphs: morph('DicktatorG9', 0.4) },
+        ],
+      },
+      fakeNode('Genesis9', [], [dk]),
+      600,
+    )
+    expect(utils.getRunLog().failedMorphs).toEqual([])
+    expect(timeline(cover)).toEqual({ 633: 0, 634: 0.2, 635: 0.4, 636: 0 })
+  })
+
+  it('the frameDatas leg finds it by that name too', () => {
+    const dialed = new FakeProp('Cover', 0.5)
+    const dk = fakeNode('G9Dicktator_8666', [dialed], [], [], 'DicktatorG9')
+    const { failed } = gate(fakeNode('Genesis9', [], [dk]), [walkFrame(700, 'G9Dicktator', 'Cover')])
+    expect(failed).toBe(1)
+  })
+
+  it('a frame that names the held dial itself wins over the hold', () => {
+    const frames = applyTo(new FakeProp('Cover', 0), [
+      { frame: 38, prop: 'Cover', value: 1, holdThrough: 41 },
+      { frame: 40, prop: 'Cover', value: 0.5 },
+    ])
+    expect(frames).toEqual({ 637: 0, 638: 1, 639: 1, 640: 0.5, 641: 1, 642: 0 })
   })
 })
