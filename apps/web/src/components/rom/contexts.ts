@@ -12,6 +12,10 @@ import type { MorphIndexEntry } from '#/lib/rom/api.ts'
 export interface IndexedMorphEntry extends MorphIndexEntry {
   nameLower: string
   labelLower: string
+  /** {@link nameLower} / {@link labelLower} without spaces, `_` and `-`, so a query
+   *  may write a separator differently, or mix the two spellings. */
+  nameCompact: string
+  labelCompact: string
   /** This dial came from the SCENE scan, not the stock-figure base index — it
    *  belongs to something worn or parented in (clothing, hair, a third-party
    *  graft). The provider only ever admits these for the SELECTED scene, so the
@@ -19,6 +23,10 @@ export interface IndexedMorphEntry extends MorphIndexEntry {
    *  up here. */
   fromScene: boolean
 }
+
+/** The separators a morph search ignores: Daz shows "Fix_Glans Inflate 1" for a
+ *  dial named "ForeskinFix_GlansInflate1". */
+export const MORPH_SEPARATORS = /[\s_-]+/g
 
 export const EMPTY_MORPH_INDEX: Array<IndexedMorphEntry> = []
 export const MorphIndexContext = createContext<Array<IndexedMorphEntry>>(EMPTY_MORPH_INDEX)

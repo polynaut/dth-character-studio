@@ -4,6 +4,7 @@ import { FolderInput, Link2, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { FolderMoveChip } from '#/components/folder-move-chip.tsx'
+import { WaitForDazCloseModal } from '#/components/character/dth-export/rows.tsx'
 import { MultipleDazModal } from '#/components/multiple-daz-modal.tsx'
 import { Portrait } from '#/components/portrait.tsx'
 import {
@@ -32,6 +33,7 @@ import { SceneCopyDialog } from '#/components/scene-copy-dialog.tsx'
 import { CardReorderContext, SortableCard } from '#/components/sortable-cards.tsx'
 import dazLogo from '#/assets/daz-logo.png'
 import {
+  awaitBatchPickup,
   copyDazScene,
   MultipleDazInstancesError,
   dazStudioRunning,
@@ -46,6 +48,7 @@ import {
   revealPath,
   relinkScene,
   romAnimationFresh,
+  romBatchFinished,
   sceneWearables,
 } from '#/lib/rom/api.ts'
 import { sceneExportSubfolders, sceneHairExportEnabled } from '@dth/rom'
@@ -521,6 +524,9 @@ export function DazSceneField({
   // The ROM handoff found several Daz Studios open — a dialog, not a toast,
   // since the user has to go close one first (see MultipleDazModal).
   const [multiDaz, setMultiDaz] = useState(false)
+  // The ROM handoff went to a Daz that is shutting down: wait it out, then start
+  // a fresh one (see WaitForDazCloseModal).
+  const [dazClosing, setDazClosing] = useState(false)
   // onGenerateRom's poll can run for up to 30 minutes — without a cancellation
   // flag it outlives this component and auto-opens the ROM scene in Daz long
   // after the user navigated away. Cleared on unmount (and re-armed on mount,
@@ -560,6 +566,7 @@ export function DazSceneField({
 
   async function onGenerateRom(scene: string) {
     setMenuFor(null)
+    setError('')
     setGeneratingRom(scene)
     try {
       const { romPath, dazWasRunning, startedAt } = await generateRomAnimation({
@@ -574,6 +581,14 @@ export function DazSceneField({
           ? 'Daz Studio is building the ROM animation — it opens by itself once saved.'
           : 'Started Daz Studio — the ROM animation opens by itself once saved.',
       )
+      // A closing Daz still counts as running but no longer takes jobs, so the
+      // batch would wait forever. Beside the poll below, not before it: a Daz
+      // that is merely slow to claim still delivers.
+      if (dazWasRunning) {
+        void awaitBatchPickup().then((claimed) => {
+          if (!claimed && romPollAlive.current) setDazClosing(true)
+        })
+      }
       // Freshness (mtime ≥ handoff), not existence: a regenerate OVERWRITES.
       // The Generate-ROM click's async handler — never render.
       // oxlint-disable-next-line react/purity
@@ -588,7 +603,12 @@ export function DazSceneField({
         // Unmounted (navigated away, character switched) — stop silently; Daz
         // finishes its run either way, and the auto-open must not fire later.
         if (!romPollAlive.current) return
-        if (await romAnimationFresh({ data: { romPath, sinceMs: startedAt } })) {
+        // Saved AND the batch closed: opening it in between is refused.
+        if (
+          (await romAnimationFresh({ data: { romPath, sinceMs: startedAt } })) &&
+          (await romBatchFinished())
+        ) {
+          if (!romPollAlive.current) return
           // Just built from the current definition — ready without waiting for
           // the next focus re-read.
           setRomReadySet((prev) => new Set(prev).add(scene))
@@ -1771,6 +1791,13 @@ export function DazSceneField({
             </Button>
           </div>
         </Modal>
+      )}
+      {dazClosing && (
+        <WaitForDazCloseModal
+          handoff="rom"
+          onDone={() => setDazClosing(false)}
+          onCancel={() => setDazClosing(false)}
+        />
       )}
       <MultipleDazModal open={multiDaz} onClose={() => setMultiDaz(false)} />
 
