@@ -236,7 +236,20 @@ export type ArtDirectionFrame = z.infer<typeof artDirectionFrameSchema>
  */
 export const ART_DIRECTION_CATALOG: Record<
   'gp' | 'dk',
-  ReadonlyArray<{ frame: number; name: string; required: boolean; note?: string }>
+  ReadonlyArray<{
+    frame: number
+    name: string
+    required: boolean
+    note?: string
+    /** The corrective morph DTH ships for this frame (`dth_dk9_*`, on the graft).
+     *  Opt-in: sculpted on the base Dicktator shape, so the preset ROM leaves it
+     *  at 0. The names don't follow the frame names (`Bend` + side = `side_*`), and
+     *  ScrotumStretch / ScrotumCompact have none. */
+    corrective?: string
+    /** Offset of the last frame that keeps this frame's morphs. The poses after it
+     *  build on this shape (DTH's guide copies it onto the fences around them). */
+    holdThrough?: number
+  }>
 > = {
   gp: [
     { frame: 96, name: 'VaginaOpen', required: false, note: 'beyond the default pose' },
@@ -247,31 +260,31 @@ export const ART_DIRECTION_CATALOG: Record<
     { frame: 103, name: 'ClitorisErect', required: false },
   ],
   dk: [
-    { frame: 13, name: 'ScrotumBendBackward', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 14, name: 'ScrotumBendForward', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 15, name: 'ScrotumBendLeft', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 16, name: 'ScrotumBendRight', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 17, name: 'ScrotumTwistLeft', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 18, name: 'ScrotumTwistRight', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 19, name: 'ScrotumStretch', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 20, name: 'ScrotumCompact', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 21, name: 'TesticleMoveOut_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 22, name: 'TesticleMoveIn_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 23, name: 'TesticleMoveUp_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 24, name: 'TesticleMoveDown_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 25, name: 'TesticleMoveForward_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 26, name: 'TesticleMoveBackward_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 27, name: 'TesticleMoveOut_r', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 28, name: 'TesticleMoveIn_r', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 29, name: 'TesticleMoveUp_r', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 30, name: 'TesticleMoveDown_r', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 31, name: 'TesticleMoveForward_r', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 32, name: 'TesticleMoveBackward_r', required: false, note: 'dth_dk9_* correctives' },
+    { frame: 13, name: 'ScrotumBendBackward', required: false, corrective: 'dth_dk9_scrotum_bend_backward' },
+    { frame: 14, name: 'ScrotumBendForward', required: false, corrective: 'dth_dk9_scrotum_bend_forward' },
+    { frame: 15, name: 'ScrotumBendLeft', required: false, corrective: 'dth_dk9_scrotum_side_left' },
+    { frame: 16, name: 'ScrotumBendRight', required: false, corrective: 'dth_dk9_scrotum_side_right' },
+    { frame: 17, name: 'ScrotumTwistLeft', required: false, corrective: 'dth_dk9_scrotum_twist_left' },
+    { frame: 18, name: 'ScrotumTwistRight', required: false, corrective: 'dth_dk9_scrotum_twist_right' },
+    { frame: 19, name: 'ScrotumStretch', required: false },
+    { frame: 20, name: 'ScrotumCompact', required: false },
+    { frame: 21, name: 'TesticleMoveOut_l', required: false, corrective: 'dth_dk9_testicle_out_l' },
+    { frame: 22, name: 'TesticleMoveIn_l', required: false, corrective: 'dth_dk9_testicle_in_l' },
+    { frame: 23, name: 'TesticleMoveUp_l', required: false, corrective: 'dth_dk9_testicle_up_l' },
+    { frame: 24, name: 'TesticleMoveDown_l', required: false, corrective: 'dth_dk9_testicle_down_l' },
+    { frame: 25, name: 'TesticleMoveForward_l', required: false, corrective: 'dth_dk9_testicle_forward_l' },
+    { frame: 26, name: 'TesticleMoveBackward_l', required: false, corrective: 'dth_dk9_testicle_backward_l' },
+    { frame: 27, name: 'TesticleMoveOut_r', required: false, corrective: 'dth_dk9_testicle_out_r' },
+    { frame: 28, name: 'TesticleMoveIn_r', required: false, corrective: 'dth_dk9_testicle_in_r' },
+    { frame: 29, name: 'TesticleMoveUp_r', required: false, corrective: 'dth_dk9_testicle_up_r' },
+    { frame: 30, name: 'TesticleMoveDown_r', required: false, corrective: 'dth_dk9_testicle_down_r' },
+    { frame: 31, name: 'TesticleMoveForward_r', required: false, corrective: 'dth_dk9_testicle_forward_r' },
+    { frame: 32, name: 'TesticleMoveBackward_r', required: false, corrective: 'dth_dk9_testicle_backward_r' },
     { frame: 34, name: 'ForeskinCoverStage01', required: false, note: 'required for uncircumcised setups' },
     { frame: 35, name: 'ForeskinCoverStage02', required: false, note: 'required for uncircumcised setups' },
     { frame: 36, name: 'ForeskinCoverStage03', required: false, note: 'required for uncircumcised setups' },
     { frame: 37, name: 'ForeskinCoverStage04', required: false, note: 'required for uncircumcised setups' },
-    { frame: 38, name: 'ForeskinCoverStage05', required: false, note: 'required for uncircumcised setups' },
+    { frame: 38, name: 'ForeskinCoverStage05', required: false, note: 'required for uncircumcised setups', holdThrough: 46 },
     { frame: 40, name: 'ForeskinBendDown', required: false, note: 'uncircumcised setups only' },
     { frame: 41, name: 'ForeskinBendUp', required: false, note: 'uncircumcised setups only' },
     { frame: 42, name: 'ForeskinBendLeft', required: false, note: 'uncircumcised setups only' },
@@ -846,7 +859,7 @@ export const CHARACTER_SCHEMA_VERSION = 38
  * step — is `.ai/schema-history.md`. Bumping this means adding the entry there,
  * in the same commit.
  */
-export const RUNTIME_VERSION = 107
+export const RUNTIME_VERSION = 110
 
 /**
  * DTH releases at which the generated **PoseAsset CSV** format changed in a

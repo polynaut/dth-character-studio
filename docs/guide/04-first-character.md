@@ -172,6 +172,12 @@ preset ROM** do nothing until you set a morph there.
 
 - **The geograft must be fitted to the figure in the Daz scene.**
 - **Preset only appears where the DTH release ships that asset.**
+- **Dicktator:** the scrotum and testicle frames offer **Add DTH corrective**, the
+  morph DTH ships for that pose. It is made for the base shape, so check it in Daz
+  and lower the value if it looks wrong.
+- **Dicktator with a foreskin:** fill `ForeskinCoverStage01` to `05`, usually with one
+  dial rising from `20 %` to `100 %`. The shape on `05` stays on for the bend and twist
+  frames after it, so leave those empty. Without a foreskin, leave all of them empty.
 - Built your own pose asset for the graft? Switch GEN to **Custom**.
 
 </td></tr></table>

@@ -1479,3 +1479,34 @@ v107 — the export makes sure Daz shows a 3D viewport first (`dthEnsureViewport
       set is moved aside. Full account: gotchas-daz.md. The hair half is by
       analogy: a hair export without a viewport was not measured. Regenerated
       scripts only - no migration.
+v108 — art direction writes each DIAL once instead of each frame. A dial used on
+      two consecutive frames used to erase itself: every frame keyed 0 on both
+      neighbours, so only the last one survived (read from the code, and pinned
+      in dialed-walked-gate.test.ts). The Dicktator foreskin stages (offsets
+      34-38) are exactly that case. New `holdThrough` on an emitted frame: stage
+      05's morphs stay on through offset 46, because the bend/twist poses 40-45
+      build on the covered shape while the preset's own keys at 39 and 46 are 0
+      (measured in DK9 - Dicktator.duf). Live in Daz 2026-12-28 (Matt): ramp and
+      hold keyed as intended. Regenerated scripts
+      only - no migration.
+v109 — a morph's node is also found by its name WITHOUT the instance number
+      (`findRomNode`, shared by the ROM walk, its gate, the frame-0 anchor and
+      art direction; frame-0 morphs match the same way). The morph index strips
+      `_<digits>`, so picking a Dicktator 9 suggestion stored "G9Dicktator",
+      while the node is "G9Dicktator_8666" labelled "DicktatorG9" - neither
+      lookup matched. Golden Palace only worked because its label equals the
+      stripped name. Live in Daz 2026-12-28 (Matt). Regenerated scripts only - no migration.
+v110 — the Dicktator block keeps the character's own DK shape (`holdGraftDials`).
+      Measured 2026-12-28 in Matt's saved ROM: the DK9 preset keys every dial to
+      0 at offsets 39/46/47/49/52, so a dialed DK_ShaftLength (0.076) and
+      DK_Shaft_Scale 2 (0.211) ramped to 0 from frame 626 to 665. The DTH guide
+      covers this by restoring the figure onto those fences; ours were switched
+      off. 0 keys inside the block now return to the dialed value, the size pose
+      at offset 53 (-0.5) stays as authored. DK_Shaft_Scale 2 has no mesh deltas
+      and is a property of the node, so the modifier-only close-out also missed
+      it and its -0.5 had no ramp-down for blocks after DK. DK only: GP keeps
+      its fences, its node-owned dials are unchecked. OPEN: a dial that is both
+      dialed and walked by the preset (offset 53) may drift between fbx and
+      alembic (gotchas-daz.md); not measured on a graft. Live in Daz 2026-12-28: Remo confirmed the size
+      stays constant.
+      Regenerated scripts only - no migration.

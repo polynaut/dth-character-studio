@@ -1267,6 +1267,28 @@ function createMorphFrames( oNode, morphConfigs, iStartFrame){
 }
 
 
+// A node's name without its trailing _<digits>: the form the morph index stores
+// (dthScanFigureInto), so the form a picked suggestion puts on a morph.
+function nodeNameWithoutInstance(oNode){
+	return String(oNode.getName()).replace(/_\d+$/, "");
+}
+
+// The node a morph's stored `node` means: exact name, then label, then the name
+// without its instance number (v109). The last one is what finds Dicktator 9
+// from a picked suggestion - the index says "G9Dicktator", while the node is
+// "G9Dicktator_8666" labelled "DicktatorG9".
+function findRomNode(oNodeRoot, sNode){
+	if(oNodeRoot.getName() == sNode || oNodeRoot.getLabel() == sNode) return oNodeRoot;
+	var oNode = oNodeRoot.findNodeChild(sNode, true);
+	if(!oNode) oNode = oNodeRoot.findNodeChildByLabel(sNode, true);
+	if(oNode) return oNode;
+	var aNodes = [oNodeRoot].concat(oNodeRoot.getNodeChildren(true));
+	for(var i = 0; i < aNodes.length; i++){
+		if(nodeNameWithoutInstance(aNodes[i]) == sNode) return aNodes[i];
+	}
+	return null;
+}
+
 // Key every walked morph to 0 at a specific frame (typically frame 0), so the
 // sawtooth has an anchored floor and nothing interpolates across the ROM start.
 // ALWAYS 0 (runtime v82): a non-zero anchor cannot survive the exporter's FBX
@@ -1286,12 +1308,7 @@ function resetFrameDatasAtFrame(oNodeRoot, frameDatas, resetFrame){
 
 				// Find the node
 				var oNode;
-				if(oNodeRoot.getName() == keyData.nodeName || oNodeRoot.getLabel() == keyData.nodeName)
-					oNode = oNodeRoot;
-				else
-					oNode = oNodeRoot.findNodeChild(keyData.nodeName, true);
-				if(!oNode)
-					oNode = oNodeRoot.findNodeChildByLabel(keyData.nodeName, true);
+				oNode = findRomNode(oNodeRoot, keyData.nodeName);
 
 				if(oNode){
 					// The property: resolveKeyDataProp — THE one chain, shared
@@ -1389,12 +1406,7 @@ function checkDialedWalkedMorphs(oNodeRoot, frameDatas){
 				// controls were writable but invisible to both).
 				var oVerdict = false;
 				var oNode;
-				if(oNodeRoot.getName() == keyData.nodeName || oNodeRoot.getLabel() == keyData.nodeName)
-					oNode = oNodeRoot;
-				else
-					oNode = oNodeRoot.findNodeChild(keyData.nodeName, true);
-				if(!oNode)
-					oNode = oNodeRoot.findNodeChildByLabel(keyData.nodeName, true);
+				oNode = findRomNode(oNodeRoot, keyData.nodeName);
 				if(oNode){
 					var oProp = resolveKeyDataProp(oNode, keyData.propName, false);
 					if(oProp){
@@ -1464,12 +1476,7 @@ function applyKeyData(oNodeRoot, keyData, overrideFrameIdx){
 	print("Creating morph frame on", keyData.nodeName, "prop:", keyData.propName, "value:", keyData.propValue);
 	var oNode;
 	// Try matching by name or label
-	if(oNodeRoot.getName() == keyData.nodeName || oNodeRoot.getLabel() == keyData.nodeName)
-		oNode = oNodeRoot;
-	else
-		oNode = oNodeRoot.findNodeChild(keyData.nodeName, true);
-	if(!oNode)
-		oNode = oNodeRoot.findNodeChildByLabel(keyData.nodeName, true);
+	oNode = findRomNode(oNodeRoot, keyData.nodeName);
 	if(oNode){
 		print("  Node found:", oNode.getName(), "/ Label:", oNode.getLabel());
 		// The four-step chain lives in resolveKeyDataProp — shared verbatim
@@ -1686,6 +1693,102 @@ function closeDanglingMorphKeys(oNodes, iBoundaryFrame, baselineValues, rawBasel
 		}
 	}
 	print("Closed", iClosed, "dangling morph key(s) at frame", iBoundaryFrame);
+}
+
+// Node-owned floats that are rig/scene plumbing, not shape dials (the morph
+// scan's DTH_RX_SKIP_GROUP, which lives in a file the ROM build never includes).
+var DTH_RX_PLUMBING_GROUP = /^\/?(General|Transforms|Display|Simulation|Smoothing|Mesh Smoothing|Line Tessellation|Rigid Follow|Instances)($|\/)/;
+
+/**
+ * Every shape dial of a geograft: its DzMorph modifiers AND the floats the node
+ * owns itself. The second kind is a dial without mesh deltas - Dicktator's
+ * "DK_Shaft_Scale 2" only scales bones - which no modifier walk ever sees.
+ */
+function forEachGraftDial(oNode, fnVisit){
+	var oObj = oNode.getObject();
+	if(oObj){
+		for(var i = 0; i < oObj.getNumModifiers(); i++){
+			var oMod = oObj.getModifier(i);
+			if(!oMod || !oMod.inherits("DzMorph")) continue;
+			var oProp = oMod.getValueControl();
+			if(oProp) fnVisit("mod|" + oMod.getName(), oProp);
+		}
+	}
+	for(var j = 0; j < oNode.getNumProperties(); j++){
+		var oNodeProp = oNode.getProperty(j);
+		if(!oNodeProp || !oNodeProp.inherits("DzFloatProperty")) continue;
+		if(DTH_RX_PLUMBING_GROUP.test(String(oNodeProp.getPath()))) continue;
+		fnVisit("prop|" + oNodeProp.getName(), oNodeProp);
+	}
+}
+
+/** RAW frame-0 values of a geograft's dials, before any preset keys them (raw for
+ *  the reason memorizeRawMorphsAtFrame0 gives). Read by holdGraftDials. */
+function memorizeGraftDials(oNode){
+	var oSnapshot = { raw: true, values: {} };
+	forEachGraftDial(oNode, function(sKey, oProp){
+		var fRaw = (typeof oProp.getRawValue == "function") ? oProp.getRawValue(0) : undefined;
+		if(typeof fRaw != "number"){
+			oSnapshot.raw = false;
+			fRaw = oProp.getValue(0);
+		}
+		oSnapshot.values[sKey] = fRaw;
+	});
+	return oSnapshot;
+}
+
+/**
+ * Keep a geograft's own shape through its preset block (v110).
+ *
+ * A preset is authored on a graft with every dial at 0, so its rest keys are 0.
+ * On a character that dials the graft, each rest key pulls the shape away.
+ * Measured on Matt 2026-12-28 (DK9 - Dicktator.duf, rest keys at offsets 39, 46,
+ * 47, 49, 52): DK_ShaftLength 0.076 and DK_Shaft_Scale 2 0.211 ramped to 0 from
+ * the block start to offset 39 and stayed there, so he shrank over 39 frames.
+ *
+ * A 0 key inside the block goes back to the dialed value; a non-zero key is a
+ * pose and is left alone. A block's last pose gets its ramp-down at the boundary,
+ * which closeDanglingMorphKeys cannot do for a node-owned dial.
+ */
+function holdGraftDials(oNode, oBaseline, iStartFrame, iBoundaryFrame){
+	var tStart = iStartFrame * Scene.getTimeStep();
+	var tBoundary = iBoundaryFrame * Scene.getTimeStep();
+	var iHeld = 0, iClosed = 0;
+	forEachGraftDial(oNode, function(sKey, oProp){
+		var fBase = oBaseline.values[sKey];
+		var iKeys = oProp.getNumKeys();
+		if(fBase === undefined || iKeys < 1) return;
+		// An evaluated baseline on a driven dial would double-apply its driver.
+		if(!oBaseline.raw && typeof oProp.getNumControllers == "function" && oProp.getNumControllers() > 0) return;
+		// DS6 asks "keep limits?" in a modal for a value outside them, which
+		// hangs an unattended build. Unclamp only then (see closeDanglingMorphKeys).
+		var fnSet = function(tTime){
+			var bOutside = (typeof oProp.getMin == "function" && typeof oProp.getMax == "function")
+				? (fBase < oProp.getMin() || fBase > oProp.getMax()) : true;
+			if(bOutside && typeof oProp.setIsClamped === "function") oProp.setIsClamped(false);
+			oProp.setValue(tTime, fBase);
+		};
+		if(!approx_eq(fBase, 0)){
+			var bHeld = false;
+			for(var k = 0; k < iKeys; k++){
+				var tKey = oProp.getKeyTime(k);
+				if(tKey < tStart || tKey >= tBoundary || !approx_eq(oProp.getKeyValue(k), 0)) continue;
+				fnSet(tKey);
+				bHeld = true;
+			}
+			if(bHeld){
+				iHeld++;
+				print("Held", oProp.getLabel(), "at", fBase, "through the preset block");
+			}
+		}
+		var iLast = oProp.getNumKeys() - 1;
+		var tLast = oProp.getKeyTime(iLast);
+		if(tLast >= tStart && tLast < tBoundary && !approx_eq(oProp.getKeyValue(iLast), fBase)){
+			fnSet(tBoundary);
+			iClosed++;
+		}
+	});
+	print("Held", iHeld, "dial(s) of", oNode.getLabel(), "through the block, closed", iClosed, "at frame", iBoundaryFrame);
 }
 
 /**
@@ -2299,7 +2402,8 @@ function applyFrameZeroMorphs(oNodeRoot, frameZeroMorphs) {
         for (var n = 0; n < aNodes.length; n++) {
             var oNode = aNodes[n];
             // Scoped row: only the node(s) answering to the stored name/label.
-            if (config.node && oNode.getName() != config.node && oNode.getLabel() != config.node)
+            if (config.node && oNode.getName() != config.node && oNode.getLabel() != config.node
+                && nodeNameWithoutInstance(oNode) != config.node)
                 continue;
             // Morph modifiers first (most reliable for morphs — see applyKeyData),
             // then plain/controller properties by name and by UI label.
@@ -2680,19 +2784,54 @@ function restoreNodeTransforms(oNodeRoot, preserveNodeTransforms) {
     }
 }
 
+// Key one art-directed dial: its value on every frame that has one, and 0 on the
+// frames next to those, so nothing interpolates into the poses around them.
+function writeArtDirectionDial(oDial) {
+    if (!oDial.prop.inherits("DzFloatProperty")) {
+        print("Error: Property is not a DzFloatProperty.");
+        return;
+    }
+    var timeStep = Scene.getTimeStep();
+    // A counted loop, NOT for-in: Daz's engine also yields inherited keys there
+    // (see setFencePoses).
+    var valueAt = function (iFrame) {
+        return oDial.values[iFrame] !== undefined ? oDial.values[iFrame] : oDial.held[iFrame];
+    };
+    var i;
+    // Neighbours first, so the values are the last thing written.
+    for (i = oDial.first; i <= oDial.last; i++) {
+        if (valueAt(i) === undefined) continue;
+        if (valueAt(i - 1) === undefined) oDial.prop.setValue((i - 1) * timeStep, 0);
+        if (valueAt(i + 1) === undefined) oDial.prop.setValue((i + 1) * timeStep, 0);
+    }
+    for (i = oDial.first; i <= oDial.last; i++) {
+        if (valueAt(i) === undefined) continue;
+        oDial.prop.setValue(i * timeStep, valueAt(i));
+        print("  Set", oDial.label, "=", valueAt(i), "at frame", i);
+    }
+}
+
 // Apply the character's art-direction frames (inline `config.gpArtDirection` /
 // `config.dkArtDirection` of the single-file character script) onto the GP/DK
 // ROM block starting at `startFrame`.
+//
+// Two passes (v108): first collect what each dial is worth on which frame, then
+// write each dial once. Writing frame by frame let a dial used on two frames in a
+// row erase itself, because each frame zeroed its neighbours - and the Dicktator
+// foreskin stages (offsets 34-38) are one dial ramping over five frames.
+// A frame's `holdThrough` keeps its morphs on the frames after it, up to that
+// offset; a frame that names the same dial itself wins over the hold.
 function applyArtDirectionData(jsonData, oNodeRoot, startFrame) {
     if (!jsonData || !jsonData.frames || !Array.isArray(jsonData.frames)) {
         print("ERROR: art direction data missing 'frames' array");
         return false;
     }
 
-    var timeStep = Scene.getTimeStep();
     var appliedCount = 0;
+    var aDials = []; // {prop, label, first, last, values: {frame: value}, held: {frame: value}}
+    var oDialIndex = {}; // node|prop -> index into aDials
     // The dialed-walked-morph gate, art-direction leg (runtime v82): these
-    // morphs sawtooth through createMorphFrame with the same 0 floor as
+    // morphs sawtooth (writeArtDirectionDial) with the same 0 floor as
     // frameDatas morphs, so a dialed one drifts identically - but they never
     // enter frameDatas, so checkDialedWalkedMorphs cannot see them. Each dial
     // is read at FIRST encounter, before this pass keys the channel (keying
@@ -2716,15 +2855,7 @@ function applyArtDirectionData(jsonData, oNodeRoot, startFrame) {
             var morph = frameEntry.morphs[j];
 
             // Find the node
-            var oNode;
-            if (oNodeRoot.getName() === morph.node || oNodeRoot.getLabel() === morph.node) {
-                oNode = oNodeRoot;
-            } else {
-                oNode = oNodeRoot.findNodeChild(morph.node, true);
-            }
-            if (!oNode) {
-                oNode = oNodeRoot.findNodeChildByLabel(morph.node, true);
-            }
+            var oNode = findRomNode(oNodeRoot, morph.node);
 
             if (!oNode) {
                 logRunFailedMorph(absoluteFrame, morph.node, morph.prop, "node not found (art direction)");
@@ -2765,19 +2896,36 @@ function applyArtDirectionData(jsonData, oNodeRoot, startFrame) {
                 continue;
             }
 
-            var sDialKey = morph.node + "|" + morph.prop;
+            // Keyed on the node FOUND, not the name typed: "G9Dicktator" and
+            // "DicktatorG9" are one node, and two entries would zero each other.
+            var sDialKey = oNode.getName() + "|" + morph.prop;
             if (oDialSeen[sDialKey] === undefined) oDialSeen[sDialKey] = dialedWalkedVerdict(oProp);
             if (oDialSeen[sDialKey]) {
                 logRunFailedMorph(absoluteFrame, morph.node, morph.prop,
                     dialedWalkedReason(oDialSeen[sDialKey]), "dialed-walked");
             }
 
-            // Apply the morph value at this frame using sawtooth pattern
-            createMorphFrame(oProp, absoluteFrame, morph.value);
-            print("  Set", morph.prop, "=", morph.value, "at frame", absoluteFrame, "(sawtooth)");
+            if (oDialIndex[sDialKey] === undefined) {
+                oDialIndex[sDialKey] = aDials.length;
+                aDials.push({
+                    prop: oProp, label: morph.prop, values: {}, held: {},
+                    first: absoluteFrame, last: absoluteFrame
+                });
+            }
+            var oDial = aDials[oDialIndex[sDialKey]];
+            oDial.values[absoluteFrame] = morph.value;
+            oDial.first = Math.min(oDial.first, absoluteFrame);
+            oDial.last = Math.max(oDial.last, absoluteFrame);
+            if (frameEntry.holdThrough !== undefined) {
+                var iHoldEnd = parseInt(frameEntry.holdThrough) + startFrame;
+                for (var h = absoluteFrame + 1; h <= iHoldEnd; h++) oDial.held[h] = morph.value;
+                oDial.last = Math.max(oDial.last, iHoldEnd);
+            }
             appliedCount++;
         }
     }
+
+    for (var d = 0; d < aDials.length; d++) writeArtDirectionDial(aDials[d]);
 
     print("Applied", appliedCount, "GP art direction morphs");
     return true;

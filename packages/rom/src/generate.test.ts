@@ -1246,6 +1246,26 @@ describe('buildArtDirectionData', () => {
     expect(config.dkArtDirection).toBeUndefined()
   })
 
+  it('holds the covered foreskin shape through its closing fence, inside the block', () => {
+    const sections = makeSections()
+    sections.GEN.enabled = true
+    sections.GEN.artDirection = [37, 38].map((frame) => ({
+      id: `f${frame}`,
+      rom: 'dk' as const,
+      frame,
+      name: `ForeskinCoverStage0${frame - 33}`,
+      morphs: [{ id: `m${frame}`, node: 'DicktatorG9', prop: 'DK_Foreskin Preset 01', value: 1 }],
+    }))
+    const character = makeCharacter({ gender: 'male', sections })
+    const holds = (length?: number) =>
+      buildArtDirectionData(character, 'dk', 'DK9', 'Dicktator', length)?.frames.map(
+        (f) => f.holdThrough,
+      )
+    expect(holds(54)).toEqual([undefined, 46])
+    expect(holds()).toEqual([undefined, 46])
+    expect(holds(42)).toEqual([undefined, 41])
+  })
+
   it('drops art-direction frames that key at or beyond the measured block length', () => {
     const sections = makeSections()
     sections.GEN.enabled = true
