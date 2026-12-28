@@ -206,6 +206,7 @@ export {
   openSceneInRunningDaz,
   pendingExportHandoffState,
   romAnimationFresh,
+  romBatchFinished,
   startProjectScan,
   startSceneScan,
   fetchSceneScanProgress,

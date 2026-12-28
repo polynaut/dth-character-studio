@@ -206,6 +206,40 @@ describe('Morph name autocomplete (scanned index)', () => {
     expect(morph.node).toBe('GoldenPalace_G9')
   })
 
+  it('ignores separators, so Daz and internal spelling can be mixed', () => {
+    render(
+      <RomSections
+        sections={sectionsWithSingleMorphPose()}
+        genesis="G9"
+        gender="male"
+        skinning="dqs"
+        catalog={{ folder: '', assets: [], error: null }}
+        presetFrames={{ base: 328, gp: 104, dk: 54, phys: 43 }}
+        morphIndex={[
+          ...morphIndex,
+          {
+            node: 'G9Dicktator',
+            nodeLabel: 'DicktatorG9',
+            label: 'DK_Foreskin Fix_Glans Inflate 1',
+            name: 'DK_ForeskinFix_GlansInflate1',
+          },
+        ]}
+        onChange={() => {}}
+      />,
+    )
+    fireEvent.click(screen.getByText('Full Body'))
+    const input = screen.getByPlaceholderText('body_bs_BodyTone')
+    fireEvent.focus(input)
+    for (const value of ['GlansInflate', 'DK_GlansInflate', 'DK_Foreskin Fix_GlansInflate', 'glans inflate 1']) {
+      fireEvent.change(input, { target: { value } })
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+        expect.stringContaining('DK_ForeskinFix_GlansInflate1'),
+      ])
+    }
+    fireEvent.change(input, { target: { value: 'glans deflate' } })
+    expect(screen.queryByRole('option')).toBeNull()
+  })
+
   it('stays quiet without an index and below two typed characters', () => {
     render(
       <RomSections

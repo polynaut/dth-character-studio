@@ -41,10 +41,18 @@ const UNREADABLE_LIMIT = 10
  *  blip is just a tick that gets retried. */
 const PROBLEM_AFTER_FAILURES = 3
 
+/** What the modal calls the queued batch, and how that batch is called off. */
+const HANDOFF_COPY = {
+  export: { noun: 'export', abort: 'the header button aborts it' },
+  rom: { noun: 'ROM build', abort: 'Settings → App Data clears it' },
+} as const
+
 export function WaitForDazCloseModal({
+  handoff = 'export',
   onDone,
   onCancel,
 }: {
+  handoff?: keyof typeof HANDOFF_COPY
   /** The wait resolved: `started` = this modal started a Daz (or one reappeared)
    *  for the pending batch AND the batch is now being worked; false = nothing
    *  left to start — the handoff disappeared (aborted or already finished) or a
@@ -143,7 +151,7 @@ export function WaitForDazCloseModal({
           setProblem(
             stage === 'launch'
               ? `Starting Daz Studio failed — still retrying: ${detail}`
-              : `Checking on the export failed — still retrying: ${detail}`,
+              : `Checking on the ${HANDOFF_COPY[handoff].noun} failed — still retrying: ${detail}`,
           )
         }
       } finally {
@@ -166,13 +174,14 @@ export function WaitForDazCloseModal({
     // Mount-only: the callbacks are stable enough for this modal's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])
+  const { noun, abort } = HANDOFF_COPY[handoff]
   return (
     <Modal
       open
       onClose={onCancel}
       title={
         phase === 'stalled'
-          ? 'Daz Studio isn’t picking the export up'
+          ? `Daz Studio isn’t picking the ${noun} up`
           : phase === 'starting'
             ? 'Starting Daz Studio…'
             : 'Waiting for Daz Studio to close…'
@@ -183,10 +192,10 @@ export function WaitForDazCloseModal({
         {phase !== 'stalled' && <Loader2 className="size-4 shrink-0 animate-spin" />}
         <span>
           {phase === 'stalled'
-            ? 'Daz Studio was started several times and keeps exiting before it picks the export up. Starting it by hand should run the batch — its Runner claims the queued export on launch. Closing this keeps the batch queued (the header button aborts it).'
+            ? `Daz Studio was started several times and keeps exiting before it picks the ${noun} up. Starting it by hand should run the batch — its Runner claims the queued ${noun} on launch. Closing this keeps the batch queued (${abort}).`
             : phase === 'starting'
-              ? 'Daz Studio is starting and picks the export up on launch — this closes as soon as the batch begins.'
-              : 'Daz Studio didn’t pick the export up — it’s probably still closing. As soon as the process is gone, Daz Studio starts again by itself and runs the export. Closing this keeps the batch queued (the header button aborts it).'}
+              ? `Daz Studio is starting and picks the ${noun} up on launch — this closes as soon as the batch begins.`
+              : `Daz Studio didn’t pick the ${noun} up — it’s probably still closing. As soon as the process is gone, Daz Studio starts again by itself and runs the ${noun}. Closing this keeps the batch queued (${abort}).`}
         </span>
       </p>
       {problem && <StatusIndicator tone="error" className="flex mt-2">{problem}</StatusIndicator>}

@@ -56,6 +56,7 @@ export {
   generateRomAnimation,
   launchDazForPendingJobs,
   pendingExportHandoffState,
+  romBatchFinished,
 } from './execute/jobs.ts'
 export type { ExecuteJobsSummary, ExecuteSceneStatus } from './execute/jobs.ts'
 

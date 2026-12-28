@@ -642,6 +642,29 @@ export async function pendingExportHandoffState(): Promise<PendingHandoffClass> 
   })
 }
 
+/**
+ * Whether Daz is through with the handed-off batch and takes a new job.
+ *
+ * NOT the same moment as "the ROM file is there": the Runner still closes the
+ * scene and settles for about 6 s after the script has saved (measured
+ * 2026-12-28, five runs), and refuses an open-scene handoff until then.
+ */
+export async function romBatchFinished(): Promise<boolean> {
+  if (!isTauri()) return true
+  const paths = await exporterJobFilePaths()
+  if (!paths) return true
+  try {
+    if (await exists(paths.pending)) return false
+    if (!(await exists(paths.running))) return true
+    if (parseJobFileJson(await readTextFile(paths.running))?.progress === 100) return true
+  } catch {
+    // Mid-rewrite: ask again on the next tick.
+    return false
+  }
+  // Below 100 for good once Daz is gone; opening the file launches a fresh one.
+  return !(await dazStudioRunningNative(true, 'any'))
+}
+
 export const generateRomInput = charScopeInput.extend({
   /** The linked scene to build + save the ROM animation for. */
   scenePath: z.string().min(1),
@@ -695,7 +718,9 @@ export async function generateRomAnimation({
       .then((text) => parseJobFileJson(text)?.progress === 100)
       // Unreadable or torn: assume a live batch — refusing is the safe guess.
       .catch(() => false)
-    if (!finished) {
+    // Below 100 with no Daz up at all is a dead run (Daz closed mid-build), not
+    // a live one — same rule as executeCharacterJobs.
+    if (!finished && (await dazStudioRunningNative(true, 'any'))) {
       throw new Error('Daz Studio is working through an export batch — try again when it finishes.')
     }
     await remove(paths.running).catch(() => {})
