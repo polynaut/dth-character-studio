@@ -203,3 +203,26 @@ export function motionGateVerdict(summaries: ReadonlyArray<MotionSummary>): Moti
   }
   return verdict
 }
+
+/** What one run's exporter log says about its motion — see {@link motionGateOutcome}. */
+export interface MotionGateOutcome {
+  /** Whether THIS run's motion was looked at. `false` = the newest run wrote
+   *  no summary (an exporter before 2.1.9, or a run that printed none): the
+   *  verdict below is then empty because nothing was seen — never a pass. */
+  checked: boolean
+  verdict: MotionGateVerdict
+}
+
+/**
+ * The motion gate over one exporter log, with "nobody looked" kept apart from
+ * "looked and fine". The two used to collapse into one silent non-failure, and
+ * an exporter that writes no summary then shipped a frozen walk under a green
+ * report (measured 2026-12-27). Only the newest run's own summary is judged
+ * ({@link newestRunWroteMotionSummary}); the history gate does the judging.
+ */
+export function motionGateOutcome(logText: string): MotionGateOutcome {
+  if (!newestRunWroteMotionSummary(logText)) {
+    return { checked: false, verdict: { degraded: false, collapsed: [], reasons: [] } }
+  }
+  return { checked: true, verdict: motionGateVerdict(parseMotionSummaries(logText)) }
+}

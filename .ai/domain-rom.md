@@ -114,9 +114,28 @@ parm) with the vendor's named path preferred; `op_scan` reports both sides as
 `timeline` (each with its own `known` flag — a project with no Alembic yet is
 UNKNOWN, never wrong); `validateHoudiniProject` badges `timeline-differs`;
 `timelineRangeDiffers` (houdini-defaults.ts) is the ONE comparison shared by
-badge, Defaults row and repair queue. NOT yet verified in a live hython run —
-`hou.playbar.*` headless is per docs, and the info-tree read needs a non-forced
-cook first (both marked in the code).
+badge, Defaults row and repair queue.
+
+**Under hython the info tree does not answer — the file does** (measured
+2026-12-28, hython 22.0.508, a generated project and a hand-made one): the
+Alembic SOP's info tree carries only `Dependency`, `General Info` and
+`SOP Info`; "Alembic SOP Info" is absent for the Import network's SOP AND for a
+fresh Alembic SOP on the same file, cooked or force-cooked, at any frame, while
+the node holds the full geometry. So from v0.86 until this was measured, every
+headless read said "no Alembic": generation kept Houdini's 1–300 playbar
+(`range` null), the scan reported `abcKnown: false`, the badge stayed silent
+and the repair had nothing to queue. `_alembic_file_frame_range`
+(material_utils.py; the same lines in houdini.rs) is the fallback both places
+take when the branch is missing: `_alembic_hom_extensions.alembicTimeRange(file)`
+× the SOP's own `fps` parm (the SOP reads the file at `frame / fps`, so frame 0
+is time 0 — no `+1`), a rounding hair snapped to the whole frame, and a range
+with no length treated as nothing to read. Live-run on a throwaway project:
+generation read back 0–382, the rescan badged an old generated project
+(1–300 vs 0–382), the repair set it, and the next scan was clean.
+`hou.playbar.setFrameRange` / `frameRange` work headless (same run). Whether
+the info tree answers in the Houdini GUI was not measured here. Scan answer
+version 12 exists because of this: the old "unknown" would otherwise be served
+from the store forever.
 
 ## Generated artifacts (per character)
 

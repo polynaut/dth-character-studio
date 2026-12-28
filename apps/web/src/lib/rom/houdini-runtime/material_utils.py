@@ -927,8 +927,10 @@ def _alembic_frame_range(abc):
     """`(start, end)` as the Alembic SOP's own info reports it, or None.
 
     None covers every "nothing to read" case the vendor routine guards or
-    implies: no node, a blank `fileName`, a file the SOP cannot load (its info
-    tree then has no "Alembic SOP Info" branch), or rows without both frames.
+    implies: no node, a blank `fileName`, a file that cannot be read. The info
+    tree is asked first (it is what the vendor routine reads); when it has no
+    "Alembic SOP Info" branch the file itself is asked
+    (`_alembic_file_frame_range` — under hython the branch is never there).
     A non-forced cook first: an uncooked SOP has no info tree to read, and
     cooking an already-cooked one is a no-op.
     """
@@ -948,19 +950,63 @@ def _alembic_frame_range(abc):
         pass
     try:
         branches = abc.infoTree().branches()
-        if "Alembic SOP Info" not in branches:
+        if "Alembic SOP Info" in branches:
+            fstart = fend = None
+            for row in branches["Alembic SOP Info"].rows():
+                if row[0] == "Start Frame":
+                    fstart = row[1]
+                if row[0] == "End Frame":
+                    fend = row[1]
+            if fstart is not None and fend is not None:
+                return (float(fstart), float(fend))
+    except Exception:
+        pass
+    return _alembic_file_frame_range(abc)
+
+
+def _alembic_file_frame_range(abc):
+    """`(start, end)` read off the Alembic FILE, or None — the answer when the
+    SOP's info tree has no "Alembic SOP Info" branch.
+
+    Measured 2026-12-28, hython 22.0.508: that branch is absent for the Import
+    network's Alembic SOP AND for a fresh Alembic SOP on the same file, cooked
+    or force-cooked, at any frame — while the node holds the full geometry. So
+    under hython the info tree alone reports "no Alembic" for every project,
+    and a generated scene kept Houdini's 1-300 playbar with nothing flagging
+    it. The file's own time range answers there.
+
+    Seconds become frames at the SOP's own `fps` parm (the SOP reads the file
+    at `frame / fps`, so frame 0 is time 0 — no Houdini `+1`). A range with no
+    length (a static file, one sample) is "nothing to read", never 0-0: setting
+    the playbar to a single frame would be worse than leaving it alone.
+    """
+    try:
+        import _alembic_hom_extensions as abc_ext
+
+        path = str(abc.parm("fileName").eval() or "").strip()
+        if not path or not os.path.isfile(path):
             return None
-        fstart = fend = None
-        for row in branches["Alembic SOP Info"].rows():
-            if row[0] == "Start Frame":
-                fstart = row[1]
-            if row[0] == "End Frame":
-                fend = row[1]
-        if fstart is None or fend is None:
+        rng = abc_ext.alembicTimeRange(path)
+        if not rng:
             return None
-        return (float(fstart), float(fend))
+        fps_parm = abc.parm("fps")
+        fps = float(fps_parm.eval()) if fps_parm is not None else float(hou.fps())
+        if fps <= 0:
+            return None
+        start = _snap_frame(float(rng[0]) * fps)
+        end = _snap_frame(float(rng[1]) * fps)
+        if end <= start:
+            return None
+        return (start, end)
     except Exception:
         return None
+
+
+def _snap_frame(frame):
+    """Seconds x fps lands a hair off the whole frame (12.7333.. x 30 =
+    381.99999..) — snap what is a rounding error, keep a real sub-frame."""
+    nearest = float(round(frame))
+    return nearest if abs(frame - nearest) < 1e-3 else frame
 
 
 def _timeline_info():

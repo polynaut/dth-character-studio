@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MOTION_DEGRADED_COLLAPSE_COUNT,
   motionGateVerdict,
+  motionGateOutcome,
   newestRunWroteMotionSummary,
   parseLastMotionSummary,
   parseMotionSummaries,
@@ -142,6 +143,26 @@ describe('newestRunWroteMotionSummary', () => {
     expect(newestRunWroteMotionSummary(RUN + END)).toBe(false)
     expect(newestRunWroteMotionSummary('')).toBe(false)
     expect(newestRunWroteMotionSummary(ITA_HEALTHY)).toBe(true)
+  })
+})
+
+describe('motionGateOutcome', () => {
+  const RUN = '[2026-08-24 15:53:10] [INFO] **** doExport triggered ****\n'
+  const END = '[2026-08-24 15:56:10] [INFO] **** doExport finished ****\n'
+
+  it('is unchecked, and not degraded, when the newest run wrote no summary', () => {
+    for (const log of ['', RUN + END, RUN + ITA_HEALTHY + END + RUN + ITA_DEGRADED + END + RUN + END]) {
+      const outcome = motionGateOutcome(log)
+      expect(outcome.checked).toBe(false)
+      expect(outcome.verdict.degraded).toBe(false)
+    }
+  })
+
+  it('is checked and carries the history verdict when the newest run wrote one', () => {
+    const healthy = motionGateOutcome(RUN + ITA_HEALTHY + END)
+    expect(healthy).toMatchObject({ checked: true, verdict: { degraded: false } })
+    const degraded = motionGateOutcome(RUN + ITA_HEALTHY + END + RUN + ITA_DEGRADED + END)
+    expect(degraded).toMatchObject({ checked: true, verdict: { degraded: true } })
   })
 })
 

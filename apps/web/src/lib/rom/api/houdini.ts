@@ -38,9 +38,7 @@ import { normalizeSceneKey } from '../execute-jobs'
 import type { HoudiniResult, HoudiniRunState } from '../houdini-jobs'
 import {
   cancelFlagPath,
-  motionGateVerdict,
-  newestRunWroteMotionSummary,
-  parseMotionSummaries,
+  motionGateOutcome,
 } from '@dth/rom'
 import type { Character } from '@dth/rom'
 // Houdini's half of the handoff, bundled as source and written into app-data
@@ -1190,6 +1188,11 @@ const verifyExportsInput = charScopeInput.extend({
   sinceMs: z.number().default(0),
 })
 
+/** The export-landed guard's line for a set whose motion nobody checked —
+ *  see the motion-summary gate in {@link verifyDazExportsLanded}. */
+export const MOTION_UNCHECKED_WARNING =
+  'the motion was not checked — the DTH Exporter wrote no motion summary for this run (versions before 2.1.9 never write one), so a frozen export would not be noticed. Scrub the timeline in Houdini before relying on it.'
+
 /** One scene whose export set did NOT land — see {@link verifyDazExportsLanded}. */
 export interface DeadExportScene {
   /** The scene key as the caller passed it (the batch's own list). */
@@ -1270,7 +1273,8 @@ export async function verifyDazExportsLanded({
         // history gate — motion-summary.ts says why absolutes lie), and only
         // a log written by THIS run may be judged at all (`sinceMs`; the log
         // accretes and survives the sweep). No new log = no verdict — an
-        // older exporter gates nothing. Skipped for hair-only batches
+        // older exporter gates nothing, and the scene carries a warning that
+        // says exactly that. Skipped for hair-only batches
         // (`requireDth` false): the hair pass writes no character walk.
         if (requireDth && !reason && sinceMs > 0) {
           const logPath = `${dth.slice(0, -'.dth'.length)}.log`
@@ -1278,17 +1282,22 @@ export async function verifyDazExportsLanded({
             (info) => info.mtime?.getTime() ?? 0,
             () => 0,
           )
-          if (logMtime >= sinceMs) {
-            const logText = await readTextFile(logPath).catch(() => '')
-            // A fresh mtime is not a fresh SUMMARY: a run that printed none
-            // leaves an older run's block last in the file, and that block
-            // must not be judged as this run's (`newestRunWroteMotionSummary`).
-            const motion = newestRunWroteMotionSummary(logText)
-              ? motionGateVerdict(parseMotionSummaries(logText))
-              : { degraded: false, reasons: [] }
-            if (motion.degraded) {
-              reason = `the exported meshes barely moved (${motion.reasons.join('; ')})`
+          // A fresh mtime is not a fresh SUMMARY: a run that printed none
+          // leaves an older run's block last in the file, and that block
+          // must not be judged as this run's (`newestRunWroteMotionSummary`).
+          const logText = logMtime >= sinceMs ? await readTextFile(logPath).catch(() => '') : ''
+          const motion = motionGateOutcome(logText)
+          if (motion.checked) {
+            if (motion.verdict.degraded) {
+              reason = `the exported meshes barely moved (${motion.verdict.reasons.join('; ')})`
             }
+          } else {
+            // No summary from this run is NOT a pass: nothing looked at the
+            // motion, and a set that lands full-size can still be a statue
+            // (measured 2026-12-27 on an exporter that writes no summary —
+            // every channel above said success). Say so beside the outcome;
+            // it never fails the scene, because nothing was seen to be wrong.
+            warning = [warning, MOTION_UNCHECKED_WARNING].filter(Boolean).join(' ')
           }
         }
       } catch {

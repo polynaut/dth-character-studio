@@ -184,8 +184,16 @@ export function scanCacheKey(
  *     older entry answers `[]`, which the export-dir check correctly treats as
  *     "not known" — and without the bump a project writing its sets outside
  *     the character folder would stay unflagged forever.
+ * 12 — fixes what 8 READ for `timeline`. The Alembic side came off the SOP's
+ *     info tree, and under hython that tree has no "Alembic SOP Info" branch
+ *     (measured 2026-12-28, 22.0.508: absent for the Import network's SOP and
+ *     for a fresh one on the same file) — so every scan answered "Alembic
+ *     unknown", the range check stayed silent, and a generated project kept
+ *     Houdini's 1–300 playbar under an all-clear. The file's own time range
+ *     answers now. Same argument as 6 and 9: "unknown" is a legitimate value
+ *     that would otherwise be served forever.
  */
-export const SCAN_ANSWER_VERSION = 11
+export const SCAN_ANSWER_VERSION = 12
 
 /**
  * Fold the installed operator libraries into one comparable string — name, mtime

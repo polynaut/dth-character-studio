@@ -360,7 +360,8 @@ Part of the domain reference — `.ai/domain.md` is the index.
   `.dth` callback that normally triggers it is best-effort and skipped when
   the export hasn't run; the range read back is the report's FIFTH segment
   (`range` on `GeneratedHoudiniProject`, null = no Alembic to read — normal
-  for a pre-export generation). Full story + the scan/badge/repair legs:
+  for a pre-export generation; under hython the range comes off the FILE,
+  because the info tree has no such rows there). Full story + the scan/badge/repair legs:
   `domain-rom.md` → "The rate those frame numbers mean".
 - **The Unreal leg** (v0.75): the project window's footer bar links
   `.uproject` files; each card's Utils button (🔧, the linked-asset card

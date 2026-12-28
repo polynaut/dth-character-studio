@@ -162,6 +162,13 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   degraded, and a first-ever export has no history and gates nothing.
   Calibration is pinned by unit tests against verbatim measured blocks from
   both incident logs (motion-summary.test.ts).
+  **No summary is "unchecked", not a pass** (`motionGateOutcome`): an exporter
+  before 2.1.9 writes none, and a run of a newer one can print none. The gate
+  then has nothing to judge — and until 2026-12-28 that was indistinguishable
+  from a clean verdict, so a full-size, frozen export set went on to Houdini
+  under a green report (reported 2026-12-27 from a real run). The landed guard
+  now attaches `MOTION_UNCHECKED_WARNING` to such a scene: a line in the run
+  report, never a failed scene, because nothing was seen to be wrong.
 - **The `Export_` carriers and `.Bulk_Export_Only` include NO runtime — a
   helper they call must be defined IN them.** `Export_<name>.dsa` and
   `.Bulk_Export_Only.dsa` carry zero `include()` calls by design: they run
