@@ -147,6 +147,10 @@ export function DthExportAction({
   // page whose run they describe (mount-only; the cleanup IS the point).
   useEffect(() => dismissFinishToasts, [])
 
+  // The Working button's mini bar is the panel's meter in miniature — one
+  // number, whichever leg is talking.
+  const percent = pipeline?.percent ?? 0
+
   if (pending === true) {
     return (
       <Button
@@ -163,6 +167,7 @@ export function DthExportAction({
   if (progress) {
     return (
       <ExportProgressButton
+        percent={percent}
         progress={progress}
         // Either half is enough: this window's click (immediate) or the run's
         // own recorded flag (survives a reload, and covers a run interrupted
@@ -176,6 +181,7 @@ export function DthExportAction({
   if (houdini) {
     return (
       <HoudiniProgressButton
+        percent={percent}
         houdini={houdini}
         // The Houdini leg's run state carries no interrupted flag of its own —
         // 456.py reports the stop only when it reaches a node boundary — so
@@ -197,7 +203,7 @@ export function DthExportAction({
   if (unrealRun && unrealRun.state !== 'finished') {
     return (
       <UnrealProgressButton
-        importing={unrealRun.state === 'running'}
+        percent={percent}
         // The panel's status line IS this leg's newest word (the queue line,
         // the editor-launch outcome, the import) — the button's tooltip says
         // the same thing rather than a second wording of it.
