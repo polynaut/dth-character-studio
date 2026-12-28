@@ -12,15 +12,23 @@ import type {
   CalculateFrom,
   Character,
   GenerationMethod,
+  GenerationTemplate,
   GenesisVersion,
   GroupSuffix,
   PoseAssetCsvEra,
+  Skinning,
 } from './types'
 
 // Ground-truth PoseAsset rows for the G9 / DQS / JCM+FAC / Golden Palace /
 // UE5 configuration, exported from a fully set-up DazToHuePoseAsset node.
 // The placeholder marks where the character's custom sections go.
 import poseAssetTemplateG9DqsFacGp from './templates/poseasset-g9-dqs-jcmfac-gp-ue5.csv?raw'
+// The same configuration with LINEAR skinning: DTH's shipped node preset
+// "G9 LINEAR UE5 JCM FAC GP9", converted the way described at the DK block below
+// (that conversion reproduces the DQS file above byte for byte). Its base ROM is
+// 626 frames, so everything after it sits 298 frames later than under DQS.
+// Identical in 2.0, 2.1, 2.4.3, 2.5, 2.5.1 and 2.5.2 (measured 2026-12-28).
+import poseAssetTemplateG9LinearFacGp from './templates/poseasset-g9-linear-jcmfac-gp-ue5.csv?raw'
 // Ground-truth PoseAsset rows for the G8.1 / DQS / JCM+FAC / UE5 configuration
 // on the PRE-2.0 CSV era (CTL control rows) - exported from a working DTH 1.9.6
 // node (old Houdini pipeline). The G8.1 assets are byte-identical across DTH
@@ -33,7 +41,8 @@ import poseAssetTemplateG81DqsFac from './templates/poseasset-g8.1-dqs-jcmfac-ue
 // that preset is identical to the GP template above, and the same conversion
 // of the "…GP9" preset reproduces the GP template byte for byte (measured
 // 2026-12-23) — so a male character is the GP template with this block in the
-// GP block's place.
+// GP block's place. The LINEAR preset's block is this one plus 298 on every
+// frame, so it is renumbered to the template's base length, not shipped twice.
 import poseAssetGenDk9 from './templates/poseasset-g9-gen-dk9.csv?raw'
 // The fixed PHY preset block (G9 Physics Example ROM) — bones, pose names,
 // push-direction XYZ and group offset/radius, ground-truth from a node export.
@@ -50,18 +59,44 @@ import poseAssetPhysicsG9 from './templates/poseasset-physics-g9.csv?raw'
 const CUSTOM_SECTIONS_PLACEHOLDER = 'CUSTOM_SECTIONS_PLACEHOLDER'
 
 /**
- * The raw ground-truth PoseAsset template per generation — the only per-generation
- * binding that must live here (Vite `?raw` import). The baked block lengths + the
- * CSV era each template targets live in {@link GENERATIONS}[gen].template, so the
- * gate ({@link poseAssetCsvValidated}) and the splice ({@link spliceTemplate}) read
- * the SAME numbers. A generation with no validated template is absent here, so it
- * falls to the experimental custom-only path. Adding a generation = one row here +
- * one row in GENERATIONS.
+ * The raw ground-truth PoseAsset template per generation and skinning — the only
+ * per-generation binding that must live here (Vite `?raw` import). The baked block
+ * lengths + the CSV era each template targets live in
+ * {@link GENERATIONS}[gen].templates[skinning], so the gate
+ * ({@link poseAssetCsvValidated}) and the splice ({@link spliceTemplate}) read the
+ * SAME numbers. A combination with no validated template is absent here, so it
+ * falls to the experimental custom-only path. Adding one = one entry here + one
+ * in GENERATIONS.
  */
-export const GENERATION_TEMPLATE_CSV: Partial<Record<GenesisVersion, string>> = {
-  G9: poseAssetTemplateG9DqsFacGp,
-  'G8.1': poseAssetTemplateG81DqsFac,
+export const GENERATION_TEMPLATE_CSV: Partial<
+  Record<GenesisVersion, Partial<Record<Skinning, string>>>
+> = {
+  G9: { dqs: poseAssetTemplateG9DqsFacGp, linear: poseAssetTemplateG9LinearFacGp },
+  'G8.1': { dqs: poseAssetTemplateG81DqsFac },
 }
+
+/** The template facts for this character's generation + skinning, if one ships. */
+function templateSpecFor(character: Character): GenerationTemplate | undefined {
+  return GENERATIONS[character.genesis].templates[characterSkinning(character)]
+}
+
+/** The template CSV for this character's generation + skinning, if one ships. */
+function templateCsvFor(character: Character): string | undefined {
+  return GENERATION_TEMPLATE_CSV[character.genesis]?.[characterSkinning(character)]
+}
+
+/** GEN rows with every frame moved by `delta` (GENGROUP rows carry no frame). */
+function shiftGenRows(rows: Array<string>, delta: number): Array<string> {
+  return rows.map((line) => {
+    if (!line.startsWith('GEN,')) return line
+    const cols = line.split(',')
+    cols[1] = String(Number(cols[1]) + delta)
+    return cols.join(',')
+  })
+}
+
+/** The base length the shipped Dicktator rows are numbered from (G9 DQS). */
+const DK_ROWS_BASE = 328
 
 /**
  * Which Content Library artwork a generated Daz script carries. The KIND is
@@ -248,11 +283,11 @@ function physicsPoseAssetRows(startFrame: number): Array<string> {
  * Whether this character + CSV era combination hits a VALIDATED PoseAsset
  * template (false → the custom-only experimental layout). The single source
  * for {@link toPoseAssetCsv}'s template gate and the editor's "experimental" tag,
- * driven off {@link GENERATIONS}[gen].template.
+ * driven off {@link GENERATIONS}[gen].templates.
  *
  * `baseFrames` is the measured base-ROM length; a validated template pins it (G9
- * 328, G8.1 188), so a base that measures differently is a future/custom asset —
- * pass `undefined` while unmeasured (counts as not validated, symmetric across
+ * 328 under DQS and 626 under linear, G8.1 188), so a base that measures
+ * differently is a future/custom asset — pass `undefined` while unmeasured (counts as not validated, symmetric across
  * generations). `gpFrames` is the measured Golden Palace block length, checked
  * only when GP is included (its baked rows are stripped otherwise) — and with
  * the SAME polarity as `baseFrames`: unmeasured counts as not validated, so a
@@ -275,7 +310,7 @@ export function poseAssetCsvValidated(
     character.sections,
     character.gender,
   )
-  const tpl = GENERATIONS[character.genesis].template
+  const tpl = templateSpecFor(character)
   if (!tpl) return false
   // Era: an era-locked template (G9 → 2.0, the CURVE rows) only validates under
   // its era; an era-independent one (G8.1 → the pre-2.0 CTL-tail HDA, byte-identical
@@ -296,8 +331,8 @@ export function poseAssetCsvValidated(
 }
 
 /**
- * Whether the character's SHAPE (skinning + preset selections) fits its
- * generation's validated template at all — the structural half of
+ * Whether the character's SHAPE (preset selections) fits the validated template
+ * of its generation + skinning at all — the structural half of
  * {@link poseAssetCsvValidated}, which additionally gates on the CSV era and
  * the measured block lengths. Also the gate for {@link templateBakedPoseNames}:
  * baked rows can only ship when the template applies.
@@ -307,8 +342,8 @@ export function poseAssetTemplateApplies(character: Character): boolean {
     character.sections,
     character.gender,
   )
-  if (characterSkinning(character) !== 'dqs' || !jcmPreset || !facPreset) return false
-  const tpl = GENERATIONS[character.genesis].template
+  if (!jcmPreset || !facPreset) return false
+  const tpl = templateSpecFor(character)
   if (!tpl) return false
   // GEN / PHY only where the template ships them (G8.1 ships neither).
   //
@@ -335,7 +370,7 @@ export function poseAssetTemplateApplies(character: Character): boolean {
  */
 export function templateBakedPoseNames(character: Character): Array<string> {
   if (!poseAssetTemplateApplies(character)) return []
-  const templateCsv = GENERATION_TEMPLATE_CSV[character.genesis]
+  const templateCsv = templateCsvFor(character)
   if (!templateCsv) return []
   const { includeGp, includeDk, physPreset } = presetSelections(
     character.sections,
@@ -404,19 +439,17 @@ function spliceTemplate(
   const isGen = (line: string) => line.startsWith('GEN')
   const gpRows = includeGp ? head.filter(isGen) : []
   // Dicktator: its ground-truth block sits where the GP block would, right
-  // after the base ROM (its rows are numbered from the baked base length, which
-  // the gate has already pinned). The workflow applies DK BEFORE GP
+  // after the base ROM (renumbered to the measured base length, which the gate
+  // has already pinned to the template's). The workflow applies DK BEFORE GP
   // (`genRomStartFrame`), so a figure carrying both gets the GP rows after the
   // DK ones, every GP frame moved back by the DK block's length.
-  const dkRows = includeDk ? poseAssetGenDk9.replace(/\r\n/g, '\n').trimEnd().split('\n') : []
-  const placedGp = includeDk
-    ? gpRows.map((line) => {
-        if (!line.startsWith('GEN,')) return line
-        const cols = line.split(',')
-        cols[1] = String(Number(cols[1]) + frames.dk)
-        return cols.join(',')
-      })
-    : gpRows
+  const dkRows = includeDk
+    ? shiftGenRows(
+        poseAssetGenDk9.replace(/\r\n/g, '\n').trimEnd().split('\n'),
+        frames.base - DK_ROWS_BASE,
+      )
+    : []
+  const placedGp = includeDk ? shiftGenRows(gpRows, frames.dk) : gpRows
   head = [...head.filter((line) => !isGen(line)), ...dkRows, ...placedGp]
   // The fixed PHY preset block (G9 Physics Example ROM) sits after the kept GP
   // block and before the custom sections; its rows are renumbered from physStart:
@@ -446,7 +479,7 @@ export function poseAssetFileName(character: Character, sceneSlug?: string): str
  *
  * A generation with a VALIDATED template (see {@link GENERATIONS}) has its custom
  * sections spliced into the ground-truth rows with continuing frame numbers:
- *  - G9 / DQS / JCM+FAC(+GP)(+PHY) / UE5 on the 2.0+ era (CURVE rows), and
+ *  - G9 / DQS or linear / JCM+FAC(+GP)(+PHY) / UE5 on the 2.0+ era (CURVE rows), and
  *  - G8.1 / DQS / JCM+FAC / UE5, era-independent (CTL rows) — the old Houdini +
  *    old DTH pipeline; assets are byte-identical across releases.
  * Every other configuration falls back to generating only the custom sections and
@@ -465,7 +498,7 @@ export function toPoseAssetCsv(
   /** Scene-override variant — suffixes the file name (see {@link poseAssetFileName}). */
   sceneSlug?: string,
 ): GeneratedFile {
-  const templateCsv = GENERATION_TEMPLATE_CSV[character.genesis]
+  const templateCsv = templateCsvFor(character)
   if (
     templateCsv &&
     poseAssetCsvValidated(character, era, frames.base, frames.gp, frames.phys, frames.dk)
@@ -489,7 +522,7 @@ export function toPoseAssetCsv(
     }
   }
 
-  // Unvalidated configuration (linear, no FAC, custom base, wrong era,
+  // Unvalidated configuration (no FAC, custom base, wrong era,
   // non-standard baked length, …): only the custom sections, frames continuing
   // after the measured preset length. presetEndFrame is -1 with no base ROM → the
   // first custom pose lands at frame 0 (see referenceFrames). NEVER clamp to 0 —

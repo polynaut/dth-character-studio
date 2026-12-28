@@ -29,6 +29,7 @@ import {
 } from './generate'
 import poseAssetTemplateG9 from './templates/poseasset-g9-dqs-jcmfac-gp-ue5.csv?raw'
 import poseAssetTemplateG81 from './templates/poseasset-g8.1-dqs-jcmfac-ue5.csv?raw'
+import poseAssetTemplateG9Linear from './templates/poseasset-g9-linear-jcmfac-gp-ue5.csv?raw'
 import poseAssetGenDk9 from './templates/poseasset-g9-gen-dk9.csv?raw'
 
 /** Parse the JSON argument of the single `ApplyDTHCharacter(...)` call. The
@@ -410,6 +411,7 @@ describe('buildFbmData', () => {
 describe('PoseAsset templates', () => {
   const templates = [
     ['G9 CURVE-tail', poseAssetTemplateG9],
+    ['G9 linear CURVE-tail', poseAssetTemplateG9Linear],
     ['G8.1 CTL-tail', poseAssetTemplateG81],
   ] as const
 
@@ -422,18 +424,21 @@ describe('PoseAsset templates', () => {
     })
   }
 
-  it('every generation that declares a template has a matching template CSV (and vice versa)', () => {
-    // GENERATIONS[g].template (the numbers poseAssetCsvValidated reads) and
+  it('every generation + skinning that declares a template has a matching template CSV (and vice versa)', () => {
+    // GENERATIONS[g].templates (the numbers poseAssetCsvValidated reads) and
     // GENERATION_TEMPLATE_CSV (the raw CSV spliceTemplate splices into) must agree
-    // on which generations are validated. If one gains a row without the other,
+    // on which combinations are validated. If one gains a row without the other,
     // poseAssetCsvValidated reports "validated" while toPoseAssetCsv silently emits
     // the experimental custom-only layout (or throws) — a truncated PoseAsset with
     // no warning. Keep the two key sets identical.
-    const withTemplate = (Object.keys(GENERATIONS) as Array<GenesisVersion>)
-      .filter((g) => GENERATIONS[g].template != null)
-      .sort()
-    const withCsv = (Object.keys(GENERATION_TEMPLATE_CSV) as Array<GenesisVersion>).sort()
-    expect(withCsv).toEqual(withTemplate)
+    const generations = Object.keys(GENERATIONS) as Array<GenesisVersion>
+    const withTemplate = generations.flatMap((g) =>
+      Object.keys(GENERATIONS[g].templates).map((skinning) => `${g} ${skinning}`),
+    )
+    const withCsv = generations.flatMap((g) =>
+      Object.keys(GENERATION_TEMPLATE_CSV[g] ?? {}).map((skinning) => `${g} ${skinning}`),
+    )
+    expect(withCsv.toSorted()).toEqual(withTemplate.toSorted())
   })
 })
 
@@ -1418,7 +1423,7 @@ describe('toPoseAssetCsv', () => {
     it('the shipped DK block is 54 frames, 328–381 — the measured Dicktator length', () => {
       const frames = DK_ROWS.filter((l) => l.startsWith('GEN,')).map((l) => Number(l.split(',')[1]))
       expect(frames).toEqual(Array.from({ length: 54 }, (_, i) => 328 + i))
-      expect(GENERATIONS.G9.template?.dkFrames).toBe(54)
+      expect(GENERATIONS.G9.templates.dqs?.dkFrames).toBe(54)
     })
 
     it('is validated ground truth: the DK rows verbatim, every other row a female’s', () => {
@@ -1499,6 +1504,65 @@ describe('toPoseAssetCsv', () => {
       // One unbroken run: 54 DK frames, then the 104 GP frames.
       expect(frames).toEqual(Array.from({ length: 54 + 104 }, (_, i) => 328 + i))
       expect(gen[54]).toBe('GEN,382,Fence01')
+    })
+  })
+
+  describe('G9 with LINEAR skinning', () => {
+    const LINEAR: PresetFrames = { ...FRAMES, base: 626 }
+    const linearCharacter = (gender: 'male' | 'female', gen: string) => {
+      const sections = makeSections()
+      sections.JCM.presetAssets = ['G9 LINEAR JCM FAC - Base.duf']
+      sections.GEN.enabled = true
+      sections.GEN.presetAssets = [gen]
+      return makeCharacter({ gender, sections })
+    }
+    const poses = (content: string) =>
+      content
+        .split('\n')
+        .filter((l) => /^(RET|JCM|FAC|GEN|FBM),/.test(l))
+        .map((l) => l.split(','))
+
+    it('male: base ROM, Dicktator block and custom poses run without a gap', () => {
+      const file = toPoseAssetCsv(linearCharacter('male', 'DK9 - Dicktator.duf'), LINEAR, '2.0')
+      expect(file.experimental).toBeUndefined()
+      const rows = poses(file.content)
+      expect(rows.map((r) => Number(r[1]))).toEqual(Array.from({ length: 626 + 54 + 2 }, (_, i) => i))
+      const nameAt = (frame: number) => rows[frame][2]
+      // The frames DTH's own "G9 LINEAR UE5 JCM FAC DK9" preset states.
+      expect(nameAt(626)).toBe('Fence01')
+      expect(nameAt(677)).toBe('AnusContraction')
+      expect(nameAt(679)).toBe('PenisScale')
+      expect(nameAt(680)).toBe('BodyTone')
+    })
+
+    it('female: the Golden Palace block sits at 626–729', () => {
+      const file = toPoseAssetCsv(
+        linearCharacter('female', 'GP9 - Golden Palace.duf'),
+        LINEAR,
+        '2.0',
+      )
+      expect(file.experimental).toBeUndefined()
+      const rows = poses(file.content)
+      expect(rows.map((r) => Number(r[1]))).toEqual(
+        Array.from({ length: 626 + 104 + 2 }, (_, i) => i),
+      )
+      expect(rows[729][2]).toBe('ClitorisErect')
+    })
+
+    it('a base of another length (617 before DTH 2.0) falls to the experimental path', () => {
+      const character = linearCharacter('male', 'DK9 - Dicktator.duf')
+      const file = toPoseAssetCsv(character, { ...LINEAR, base: 617 }, '2.0')
+      expect(file.experimental).toBe(true)
+      expect(file.content).not.toContain('JCM,')
+      // Nor may a linear figure pass on the DQS length.
+      expect(poseAssetCsvValidated(character, '2.0', 328, undefined, undefined, 54)).toBe(false)
+    })
+
+    it('G8.1 has no linear template and stays experimental', () => {
+      const sections = makeSections()
+      sections.JCM.presetAssets = ['G8.1 LINEAR JCM FAC - Base.duf']
+      const file = toPoseAssetCsv(makeCharacter({ genesis: 'G8.1', sections }), FRAMES, '2.0')
+      expect(file.experimental).toBe(true)
     })
   })
 

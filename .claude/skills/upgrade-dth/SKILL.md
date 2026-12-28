@@ -45,7 +45,8 @@ Run the named test files after each adjustment; the full gate at the end.
 CONTRACT: `packages/rom/src/types.ts` — `POSEASSET_CSV_BREAKING_VERSIONS =
 ['2.0']` (pre-2.0 HDAs read `CTL`/`CTLGROUP`, 2.0+ read `CURVE`/`CURVEGROUP`);
 `poseAssetCsvEra()` maps a release to its era; `GENERATIONS` pins the baked
-block lengths (G9: base 328 / gp 104 / phys 43). Ground-truth templates in
+block lengths per skinning (G9: base 328 DQS, 626 linear / gp 104 / dk 54 /
+phys 43). Ground-truth templates in
 `packages/rom/src/templates/` were exported from working nodes of specific
 releases; `apps/web/docs/poseasset-csv-spec.md` is the full reverse-engineered
 format, pinned to the release named in its header.
