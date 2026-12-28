@@ -1469,3 +1469,13 @@ v106 — Kill_Animation restores RAW values (issue #1020). DthKillAnimation
       Fits are now snapshotted (getFollowTarget) before the walk and re-applied
       (setFollowTarget) after; an item still loose is named in `failed`.
       setFollowTarget re-fit LIVE-VERIFIED 2026-12-05 (Schwups scene: all wearables stayed fitted).
+v107 — the export makes sure Daz shows a 3D viewport first (`dthEnsureViewport`,
+      `VIEWPORT_GUARD_HELPER` in dsa.ts), in every carrier that calls the
+      exporter, hair included. Measured 2026-12-28 (DS 4.24, Matt): with an
+      empty `layout.dsx`, or with the main window minimized, `setFrame` never
+      re-evaluates a mesh and the exporter samples a statue (0 of 383 frames).
+      The guard restores a minimized window, loads Daz's default layout when
+      there is NO layout, and otherwise refuses the export before the previous
+      set is moved aside. Full account: gotchas-daz.md. The hair half is by
+      analogy: a hair export without a viewport was not measured. Regenerated
+      scripts only - no migration.

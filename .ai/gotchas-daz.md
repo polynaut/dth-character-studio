@@ -169,6 +169,21 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   under a green report (reported 2026-12-27 from a real run). The landed guard
   now attaches `MOTION_UNCHECKED_WARNING` to such a scene: a line in the run
   report, never a failed scene, because nothing was seen to be wrong.
+- **No viewport on screen = no mesh evaluation: every exported frame is
+  identical.** Measured 2026-12-28 (DS 4.24.0.4, exporter 2.1.10, Matt/G9) by
+  hashing `getCachedGeom()` across the ROM in one session: with an empty window
+  layout all 10 sampled frames were the same; loading a layout, and nothing
+  else, made the body move. MINIMIZING the main window does the same, and the
+  viewport manager still answers `visible=true` then, so test
+  `MainWindow.minimized` separately. The tell for the empty layout: a 167-byte
+  `%APPDATA%/DAZ 3D/Studio4/layout.dsx` without a `<Layout>` element, and
+  `Index out of range in DzPaneMgr::setActiveActivityLayout()` in Daz's log at
+  startup. It persists, because Daz saves the empty layout again on every exit,
+  so a fresh session does not help. How the layout got lost is unknown.
+  Exporter builds before 2.1.10 reported these statues as SUCCESS: Matt's
+  2026-12-23 `.abc` was one (18.7 MB, same points on every sampled frame).
+  Runtime v107 guards it (`dthEnsureViewport`). This is the ALL-meshes-frozen
+  form; the followers-only freeze above is a separate, session-scoped fault.
 - **The `Export_` carriers and `.Bulk_Export_Only` include NO runtime — a
   helper they call must be defined IN them.** `Export_<name>.dsa` and
   `.Bulk_Export_Only.dsa` carry zero `include()` calls by design: they run

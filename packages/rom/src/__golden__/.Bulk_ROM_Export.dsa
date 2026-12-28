@@ -7,7 +7,7 @@
 // per-character scripts are the three separate ones (ROM_ / Export_ /
 // Export_Hair_); this carrier is the only one that does everything at once.
 // Dot-prefixed: hidden from the Content Library.
-// DTH-Runtime: v106
+// DTH-Runtime: v107
 // Self-contained: this single ApplyDTHCharacter() call carries the full
 // character config AND all ROM morph definitions inline. It needs the DTH
 // runtime (the hidden .DthWorkflow.dsa + .DthUtils.dsa + .DthOptions.dsa), which
@@ -18,7 +18,7 @@ var dthCharacterConfig = {
   "genesis": "G9",
   "gender": "female",
   "characterName": "Electra G9",
-  "runtimeVersion": 106,
+  "runtimeVersion": 107,
   "studioVersion": "",
   "bIncludeJCM": true,
   "bIncludeFAC": true,
@@ -612,6 +612,38 @@ if (dthSceneLinkErr) {
                 var dthMsBar = dthMsVerdict.bestTotal > 1 ? 0.9 * (dthMsVerdict.bestTotal - 1) / dthMsVerdict.bestTotal : 0.9;
                 return dthMsVerdict.best < dthMsBar;
             };
+            // Daz only re-evaluates meshes while a viewport is on screen: with none, every
+            // exported frame is identical (a statue). Repair that, or say why it cannot run.
+            var dthViewportProblem = function () {
+                try {
+                    if (MainWindow.minimized === true) return "The Daz Studio window is minimized. Daz does not update meshes while it is minimized, so every exported frame would be identical.\n\nRestore the Daz Studio window, leave it open during the export, then run the export again.";
+                    var dthVpMgr = MainWindow.getViewportMgr();
+                    if (dthVpMgr && dthVpMgr.visible === false) return "Daz Studio shows no 3D viewport. Daz does not update meshes without one, so every exported frame would be identical.\n\nIn Daz Studio choose Window > Workspace > Select Layout, pick a layout with a viewport, then run the export again.";
+                } catch (dthVpErr) {
+                    print("Could not check the Daz viewport: " + dthVpErr);
+                }
+                return "";
+            };
+            var dthEnsureViewport = function () {
+                try {
+                    if (MainWindow.minimized === true) {
+                        if (MainWindow.maximized === true) MainWindow.showMaximized();
+                        else MainWindow.showNormal();
+                        processEvents();
+                        print("The Daz Studio window was minimized - restored it for the export.");
+                    }
+                    var dthVpMgr = MainWindow.getViewportMgr();
+                    var dthVpPanes = MainWindow.getPaneMgr();
+                    if (dthVpMgr && dthVpMgr.visible === false && dthVpPanes.getNumActivityLayouts() == 0) {
+                        dthVpPanes.restoreLayout(dthVpPanes.getDefaultLayout(), true);
+                        processEvents();
+                        print("Daz Studio had no window layout and no viewport - loaded its default layout for the export.");
+                    }
+                } catch (dthVpErr) {
+                    print("Could not restore the Daz viewport: " + dthVpErr);
+                }
+                return dthViewportProblem();
+            };
             var dthExportAction = MainWindow.getActionMgr().findAction("DazToHueExporterAction");
             if (!dthExportAction) {
                 // Daz Studio 4 names it differently — find it so "installed but not
@@ -626,7 +658,12 @@ if (dthSceneLinkErr) {
                     if (dthCandidateName == "DazToHue_Action") { dthExportAction = dthCandidate; break; }
                 }
             }
-            if (dthExportAction && typeof dthExportAction.doExport == "function") {
+            var dthCanExport = dthExportAction && typeof dthExportAction.doExport == "function";
+            // Before anything is moved aside: a refused export leaves the folder untouched.
+            var dthViewportMsg = dthCanExport ? dthEnsureViewport() : "";
+            if (dthViewportMsg != "") {
+                dthExportAlert("The export did NOT run.\n\n" + dthViewportMsg);
+            } else if (dthCanExport) {
                 var dthExportDir = "C:/DTH/Export/Electra";
                 var dthExportSubByScene = {"c:/dth/project/assets/characters/electra g9/daz3d/electra.duf":"Electra","c:/dth/project/assets/characters/electra g9/daz3d/electra_yoga.duf":"Electra_Yoga"};
                 var dthExportSceneKey = dthOpenSceneFile.split("\\").join("/").toLowerCase();
@@ -801,9 +838,15 @@ if (dthSceneLinkErr) {
                         }
                         dthFinishPreviousSet(dthExportDir, !dthExportLanded);
                         dthFinishPreviousSet(dthExportDir + "/Reference Skeletons", !dthExportLanded);
-                        if (dthExportThrew !== null) throw dthExportThrew;
+                        if (dthExportThrew !== null) {
+                            // Minimized or closed DURING the walk: the exporter only reports a
+                            // statue, so record the likely cause beside its error.
+                            var dthViewportLost = dthViewportProblem();
+                            if (dthViewportLost != "") dthExportLogProblem(dthViewportLost);
+                            throw dthExportThrew;
+                        }
                         if (dthMotionStatue) {
-                            dthExportAlert("The DTH Exporter sampled NO motion on any node across the whole ROM - the scene never re-evaluated while exporting (exporter staleness), so the output was a statue. It was discarded and the previous export files were put back untouched.\n\nRe-run the export; if it repeats, restart Daz Studio first.");
+                            dthExportAlert("The DTH Exporter sampled NO motion on any node across the whole ROM - the scene never re-evaluated while exporting (exporter staleness), so the output was a statue. It was discarded and the previous export files were put back untouched.\n\nKeep the Daz Studio window open with its 3D viewport visible (not minimized) and re-run the export; if it repeats, restart Daz Studio first.");
                         } else if (!dthExportLanded) {
                             dthExportAlert("The DTH Exporter produced no " + dthExportName + ".dth - the previous export files were put back untouched.\n\nCheck Daz's log for the exporter's own error, then run the export again.");
                         } else {
