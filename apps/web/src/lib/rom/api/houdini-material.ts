@@ -63,12 +63,18 @@ import materialUtilsScript from '../houdini-runtime/material_utils.py?raw'
  * baffling "hython wrote no result (exited with exit code: 0)", a process that
  * did everything right and left nothing behind.
  */
-function runFiles(): { requestPath: string; resultPath: string; id: string } {
+function runFiles(): {
+  requestPath: string
+  resultPath: string
+  progressPath: string
+  id: string
+} {
   const id = crypto.randomUUID()
   return {
     id,
     requestPath: `material-util-${id}-request.json`,
     resultPath: `material-util-${id}-report.json`,
+    progressPath: `material-util-${id}-progress.json`,
   }
 }
 
@@ -338,8 +344,53 @@ export async function houdiniUtilsReady(): Promise<string> {
   }
 }
 
-/** Write the script + request into app-data and run one operation. */
-async function runMaterialUtil(request: unknown): Promise<MaterialUtilReport> {
+/** What `_report_progress` in material_utils.py writes. */
+const runProgressSchema = z.object({ step: z.number(), steps: z.number().positive() })
+
+/** A run's progress file as a 0-100 percent, or null when it holds none. */
+export function runProgressPercent(text: string): number | null {
+  try {
+    const { step, steps } = runProgressSchema.parse(JSON.parse(text))
+    return Math.min(100, Math.max(0, Math.round((step / steps) * 100)))
+  } catch {
+    return null
+  }
+}
+
+const PROGRESS_POLL_MS = 500
+
+/** Poll a run's progress file until the returned stop function is called. The
+ *  file does not exist until hython is up, and a missed read is simply the next
+ *  tick's, so nothing here can fail the run. */
+function watchRunProgress(path: string, onProgress: (percent: number) => void): () => void {
+  let stopped = false
+  let reading = false
+  const poll = async () => {
+    if (reading) return
+    reading = true
+    try {
+      if (!(await exists(path))) return
+      const percent = runProgressPercent(await readTextFile(path))
+      if (percent !== null && !stopped) onProgress(percent)
+    } catch {
+      // mid-replace or already removed
+    } finally {
+      reading = false
+    }
+  }
+  const id = setInterval(() => void poll(), PROGRESS_POLL_MS)
+  return () => {
+    stopped = true
+    clearInterval(id)
+  }
+}
+
+/** Write the script + request into app-data and run one operation. Only an op
+ *  that reports progress (`refresh`) has any use for `onProgress`. */
+async function runMaterialUtil(
+  request: Record<string, unknown>,
+  onProgress?: (percent: number) => void,
+): Promise<MaterialUtilReport> {
   const { hythonPath, houdiniPrefDir } = await resolveHython()
   const dir = await storage.dataPath(HOUDINI_SCRIPTS_FOLDER)
   await mkdir(dir, { recursive: true })
@@ -347,11 +398,16 @@ async function runMaterialUtil(request: unknown): Promise<MaterialUtilReport> {
   const files = runFiles()
   const requestPath = joinPath(dir, files.requestPath)
   const resultPath = joinPath(dir, files.resultPath)
+  const progressPath = joinPath(dir, files.progressPath)
   await storage.writeTextFileAtomic(scriptPath, materialUtilsScript)
-  await storage.writeTextFileAtomic(requestPath, JSON.stringify(request, null, 2))
+  await storage.writeTextFileAtomic(
+    requestPath,
+    JSON.stringify(onProgress ? { ...request, progressPath } : request, null, 2),
+  )
 
   await sweepStaleRunFiles(dir)
 
+  const stopWatching = onProgress ? watchRunProgress(progressPath, onProgress) : undefined
   try {
     // Never a bare invoke<T>() cast — the report crosses Python → serde → here,
     // and the shared fixture (contracts/material-util-report.json) pins all three.
@@ -363,11 +419,12 @@ async function runMaterialUtil(request: unknown): Promise<MaterialUtilReport> {
     if (!report.ok) throw new Error(report.error || 'The material utility failed.')
     return report
   } finally {
+    stopWatching?.()
     // In a `finally`, not on the success path: a failed run's files are exactly
     // the ones nobody will ever look at again, and per-run names mean a leak
     // here accumulates instead of being overwritten.
     await Promise.all(
-      [requestPath, resultPath].map(async (path) => {
+      [requestPath, resultPath, progressPath].map(async (path) => {
         try {
           if (await exists(path)) await remove(path)
         } catch {
@@ -1164,18 +1221,24 @@ const refreshInput = z.object({
  */
 export async function refreshHoudiniAssets({
   data,
+  onProgress,
 }: {
   data: unknown
+  /** Called with 0-100 as hython works through the projects. */
+  onProgress?: (percent: number) => void
 }): Promise<MaterialUtilReport> {
   const input = refreshInput.parse(data)
   if (!isTauri()) {
     throw new Error('Refreshing DazToHue assets needs the desktop app (it runs hython).')
   }
-  return runMaterialUtil({
-    op: 'refresh',
-    targets: input.hipPaths.map((hipPath) => ({ hipPath })),
-    dryRun: input.dryRun,
-  })
+  return runMaterialUtil(
+    {
+      op: 'refresh',
+      targets: input.hipPaths.map((hipPath) => ({ hipPath })),
+      dryRun: input.dryRun,
+    },
+    onProgress,
+  )
 }
 
 const prefillInput = z.object({

@@ -225,10 +225,9 @@ test('export too: hands the batch on to Houdini, then clears its own job files',
   await expect(page.locator('[data-progressbar="run"]')).toHaveAttribute('data-percent', '20')
   // The Working button's mini bar is the same meter in miniature — the same
   // number, never the leg's own (40% here).
-  await expect(page.getByRole('button', { name: /Working/ })).toHaveAttribute(
-    'style',
-    /--export-progress: ?20%/,
-  )
+  await expect(
+    page.getByRole('button', { name: /Working/ }).locator('[data-slot="button-progress"]'),
+  ).toHaveAttribute('data-percent', '20')
   await expect(page.locator('[data-progressbar]')).toHaveCount(1)
   // …and picked up + finished by the Runner. NO toast on the baton pass (a
   // mid-run toast reads as an outcome) and NO finish toast yet — the batch
@@ -317,10 +316,9 @@ test('export too: hands the batch on to Houdini, then clears its own job files',
   // only signal hython's console gives) → (1 + 0.22) / 2.
   await expect(page.locator('[data-progressbar="run"]')).toHaveAttribute('data-percent', '61')
   // …and the button's mini bar agrees on this leg too.
-  await expect(page.getByRole('button', { name: /Working/ })).toHaveAttribute(
-    'style',
-    /--export-progress: ?61%/,
-  )
+  await expect(
+    page.getByRole('button', { name: /Working/ }).locator('[data-slot="button-progress"]'),
+  ).toHaveAttribute('data-percent', '61')
   await expect(page.locator('[data-progressbar]')).toHaveCount(1)
 
   // 456.py works through it and reports — and NOW the one summary toast fires,

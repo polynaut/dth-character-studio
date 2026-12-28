@@ -7,7 +7,7 @@
  * Split out of `dth-export.tsx`; nothing here changed in the move.
  */
 import { useEffect, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { ComponentProps } from 'react'
 import { CircleStop, Loader2 } from 'lucide-react'
 
 import { Button } from '@dth/ui'
@@ -97,7 +97,7 @@ export function ElapsedSince({ since }: { since?: number }) {
  */
 export function WorkingButton({
   percent,
-  barColor,
+  tone,
   appLogo,
   appName,
   status,
@@ -105,12 +105,12 @@ export function WorkingButton({
   onInterrupt,
   since,
 }: {
-  /** The mini bar (::after, appears only in the collapsed header —
+  /** The mini bar (the kit's, shown only in the collapsed header —
    *  styles.css) is the panel's meter in miniature, so this is ALWAYS the
    *  pipeline view's own `percent` — the whole run, never one leg's share.
    *  Each leg once computed its own here, and the two bars disagreed. */
   percent: number
-  barColor: string
+  tone: ComponentProps<typeof Button>['progressTone']
   appLogo: string
   appName: string
   /** The leg's newest word — the tooltip's first line. */
@@ -127,12 +127,8 @@ export function WorkingButton({
     <Button
       variant="outline"
       className={`export-button-progress group px-3${interrupting ? ' cursor-wait' : ''}`}
-      style={
-        {
-          '--export-progress': `${percent}%`,
-          '--export-progress-color': barColor,
-        } as CSSProperties
-      }
+      progress={percent}
+      progressTone={tone}
       // Inert once the interrupt is on disk — the wait-cursor says "draining,
       // nothing more to click".
       onClick={interrupting ? undefined : onInterrupt}
@@ -166,7 +162,7 @@ export function WorkingButton({
   )
 }
 
-/** The Daz leg's {@link WorkingButton}, with the emerald mini bar.
+/** The Daz leg's {@link WorkingButton}, with the green mini bar.
  *  The Runner renamed the job file and owns its progress — the studio just
  *  polls the file; the click interrupts the run itself. */
 export function ExportProgressButton({
@@ -183,7 +179,7 @@ export function ExportProgressButton({
   return (
     <WorkingButton
       percent={percent}
-      barColor="var(--color-emerald-600)"
+      tone="daz"
       appLogo={dazLogo}
       appName="Daz Studio"
       status={capitalizeStatus(progress.step?.message || 'working…')}
@@ -213,7 +209,7 @@ export function HoudiniProgressButton({
   return (
     <WorkingButton
       percent={percent}
-      barColor="var(--color-orange-600)"
+      tone="houdini"
       appLogo={houdiniLogo}
       appName="Houdini"
       status={capitalizeStatus(
@@ -251,7 +247,7 @@ export function UnrealProgressButton({
   return (
     <WorkingButton
       percent={percent}
-      barColor="var(--color-unreal-blue)"
+      tone="unreal"
       appLogo={unrealLogo}
       appName="Unreal Editor"
       status={status}

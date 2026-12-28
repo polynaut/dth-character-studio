@@ -504,8 +504,7 @@ a {
 }
 
 /* A miniature copy of the run's progress bar riding the export button's bottom
-   edge (::after — width + color come from custom properties the button sets
-   inline). Hidden at the top of the page, where the panel's own bar is
+   edge (the kit Button's `progress`; this only decides when it shows). Hidden at the top of the page, where the panel's own bar is
    visible; fades in on the SAME scroll timeline that shrinks the header
    buttons, so the docked header keeps showing live progress after the panel
    has faded away. Base opacity 0 also covers browsers without scroll
@@ -515,24 +514,11 @@ a {
     opacity: 1;
   }
 }
-.export-button-progress {
-  position: relative;
-  overflow: hidden;
-}
-.export-button-progress::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 1px;
-  width: var(--export-progress, 0%);
-  background: var(--export-progress-color, var(--color-emerald-600));
+.export-button-progress > [data-slot='button-progress'] {
   opacity: 0;
-  transition: width var(--duration-slow);
-  pointer-events: none;
 }
 @supports (animation-timeline: scroll()) {
-  .export-button-progress::after {
+  .export-button-progress > [data-slot='button-progress'] {
     animation: dth-export-mini-appear linear both;
     animation-timeline: scroll(root block);
     animation-range: 100px 242px;

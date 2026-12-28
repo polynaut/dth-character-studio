@@ -199,6 +199,7 @@ export function HoudiniRefreshOffer({
   onClose: () => void
 }) {
   const [running, setRunning] = useState<'' | 'dry' | 'run'>('')
+  const [percent, setPercent] = useState(0)
   const [report, setReport] = useState<MaterialUtilReport | null>(null)
   const busy = running !== ''
 
@@ -212,10 +213,12 @@ export function HoudiniRefreshOffer({
 
   async function run(dryRun: boolean) {
     setRunning(dryRun ? 'dry' : 'run')
+    setPercent(0)
     setReport(null)
     try {
       const result = await runHoudiniAssetRefresh({
         data: { hipPaths, dthVersion: plan.activeDthVersion, dryRun },
+        onProgress: setPercent,
       })
       setReport(result)
       if (dryRun) return
@@ -281,10 +284,21 @@ export function HoudiniRefreshOffer({
         <Button variant="ghost" disabled={busy} onClick={onClose}>
           {report && !report.dryRun ? 'Close' : 'Not now'}
         </Button>
-        <Button variant="outline" disabled={busy} onClick={() => void run(true)}>
+        <Button
+          variant="outline"
+          progress={running === 'dry' ? percent : undefined}
+          progressTone="houdini"
+          disabled={busy}
+          onClick={() => void run(true)}
+        >
           {running === 'dry' ? <Loader2 className="animate-spin" /> : null} Dry run
         </Button>
-        <Button disabled={busy} onClick={() => void run(false)}>
+        <Button
+          progress={running === 'run' ? percent : undefined}
+          progressTone="houdini"
+          disabled={busy}
+          onClick={() => void run(false)}
+        >
           {running === 'run' ? <Loader2 className="animate-spin" /> : null} Refresh{' '}
           {plural(targets.length, 'project')}
         </Button>

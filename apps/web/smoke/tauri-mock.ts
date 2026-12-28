@@ -199,6 +199,10 @@ export interface TauriMockSeed {
       availableTools?: Array<string>
     }
   >
+  /** Pause a Refresh Assets run part-way: the fake writes this to the request's
+   *  progress file, as `_report_progress` in material_utils.py does, and holds
+   *  the run until the spec calls releaseHeld(). */
+  materialRefreshProgress?: { step: number; steps: number }
   /** What `read_character_zip_manifest` returns for a picked/dropped character
    *  export zip (the manifest JSON text). Omit for "not a character export". */
   characterZipManifest?: string
@@ -835,6 +839,10 @@ export function installTauriMock(seed: TauriMockSeed): void {
         // Kept for the spec: the studio removes this file the moment the run
         // returns, so asserting what it asked for has to happen here.
         materialRequests.push(request)
+        if (request.op === 'refresh' && request.progressPath && seed.materialRefreshProgress) {
+          files.set(norm(request.progressPath), JSON.stringify(seed.materialRefreshProgress))
+          await new Promise<void>((resolve) => held.push(resolve))
+        }
         // What `_backup` in material_utils.py leaves on disk before a real
         // save: one rolling copy per project, inside Houdini's own `backup/`
         // folder. Modelled (file and all) rather than reported as an empty
