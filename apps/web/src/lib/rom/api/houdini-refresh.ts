@@ -318,12 +318,15 @@ const runInput = z.object({
  */
 export async function runHoudiniAssetRefresh({
   data,
+  onProgress,
 }: {
   data: unknown
+  onProgress?: (percent: number) => void
 }): Promise<MaterialUtilReport> {
   const input = runInput.parse(data)
   const report = await refreshHoudiniAssets({
     data: { hipPaths: input.hipPaths, dryRun: input.dryRun },
+    onProgress,
   })
   if (!input.dryRun) {
     try {

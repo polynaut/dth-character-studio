@@ -41,6 +41,13 @@ const buttonVariants = cva(
   }
 )
 
+const progressTones = {
+  primary: "bg-primary",
+  daz: "bg-daz-green",
+  houdini: "bg-houdini-orange",
+  unreal: "bg-unreal-blue",
+} as const
+
 function Button({
   className,
   variant = "default",
@@ -50,12 +57,23 @@ function Button({
   // host <form> would silently submit it on click — default to "button"
   // (still overridable). asChild passes the caller's type through untouched.
   type = asChild ? undefined : "button",
+  progress,
+  progressTone = "primary",
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    /** 0-100 draws a hairline bar along the bottom edge, for a button whose
+     *  own action is running. Leave it out when idle. Ignored with `asChild`,
+     *  which takes a single child. */
+    progress?: number
+    /** The accent, or the brand colour of the tool doing the work. */
+    progressTone?: keyof typeof progressTones
   }) {
   const Comp = asChild ? Slot.Root : "button"
+  const percent =
+    asChild || progress === undefined ? undefined : Math.min(100, Math.max(0, progress))
 
   return (
     <Comp
@@ -63,9 +81,31 @@ function Button({
       data-variant={variant}
       data-size={size}
       type={type}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(
+        buttonVariants({ variant, size }),
+        percent !== undefined && "relative overflow-hidden",
+        className
+      )}
       {...props}
-    />
+    >
+      {percent === undefined ? (
+        children
+      ) : (
+        <>
+          {children}
+          <span
+            aria-hidden
+            data-slot="button-progress"
+            data-percent={Math.round(percent)}
+            className={cn(
+              "pointer-events-none absolute bottom-0 left-0 h-px transition-[width] duration-(--duration-slow) motion-reduce:transition-none",
+              progressTones[progressTone]
+            )}
+            style={{ width: `${percent}%` }}
+          />
+        </>
+      )}
+    </Comp>
   )
 }
 

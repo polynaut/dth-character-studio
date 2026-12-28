@@ -460,6 +460,10 @@ Part of the domain reference — `.ai/domain.md` is the index.
     run — judged against the whole linked set, never the report's own length —
     which is what lets a one-project drawer run stamp without retiring the
     offer for the rest of the library.
+    **Progress:** the request may carry a `progressPath`; `op_refresh` writes
+    `{step, steps}` there (one step for hython being up, two per project: opened,
+    done), and `runMaterialUtil` polls it for `onProgress`. The Rust command
+    still returns only once hython exits.
   - **A refresh never overwrites a backup — so there is nothing to warn about.**
     `op_refresh` does NOT use the rolling `_backup`: it calls `_refresh_backup`,
     which writes a NEW `backup/<name>_dthbak_refresh_<YYYYMMDD-HHMMSS-micro><ext>`

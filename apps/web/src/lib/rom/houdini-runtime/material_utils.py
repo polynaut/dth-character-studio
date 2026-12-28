@@ -3330,6 +3330,31 @@ def _refresh_tool():
     return (None, sorted({label for label in map(_tool_label, offered) if label}))
 
 
+def _report_progress(path, step, steps):
+    """Tell the studio how far this run is: `{"step", "steps"}` at `path`.
+
+    Written to a temp name and moved into place, so a poll never reads half a
+    file. Windows refuses the move while the studio has the file open, hence the
+    short retry. A progress note may never fail a run, so every error ends here:
+    the next note replaces a lost one.
+    """
+    if not path:
+        return
+    temp = path + ".tmp"
+    try:
+        with open(temp, "w", encoding="utf-8") as handle:
+            json.dump({"step": step, "steps": steps}, handle)
+        for _ in range(5):
+            try:
+                os.replace(temp, path)
+                return
+            except OSError:
+                time.sleep(0.02)
+        os.remove(temp)
+    except Exception:
+        pass
+
+
 def op_refresh(request):
     """Run "Refresh Assets" on each project, the way a user would in Houdini.
 
@@ -3352,13 +3377,20 @@ def op_refresh(request):
     That is a weaker promise than the other operations' dry runs and the drawer
     says so: this executes third-party code, so "the file was not saved" is the
     honest guarantee — not "nothing was written".
+
+    Progress goes to the request's optional `progressPath`: one step for hython
+    being up, then two per project (opened, done).
     """
     dry_run = bool(request.get("dryRun"))
+    targets = request.get("targets", [])
+    progress_path = request.get("progressPath", "")
+    steps = 1 + 2 * len(targets)
+    _report_progress(progress_path, 1, steps)
     # Shelf tools are process state, not scene state — resolved once, before any
     # project is opened, so a missing tool costs no `.hip` load at all.
     tool, offered = _refresh_tool()
     results = []
-    for target in request.get("targets", []):
+    for index, target in enumerate(targets):
         path = target.get("hipPath", "")
         result = {
             "hipPath": path,
@@ -3379,10 +3411,12 @@ def op_refresh(request):
             )
             result["availableTools"] = offered
             results.append(result)
+            _report_progress(progress_path, 3 + 2 * index, steps)
             continue
         try:
             result["tool"] = _tool_label(tool)
             _load(path)
+            _report_progress(progress_path, 2 + 2 * index, steps)
             # `kwargs` empty, as in `create_houdini_project`: a shelf script that
             # reaches for the pane it was clicked in has none here, and that
             # surfaces as this project's own error rather than taking the run down.
@@ -3397,6 +3431,7 @@ def op_refresh(request):
             result["changed"] = False
             result["error"] = str(exc).strip() or exc.__class__.__name__
         results.append(result)
+        _report_progress(progress_path, 3 + 2 * index, steps)
     return {"op": "refresh", "projects": [], "targets": [], "refresh": results, "dryRun": dry_run}
 
 
