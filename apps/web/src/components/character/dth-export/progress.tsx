@@ -106,7 +106,9 @@ export function WorkingButton({
   since,
 }: {
   /** The mini bar (::after, appears only in the collapsed header —
-   *  styles.css) mirrors the pipeline's CURRENT meter. */
+   *  styles.css) is the panel's meter in miniature, so this is ALWAYS the
+   *  pipeline view's own `percent` — the whole run, never one leg's share.
+   *  Each leg once computed its own here, and the two bars disagreed. */
   percent: number
   barColor: string
   appLogo: string
@@ -164,22 +166,20 @@ export function WorkingButton({
   )
 }
 
-/** The Daz leg's {@link WorkingButton}: the per-scene progress-log percent
- *  (falling back to row counts under an old Runner) on the emerald mini bar.
+/** The Daz leg's {@link WorkingButton}, with the emerald mini bar.
  *  The Runner renamed the job file and owns its progress — the studio just
  *  polls the file; the click interrupts the run itself. */
 export function ExportProgressButton({
+  percent,
   progress,
   interrupting,
   onInterrupt,
 }: {
+  percent: number
   progress: Extract<ExportRunProgress, { state: 'running' }>
   interrupting: boolean
   onInterrupt: () => void
 }) {
-  const percent =
-    progress.step?.percent ??
-    (progress.total > 0 ? Math.round((progress.processed / progress.total) * 100) : 0)
   return (
     <WorkingButton
       percent={percent}
@@ -195,24 +195,21 @@ export function ExportProgressButton({
 }
 
 /** The Houdini leg's {@link WorkingButton}: the Daz batch is done and
- *  reported; Houdini is working (or opening the project). The orange mini bar
- *  mirrors the panel's stepwise Houdini scale (1 open-project step + 1 per
- *  network); the click interrupts — 456.py stops between nodes, closes its
+ *  reported; Houdini is working (or opening the project). The mini bar
+ *  is orange; the click interrupts — 456.py stops between nodes, closes its
  *  own Houdini, and the queued projects never start. A watch whose Houdini
  *  actually dies ends itself (liveness detection). */
 export function HoudiniProgressButton({
+  percent,
   houdini,
   interrupting,
   onInterrupt,
 }: {
+  percent: number
   houdini: HoudiniRunState
   interrupting: boolean
   onInterrupt: () => void
 }) {
-  const percent =
-    houdini.state === 'running' && houdini.total > 0
-      ? Math.round(((1 + houdini.done) / (1 + houdini.total)) * 100)
-      : 0
   return (
     <WorkingButton
       percent={percent}
@@ -241,23 +238,19 @@ export function HoudiniProgressButton({
  *  showed the import; reported 2026-08-25). Inert by design — no
  *  `onInterrupt`, because the import runs inside Unreal and nothing here
  *  could stop it; clearing a job nothing claimed is housekeeping
- *  (Settings → App Data). The cyan mini bar mirrors the panel's Unreal
- *  fraction: an import is claimed (50) or it is not (0) — the bridge reports
- *  no finer progress. */
+ *  (Settings → App Data). The mini bar is cyan. */
 export function UnrealProgressButton({
-  importing,
+  percent,
   status,
   since,
 }: {
-  /** The editor has claimed the job (`running`) — false while the job file
-   *  still waits for an editor to pick it up. */
-  importing: boolean
+  percent: number
   status: string
   since?: number
 }) {
   return (
     <WorkingButton
-      percent={importing ? 50 : 0}
+      percent={percent}
       barColor="var(--color-unreal-blue)"
       appLogo={unrealLogo}
       appName="Unreal Editor"
