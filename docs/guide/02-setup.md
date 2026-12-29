@@ -185,9 +185,33 @@ that, per project. See
 > and leaves it unchecked — and it also decides which build you are offered when
 > two look alike.
 
+## Save
+
+Press **Save** at the top. The studio scans the release's pose presets — you're
+ready to create a project.
+
+## The App Data tab
+
+The app's own on-disk state:
+
+- **App data folder** — machine settings, the recent-projects list, network-drive
+  mappings and scan outputs. (Project data lives in each project's own folder.)
+- **Storage & housekeeping** — **Clean up now** deletes `Scan_Frames` keyframe
+  CSVs and leftover [product-scan](./product-scanning.md) drop files older than 30
+  days, plus unreferenced note media after 7 days. All three are also swept on
+  every launch.
+- **DTH Exporter job file** — clears a **stuck batch handoff**. DTH Export and the
+  scans hand Daz their work through one file in your Daz library; if a batch never
+  starts, that file stays behind and every export and scan refuses with *"a batch
+  is waiting for Daz Studio"*. **Delete job file** removes it — nothing in Daz is
+  undone, since the file is a to-do list, not a result.
+
+Mapped **network drives** the app remembers get their own pane at the bottom of the
+**General** tab, with a "Re-map missing now" action.
+
 ## MCP server — let an AI agent work with the studio
 
-Off by default. Switch **MCP server** on and an AI agent on this computer —
+Off by default. Open the **MCP server** tab in Settings, switch it on, and an AI agent on this computer —
 Claude Code, Codex, Grok, or any other MCP client — can work with the studio while it is
 running: look up your projects and characters, ask which frame a pose lands on,
 change a character and regenerate its files, and run a DTH Export.
@@ -222,30 +246,6 @@ locks out every client set up with the old one.
 - Agents cannot delete a project.
 
 Changes here apply at once — they don't wait for **Save**.
-
-## Save
-
-Press **Save** at the top. The studio scans the release's pose presets — you're
-ready to create a project.
-
-## The App Data tab
-
-The app's own on-disk state:
-
-- **App data folder** — machine settings, the recent-projects list, network-drive
-  mappings and scan outputs. (Project data lives in each project's own folder.)
-- **Storage & housekeeping** — **Clean up now** deletes `Scan_Frames` keyframe
-  CSVs and leftover [product-scan](./product-scanning.md) drop files older than 30
-  days, plus unreferenced note media after 7 days. All three are also swept on
-  every launch.
-- **DTH Exporter job file** — clears a **stuck batch handoff**. DTH Export and the
-  scans hand Daz their work through one file in your Daz library; if a batch never
-  starts, that file stays behind and every export and scan refuses with *"a batch
-  is waiting for Daz Studio"*. **Delete job file** removes it — nothing in Daz is
-  undone, since the file is a to-do list, not a result.
-
-Mapped **network drives** the app remembers get their own pane at the bottom of the
-**General** tab, with a "Re-map missing now" action.
 
 > [!NOTE]
 > **Extras (later):** the **[Tools](./tools.md)** page can also install your own Daz
