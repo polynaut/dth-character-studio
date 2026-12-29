@@ -144,9 +144,11 @@ def _reimport_existing(destination_path, files):
     Blueprint-exposed, hence available here).
 
     The trade-off is real and worth saying out loud: this refreshes the MESHES
-    (and the morph targets inside them) from the FBX the export just rewrote. It
-    does not re-run the DazToHue post-import pipeline, so materials, curves and
-    the anim blueprint stay as that character's first import built them.
+    (and the morph targets inside them) from the FBX the export just rewrote; the
+    pose assets and textures follow in `_refresh_pose_assets` and
+    `_refresh_textures`. It does not re-run the DazToHue post-import pipeline, so
+    materials, curves and the anim blueprint stay as that character's first
+    import built them.
 
     Matching is by NAME, not by the asset registry: `SKM_Lara.fbx` →
     `<destination>/SKM_Lara`. The registry route was tried first and came back
@@ -178,6 +180,190 @@ def _reimport_existing(destination_path, files):
                 "DTH Runner: could not reimport %s\n%s" % (asset_path, traceback.format_exc())
             )
     return touched
+
+
+#: The DazToHue plugin's own import settings for a pose animation.
+POSE_PIPELINE = "/DazToHue/Interchange/DazToHuePoseAssetPipeline.DazToHuePoseAssetPipeline"
+
+
+def _pose_exports(dth):
+    """The pose assets a `.dth` declares, as (asset name, fbx, names file).
+
+    `PA_<character_name><type>` is what the DazToHue importer names them
+    (`process_pose_assets`, read off the 2.5.2 plugin)."""
+    with open(dth, "r", encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    found = []
+    for entry in manifest.get("pose_assets") or []:
+        if entry.get("file"):
+            name = "PA_%s%s" % (manifest.get("character_name", ""), entry.get("type", ""))
+            found.append((name, entry["file"], entry.get("names", "")))
+    return found
+
+
+def _find_pose_asset(name, destination):
+    """The project's PoseAsset of that name: the one in the character's folder,
+    or the only one there is. None when it is missing or ambiguous."""
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    paths = [
+        str(data.package_name)
+        for data in registry.get_assets_by_class(
+            unreal.TopLevelAssetPath("/Script/Engine", "PoseAsset")
+        )
+        if str(data.asset_name) == name
+    ]
+    root = destination.rstrip("/").lower() + "/"
+    inside = [path for path in paths if path.lower().startswith(root)]
+    candidates = inside or paths
+    if len(candidates) != 1:
+        return None
+    return unreal.EditorAssetLibrary.load_asset(candidates[0])
+
+
+def _import_pose_animation(fbx, folder, skeleton):
+    """Import a pose animation the way the DazToHue importer does, with a COPY of
+    its pipeline: the importer writes the skeleton into the plugin's own asset
+    and saves it, which leaves a changed plugin file behind."""
+    settings = unreal.EditorAssetLibrary.duplicate_asset(POSE_PIPELINE, folder + "/PoseImport")
+    if settings is None:
+        raise RuntimeError("the DazToHue plugin's pose import settings are missing")
+    settings.get_editor_property(
+        "common_skeletal_meshes_and_animations_properties"
+    ).set_editor_property("skeleton", skeleton)
+    params = unreal.ImportAssetParameters()
+    params.set_editor_property("is_automated", True)
+    params.set_editor_property(
+        "override_pipelines", [unreal.SoftObjectPath(settings.get_path_name())]
+    )
+    manager = unreal.InterchangeManager.get_interchange_manager_scripted()
+    source_data = manager.create_source_data(os.path.normpath(fbx))
+    made = manager.import_asset(folder, source_data, params) or []
+    for asset in made:
+        if isinstance(asset, unreal.AnimSequence):
+            return asset
+    raise RuntimeError("Unreal imported no animation from %s" % fbx)
+
+
+def _refresh_pose_asset(asset, fbx, names_file):
+    """Rebuild one PoseAsset in place, so whatever uses it keeps its reference."""
+    with open(names_file, "r", encoding="utf-8") as handle:
+        wanted = [line.strip() for line in handle if line.strip()]
+    if not wanted:
+        raise RuntimeError("%s names no pose" % names_file)
+    # A folder of its own: the animation is deleted again, and an asset of the
+    # user's with the same name must not be the one that goes.
+    folder = asset.get_path_name().rsplit("/", 1)[0] + "/DTHStudioTemp"
+    try:
+        animation = _import_pose_animation(fbx, folder, asset.get_skeleton())
+        asset.update_pose_from_animation(animation)
+        current = [str(name) for name in asset.get_pose_names()]
+        if len(current) != len(wanted):
+            raise RuntimeError("%d poses for %d names" % (len(current), len(wanted)))
+        if current != wanted:
+            # Two passes: a new name can still belong to a later pose.
+            for index, name in enumerate(current):
+                asset.rename_pose(name, "dthStudioPose%d" % index)
+            for index, name in enumerate(wanted):
+                asset.rename_pose("dthStudioPose%d" % index, name)
+        # The first pose is the rest pose the others are relative to.
+        if not unreal.DazToHueImporterFunctionLibrary.convert_pose_asset_to_additive(
+            asset, wanted[0], animation
+        ):
+            raise RuntimeError("the poses could not be made additive")
+        if [str(name) for name in asset.get_pose_names()] != wanted:
+            raise RuntimeError("the pose names did not take")
+    finally:
+        unreal.EditorAssetLibrary.delete_directory(folder)
+
+
+def _refresh_pose_assets(dth, destination):
+    """Bring the pose assets along with a re-imported mesh.
+
+    A pose moves bones and drives the corrective morph that belongs to them. The
+    mesh's Reimport replaces the morphs only, so without this the old bone
+    movement plays with the new correctives. Returns (refreshed, problems): the
+    mesh has already landed, so a problem here is reported beside it.
+    """
+    touched = []
+    problems = []
+    try:
+        exports = _pose_exports(dth)
+    except Exception as error:
+        return touched, ["the pose assets could not be read from the .dth (%s)" % error]
+    for name, fbx, names_file in exports:
+        try:
+            asset = _find_pose_asset(name, destination)
+            if asset is None:
+                problems.append("%s was not found in this project, so its poses are not updated" % name)
+                continue
+            _refresh_pose_asset(asset, fbx, names_file)
+            touched.append(asset.get_path_name().split(".")[0])
+        except Exception as error:
+            unreal.log_error(
+                "DTH Runner: could not refresh %s\n%s" % (name, traceback.format_exc())
+            )
+            problems.append("%s could not be updated (%s)" % (name, error))
+    return touched, problems
+
+
+def _export_textures(dth):
+    """The texture files of one export set: normalised path -> path on disk."""
+    found = {}
+    for folder, _, names in os.walk(os.path.join(os.path.dirname(dth), "Textures")):
+        for name in names:
+            path = os.path.normpath(os.path.join(folder, name))
+            found[os.path.normcase(path)] = path
+    return found
+
+
+def _refresh_textures(dth):
+    """Reimport every texture of this project that came from this export set.
+
+    Reimporting the mesh leaves them alone, so a rebaked skin kept its old look.
+    The match is the asset's own source file, not its name: every character has a
+    `T_Skin_Colour_UV0`. The names only pick which assets are worth loading.
+    Returns (refreshed, problems), like `_refresh_pose_assets`.
+    """
+    touched = []
+    problems = []
+    try:
+        exported = _export_textures(dth)
+        stems = {os.path.splitext(os.path.basename(path))[0].lower() for path in exported}
+        registry = unreal.AssetRegistryHelpers.get_asset_registry()
+        paths = [
+            str(data.package_name)
+            for data in registry.get_assets_by_class(
+                unreal.TopLevelAssetPath("/Script/Engine", "Texture2D")
+            )
+            if str(data.asset_name).lower() in stems
+        ]
+    except Exception as error:
+        unreal.log_error("DTH Runner: could not look up textures\n" + traceback.format_exc())
+        return touched, ["the textures could not be looked up (%s)" % error]
+    manager = unreal.InterchangeManager.get_interchange_manager_scripted()
+    for path in paths:
+        try:
+            asset = unreal.EditorAssetLibrary.load_asset(path)
+            import_data = asset.get_editor_property("asset_import_data") if asset else None
+            source = str(import_data.get_first_filename()) if import_data else ""
+            source_file = exported.get(os.path.normcase(os.path.normpath(source))) if source else None
+            if source_file is None:
+                continue
+            params = unreal.ImportAssetParameters()
+            params.set_editor_property("is_automated", True)
+            params.set_editor_property("replace_existing", True)
+            params.set_editor_property("reimport_asset", asset)
+            if not manager.import_asset(
+                path.rsplit("/", 1)[0], manager.create_source_data(source_file), params
+            ):
+                raise RuntimeError("Unreal did not reimport it")
+            touched.append(path)
+        except Exception as error:
+            unreal.log_error(
+                "DTH Runner: could not refresh %s\n%s" % (path, traceback.format_exc())
+            )
+            problems.append("%s could not be updated (%s)" % (path.rsplit("/", 1)[1], error))
+    return touched, problems
 
 
 def _import_dth(source_file, destination_path):
@@ -308,6 +494,9 @@ class _Progress(object):
         self.task = None
         try:
             self.task = unreal.ScopedSlowTask(total, label)
+            # Entered by hand because the run is not one `with` block. Without it
+            # `close` ends a task that never began: an engine ensure per import.
+            self.task.__enter__()
             self.task.make_dialog(False)
         except Exception:
             self.task = None
@@ -371,12 +560,18 @@ def _run_one(entry):
     if mode == "reimport":
         names = _reimport_existing(destination, entry.get("files") or [])
         if names:
+            poses, problems = _refresh_pose_assets(dth, destination)
+            names.extend(poses)
+            textures, texture_problems = _refresh_textures(dth)
+            names.extend(textures)
+            problems.extend(texture_problems)
             unreal.log("DTH Runner: reimported %d asset(s) in %s" % (len(names), destination))
             return {
                 "character": entry.get("character", ""),
                 "destination": destination,
                 "mode": mode,
                 "assets": names,
+                "problems": problems,
             }
         unreal.log(
             "DTH Runner: nothing to reimport in %s — importing the .dth instead" % destination
@@ -430,7 +625,9 @@ def _run(job):
             name = entry.get("character", "?")
             progress.step("Importing %s" % name)
             try:
-                done.append(_run_one(entry))
+                one = _run_one(entry)
+                errors.extend("%s: %s" % (name, text) for text in one.pop("problems", []))
+                done.append(one)
             except Exception:
                 detail = traceback.format_exc()
                 unreal.log_error("DTH Runner: import failed for one set\n" + detail)

@@ -140,7 +140,9 @@ Daz Studio it finds:
    the wrong one.
 
 3. Press **Install / update all**. Only what is pending is copied; when everything
-   is current the button becomes **Reinstall all**.
+   is current the button becomes **Reinstall all**. A plugin that is **newer** than
+   the studio's copy is left alone. To go back to an older one, delete its DLL from
+   that Daz Studio's `plugins` folder first.
 
    **Daz must be closed** — a running Daz Studio locks its loaded plugin DLLs,
    and administrator rights do nothing for that; close every Daz Studio window

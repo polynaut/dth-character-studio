@@ -294,24 +294,26 @@ export function repointExportFoldersRecordText(
   })
 }
 
-/** `.dth_execute_stamps.json`: `scenes` is keyed by the normalized ABSOLUTE
- *  scene path ({@link normalizeSceneKey}). */
+/** `.dth_execute_stamps.json`: `scenes` and `motionBaselines` are keyed by the
+ *  normalized ABSOLUTE scene path ({@link normalizeSceneKey}). */
 export function repointExecuteStampsText(
   text: string,
   fromFolder: string,
   toFolder: string,
 ): string | null {
   return repointedJson(text, (raw) => {
-    const scenes = raw.scenes
-    if (typeof scenes !== 'object' || scenes === null) return false
     let changed = false
-    const next: Record<string, unknown> = {}
-    for (const [key, value] of Object.entries(scenes as Record<string, unknown>)) {
-      const repointed = normalizeSceneKey(repointPath(key, fromFolder, toFolder))
-      if (repointed !== key) changed = true
-      next[repointed] = value
+    for (const field of ['scenes', 'motionBaselines']) {
+      const byScene = raw[field]
+      if (typeof byScene !== 'object' || byScene === null) continue
+      const next: Record<string, unknown> = {}
+      for (const [key, value] of Object.entries(byScene as Record<string, unknown>)) {
+        const repointed = normalizeSceneKey(repointPath(key, fromFolder, toFolder))
+        if (repointed !== key) changed = true
+        next[repointed] = value
+      }
+      raw[field] = next
     }
-    if (changed) raw.scenes = next
     return changed
   })
 }

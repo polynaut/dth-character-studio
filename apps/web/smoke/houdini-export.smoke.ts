@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { RUNTIME_VERSION } from '../../../packages/rom/src/types.ts'
 import { P, buildSeed } from './fixtures.ts'
 import { installTauriMock } from './tauri-mock.ts'
 
@@ -644,6 +645,64 @@ test('a Daz batch whose export set never landed FAILS its scene instead of cooki
 
   expect(await unhandledCommands(page)).toEqual([])
 })
+
+// The motion check compares a scene with its own earlier exports, but only with
+// those the same Daz script version made: a new runtime can change how often a
+// mesh moves (measured 2026-12-28, a good export failed for it).
+for (const { name, storedRuntime, fails } of [
+  { name: 'an older script version made them: the export passes', storedRuntime: 1, fails: false },
+  { name: 'this script version made them: the export fails', storedRuntime: null, fails: true },
+]) {
+  test(`meshes that move far less than on earlier exports; ${name}`, async ({ page }) => {
+    const seed = buildSeed({ activeProjectFile: P.dcsp, demo: true, dazInstallFolder: DAZ_INSTALL, landedExports: true })
+    seed.files[`${SCRIPTS_ROOT}/Demo/Kira/.Bulk_ROM_Export.dsa`] = '// bulk-export fixture'
+    seed.files[`${P.charMeta}/.dth_execute_stamps.json`] = JSON.stringify({
+      version: 1,
+      scenes: {},
+      motionBaselines: {
+        [P.scene.toLowerCase()]: { runtime: storedRuntime ?? RUNTIME_VERSION, sinceMs: 1 },
+      },
+    })
+    await page.addInitScript(installTauriMock, seed)
+    await page.goto('/')
+    await page.getByRole('link', { name: /Kira/ }).click()
+    await page.getByText(/custom ROM frames/).waitFor()
+    await page.getByRole('button', { name: 'DTH Export' }).click()
+    await expect(page.getByRole('checkbox', { name: /Run in Kira/ })).toBeChecked()
+    await page.getByRole('button', { name: 'Start' }).click()
+    await expect.poll(() => fileContent(page, PENDING_JOB)).not.toBeNull()
+
+    // The exporter appends this run's summary to the log that holds the old one.
+    await page.evaluate((logPath) => {
+      const block = (date: Date, moved: number) => {
+        const two = (n: number) => String(n).padStart(2, '0')
+        const at =
+          `[${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ` +
+          `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}] [INFO]`
+        return (
+          `${at} **** doExport triggered ****
+${at} Alembic ROM motion summary
+` +
+          `${at}   Graft: moved on ${moved} of 383 frames
+` +
+          `${at}   Graft_Shell: moved on ${moved} of 383 frames
+` +
+          `${at}   Genesis 9: moved on 362 of 383 frames
+`
+        )
+      }
+      const mock = (window as any).__tauriMock
+      const now = Date.now()
+      mock.files.set(logPath, block(new Date(now - 3_600_000), 336) + block(new Date(now + 5000), 83))
+      mock.setMtime(logPath, now + 5000)
+    }, `${P.exportDir}/KiraDefault_G9_GP/Kira.log`)
+    await runnerFinishesBatch(page)
+
+    await expect(page.getByText(/DTH Export finished/).first()).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText(/barely moved/)).toHaveCount(fails ? 1 : 0)
+    expect(await unhandledCommands(page)).toEqual([])
+  })
+}
 
 test('a Houdini leg that dies with nothing to say names its last step and its exit code', async ({
   page,

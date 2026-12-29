@@ -48,6 +48,29 @@ first and the GP rows moved back by 54 (`genRomStartFrame`'s order) — that
 combination is derived, not exported from a node, and stays flagged
 experimental.
 
+One DK row is not the file's verbatim: **PenisScale** (offset 53) scales bones, so
+it gets a reference-skeleton path and joins `referenceFrames` (`boneScale` in
+`ART_DIRECTION_CATALOG`). The node's CSV import sets the file but does not run
+*Update Reference Skeleton Parameters* (read off the 2.5.2 HDA), so 456.py runs it
+before each export (`update_reference_skeleton`, headless, measured 2026-12-28 on
+Matt: 19 stale settings before, none that matter after). *Blend Root Bone* stays
+manual: it defaults to `root` where DTH's guide wants `dk9_root`, and no CSV column
+carries it. 456.py also ticks *Export GEN Pose Asset Animation* for the run on a
+network whose GEN prefix is `dk9` (`enable_dicktator_pose_animation`): Unreal's DK9
+controls need the pose asset built from it, and the export node has it off.
+
+The DK groups are written with *Calculate From* = `2` (Animation Frame), not the
+file's `0` (`withDkCalculateFrom`). DTH's DK9 presets set that node-wide, which the
+CSV can't carry, and the node's own default is Rest Pose. On Rest Pose the whole
+movement goes into the morphs and the exported pose animation moves no bone, while
+curves, pose names and motion checks all look right (measured 2026-12-29 on Matt).
+Converting a node preset: compare its node-wide values too, not only the rows.
+
+The build also runs the graft's own *5b/5c Adjust Rigging* scripts before anything is
+keyed (`adjustDk9Rigging`, v112): under an unsupported body morph the graft keeps its
+shape while its bones stay behind. The `.dse` files are encrypted, so what they do is
+known only by measuring: same bones as by hand, no window, idempotent.
+
 **Linear G9 is its own template** (`templates/poseasset-g9-linear-jcmfac-gp-ue5.csv`,
 converted from "G9 LINEAR UE5 JCM FAC GP9"): base ROM 0–625, GP or DK @ 626,
 custom sections after it. The GP and DK blocks are the DQS ones plus 298 on every

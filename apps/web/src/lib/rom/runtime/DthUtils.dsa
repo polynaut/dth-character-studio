@@ -873,6 +873,52 @@ function loadPreset(sFilename, oTarget, startFrame)
 }
 
 /**********************************************************************
+ * Dicktator 9's own "Adjust Rigging" scripts (v112), in the order its folder
+ * numbers them. Vendor files, run as they are - never copied, never edited. */
+var DTH_DK9_RIGGING_SCRIPTS = [
+	"People/Genesis 9/Anatomy/Dicktator/5b_Adjust Rigging_Shaft.dse",
+	"People/Genesis 9/Anatomy/Dicktator/5c-Adjust Rigging_Anus.dse"
+];
+
+/** Absolute path of a content-relative file, "" when no library has it. */
+function dthResolveContentFile(sRel){
+	var oMgr = App.getContentMgr();
+	for( var i = 0; i < oMgr.getNumContentDirectories(); i++ ){
+		var sPath = oMgr.getContentDirectoryPath(i) + "/" + sRel;
+		if( new DzFile(sPath).exists() ) return sPath;
+	}
+	return "";
+}
+
+/**********************************************************************
+ * Aligns the Dicktator bones to the character's shape - what the DTH guide does
+ * by hand with 5b and 5c. The graft keeps its shape under a body morph it does
+ * not support, but its bones stay where they were.
+ *
+ * Both scripts work on the selected graft, open no window, and a second run
+ * moves nothing (measured 2026-12-28, DS4 4.24), so a scene the user already
+ * adjusted is safe. Changes the open scene only, which the build never saves
+ * over the user's own.
+ *
+ * A missing or failing script WARNS: the bones are then where the scene has
+ * them, which is how every ROM before v112 was built. */
+function adjustDk9Rigging(oNodeDk9){
+	var bAll = true;
+	for( var i = 0; i < DTH_DK9_RIGGING_SCRIPTS.length; i++ ){
+		var sRel = DTH_DK9_RIGGING_SCRIPTS[i];
+		var sPath = dthResolveContentFile(sRel);
+		if( !sPath ){
+			logRunWarning("Dicktator bones were not aligned to the shape: '" + sRel + "' is not in your Daz library.");
+			bAll = false;
+		} else if( !loadPreset(sPath, oNodeDk9, 0) ){
+			logRunWarning("Dicktator bones were not aligned to the shape: '" + sRel + "' did not run.");
+			bAll = false;
+		}
+	}
+	return bAll;
+}
+
+/**********************************************************************
  *Sets total frames */
 function setTotalFrames(iTotalFrames){
 	var oTimeRange = new DzTimeRange(0, iTotalFrames * Scene.getTimeStep());

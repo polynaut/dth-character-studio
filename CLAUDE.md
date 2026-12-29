@@ -36,7 +36,7 @@ pnpm changeset           # add a changeset (required on every feature PR; see Re
 pnpm screenshots         # guide screenshots (Playwright, apps/web)
 pnpm clips               # guide webp clips (Playwright, apps/web)
 pnpm build:guide         # render docs/guide → site/guide + validate guide links/assets
-pnpm fetch:runner        # stage the bundled Runner DLLs (a fresh checkout needs it once)
+pnpm fetch:runner        # stage the bundled Runner DLLs (dev:desktop does this itself)
 ```
 
 Per-package / single test (vitest):

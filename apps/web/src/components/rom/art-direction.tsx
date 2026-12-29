@@ -27,6 +27,19 @@ import { MorphNameCell } from './morph-name-cell.tsx'
 /** The Dicktator graft's node name, which also carries DTH's corrective morphs. */
 const DK_NODE = 'DicktatorG9'
 
+/** Morphs listed more than once on one frame. The runtime keys each dial once,
+ *  so only the last value counts. */
+function repeatedMorphs(morphs: Array<Morph>): Array<string> {
+  const seen = new Set<string>()
+  const repeated = new Set<string>()
+  for (const { node, prop } of morphs) {
+    const key = `${node}|${prop}`
+    if (prop.trim() !== '' && seen.has(key)) repeated.add(prop)
+    seen.add(key)
+  }
+  return [...repeated]
+}
+
 /**
  * Per-character art direction for the pre-made GP/DK ROM blocks: the
  * catalog's art-directable frames, each with an editable morph list.
@@ -143,6 +156,7 @@ function ArtDirectionFrameRow({
   const nextNode =
     entry.morphs[entry.morphs.length - 1]?.node ??
     (entry.rom === 'gp' ? 'GoldenPalace_G9' : DK_NODE)
+  const repeated = repeatedMorphs(entry.morphs)
   const { corrective } = catalogFrame
   const offerCorrective =
     corrective !== undefined && !entry.morphs.some((m) => m.prop === corrective)
@@ -182,6 +196,11 @@ function ArtDirectionFrameRow({
           {catalogFrame.required && !hasMorphs && (
             <span className="rounded bg-warning-subtle px-1.5 py-0.5 text-xs text-warning">
               required — empty in the preset ROM
+            </span>
+          )}
+          {repeated.length > 0 && (
+            <span className="rounded bg-warning-subtle px-1.5 py-0.5 text-xs text-warning">
+              same morph twice
             </span>
           )}
           <span
@@ -248,6 +267,12 @@ function ArtDirectionFrameRow({
               </Button>
             </div>
           ))}
+          {repeated.length > 0 && (
+            <p className="text-xs text-warning">
+              {repeated.join(', ')} {repeated.length === 1 ? 'is' : 'are'} listed more than once.
+              Only the last value is used, so remove the others.
+            </p>
+          )}
           {catalogFrame.holdThrough !== undefined && (
             <p className="text-xs text-muted-foreground">
               Set the fully covered shape here. It stays

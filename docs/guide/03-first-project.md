@@ -86,6 +86,10 @@ never deletes anything.
   missing: a build compiled against another engine build, and — on a project whose
   engine association is a source-build GUID — every plugin build, since only you
   know which one fits.
+  Above that list, **Project settings** checks whether Unreal knows how to import a
+  `.dth` file. If not, press **Install DTH importer pipeline**. It adds the setting to
+  the project's `Config/DefaultEngine.ini` and keeps your other import settings.
+  Restart Unreal afterwards if the project is open.
 - **An amber ⚠ on a card** means that project still needs something: no DTH
   content in it yet, or a **DTH Character Studio Runner** older than the one this
   app ships (a [send](./06-into-houdini.md#send-to-unreal) is then refused rather

@@ -1,11 +1,18 @@
 import {
   boneScaleRefPoses,
+  genRomStartFrame,
   isBoneScaleRefPose,
   presetEndFrame,
   presetSelections,
   walkCustomPoses,
 } from './frames'
-import { characterSkinning, characterSlug, GENERATIONS, GROUP_SUFFIX_TOKENS } from './types'
+import {
+  ART_DIRECTION_CATALOG,
+  characterSkinning,
+  characterSlug,
+  GENERATIONS,
+  GROUP_SUFFIX_TOKENS,
+} from './types'
 
 import type { PresetFrames } from './frames'
 import type {
@@ -97,6 +104,41 @@ function shiftGenRows(rows: Array<string>, delta: number): Array<string> {
 
 /** The base length the shipped Dicktator rows are numbered from (G9 DQS). */
 const DK_ROWS_BASE = 328
+
+/**
+ * One shipped Dicktator row with "Calculate From" spelled out on its groups.
+ *
+ * DTH's four G9 DK9 presets set the node-wide GEN *Calculate From* to
+ * `Animation Frame` (every other G9 preset: `Rest Pose`) and leave the groups on
+ * `Default`. The CSV has no column for the node-wide value, so a `Default` group
+ * read on a node made any other way means `Rest Pose`: the whole movement lands
+ * in the morphs and the pose asset moves no bone (measured 2026-12-29 on Matt).
+ */
+function withDkCalculateFrom(line: string): string {
+  return line.replace(/^GENGROUP,0,/, `GENGROUP,${CALC_INDEX.animationFrame},`)
+}
+
+/** The CSV `file` value of a frame the DTH Exporter writes a reference skeleton
+ *  for. The generated script fills in both tokens when it copies the CSV. */
+function referenceFbxPath(frame: number): string {
+  return csvSafe(`{{DTH_EXPORT_DIR}}/Reference Skeletons/{{DTH_EXPORT_NAME}}_frame_${frame}.fbx`)
+}
+
+/**
+ * Absolute frames of the Dicktator block that scale bones (`boneScale` in
+ * {@link ART_DIRECTION_CATALOG}: PenisScale). Empty unless the block's rows ship
+ * in the CSV: no row could name the FBX, and a block of another length doesn't
+ * have the pose at that offset.
+ */
+function dkReferenceFrames(character: Character, frames: PresetFrames): Array<number> {
+  const { sections, gender } = character
+  if (!presetSelections(sections, gender).includeDk) return []
+  if (!poseAssetTemplateApplies(character)) return []
+  const tpl = templateSpecFor(character)
+  if (!tpl || frames.base !== tpl.baseFrames || frames.dk !== tpl.dkFrames) return []
+  const start = genRomStartFrame(sections, gender, 'dk', frames)
+  return ART_DIRECTION_CATALOG.dk.filter((f) => f.boneScale).map((f) => start + f.frame)
+}
 
 /**
  * Which Content Library artwork a generated Daz script carries. The KIND is
@@ -216,9 +258,7 @@ function customPoseAssetRows(character: Character, lastPresetFrame: number): Arr
     // {{DTH_EXPORT_DIR}}/{{DTH_EXPORT_NAME}} tokens that the generated script
     // substitutes when it copies the CSV. The result matches what the DTH
     // Exporter writes: <ExportDir>/Reference Skeletons/<Name>_frame_<N>.fbx.
-    const refFbx = isBoneScaleRefPose(section, pose)
-      ? csvSafe(`{{DTH_EXPORT_DIR}}/Reference Skeletons/{{DTH_EXPORT_NAME}}_frame_${frame}.fbx`)
-      : ''
+    const refFbx = isBoneScaleRefPose(section, pose) ? referenceFbxPath(frame) : ''
     if (section === 'FBM' || section === 'MISC') {
       rows.push(`${section === 'MISC' ? 'MIS' : 'FBM'},${frame},${name},${refFbx}`)
       continue
@@ -241,8 +281,9 @@ function customPoseAssetRows(character: Character, lastPresetFrame: number): Arr
 }
 
 /**
- * Absolute timeline frames of the bone-scale poses (`boneScaleRef` in
- * GEN/FBM — `REFERENCE_FBX_SECTIONS`). These are the DTH Exporter's
+ * Absolute timeline frames of the bone-scale poses: the Dicktator preset's own
+ * ({@link dkReferenceFrames}) and the custom ones (`boneScaleRef` in GEN/FBM —
+ * `REFERENCE_FBX_SECTIONS`). These are the DTH Exporter's
  * "reference frames" — the ones it
  * writes a reference-skeleton FBX for. Frames are assigned in the same canonical
  * order as the PoseAsset CSV (both walk {@link walkCustomPoses} from the same
@@ -255,9 +296,12 @@ export function referenceFrames(character: Character, frames: PresetFrames): Arr
   // ROM). NEVER clamp the -1 to 0 — that shifts every custom frame and desyncs the
   // CSV from Daz.
   const lastPresetFrame = presetEndFrame(character.sections, character.gender, frames)
-  return boneScaleRefPoses(character.sections).map(
-    (walk) => lastPresetFrame + 1 + walk.relativeFrame,
-  )
+  return [
+    ...dkReferenceFrames(character, frames),
+    ...boneScaleRefPoses(character.sections).map(
+      (walk) => lastPresetFrame + 1 + walk.relativeFrame,
+    ),
+  ]
 }
 
 /**
@@ -443,11 +487,17 @@ function spliceTemplate(
   // has already pinned to the template's). The workflow applies DK BEFORE GP
   // (`genRomStartFrame`), so a figure carrying both gets the GP rows after the
   // DK ones, every GP frame moved back by the DK block's length.
+  const dkReferences = new Set(dkReferenceFrames(character, frames))
   const dkRows = includeDk
     ? shiftGenRows(
         poseAssetGenDk9.replace(/\r\n/g, '\n').trimEnd().split('\n'),
         frames.base - DK_ROWS_BASE,
-      )
+      ).map((row) => {
+        const line = withDkCalculateFrom(row)
+        const [type, frame, name] = line.split(',')
+        if (type !== 'GEN' || !dkReferences.has(Number(frame))) return line
+        return `GEN,${frame},${name},${referenceFbxPath(Number(frame))}`
+      })
     : []
   const placedGp = includeDk ? shiftGenRows(gpRows, frames.dk) : gpRows
   head = [...head.filter((line) => !isGen(line)), ...dkRows, ...placedGp]

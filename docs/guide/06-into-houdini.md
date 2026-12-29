@@ -186,7 +186,8 @@ next send lands.
 
 A re-import runs Unreal's own **Reimport** — the same action as right-click →
 *Reimport* — so the meshes and their morph targets come back from the FBX the
-export just wrote. It does **not** re-run the DazToHue import pipeline, so
+export just wrote. **Pose assets** that belong to the set (the ones behind the
+Dicktator controls) and the set's **textures** are updated in place at the same time. It does **not** re-run the DazToHue import pipeline, so
 materials, curves and the anim blueprint stay as that character's first import
 built them.
 

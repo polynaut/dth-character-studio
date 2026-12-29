@@ -37,10 +37,12 @@ import {
   parseJobFileJson,
   romAnimationPath,
   sceneExportFolderRel,
+  nextMotionBaselines,
   scenesRetiredByRun,
 } from '../../execute-jobs'
 import {
   BUILD_ROM_ANIMATION_SCRIPT,
+  RUNTIME_VERSION,
   cancelFlagPath,
   sceneExportName,
   sceneHairExportEnabled,
@@ -476,16 +478,29 @@ export async function executeCharacterJobs({ data }: { data: unknown }): Promise
   // whatever the saved ROM holds — which may predate the current definition.
   // Stamping either would make the dialog report scenes as up to date when
   // their current inputs never reached Houdini.
+  const path = stampsPath(project, location, id)
+  const stored = await readStamps(path)
+  // The motion baselines move with every run that builds the ROM, exported or
+  // not: a later "Export only" ships the ROM this run saved.
+  const motionBaselines =
+    mode === 'rom-export' || mode === 'rom-only'
+      ? nextMotionBaselines(
+          stored.motionBaselines,
+          scenes,
+          linked,
+          RUNTIME_VERSION,
+          runOwner.current.startedAtMs ?? Date.now(),
+        )
+      : stored.motionBaselines
+  if (mode === 'rom-only') await writeStamps(path, { ...stored, motionBaselines })
   if (mode === 'rom-export') {
-    const path = stampsPath(project, location, id)
-    const stored = await readStamps(path)
     // Carry ONLY the stamps of scenes still linked (same normalization the
     // stamps are keyed by): unlink after unlink used to accrete dead keys
     // forever — the store is rewritten wholesale here anyway, and a scene
     // re-linked later SHOULD read as affected (its stamp dates a link that no
     // longer existed in between).
     const linkedKeys = new Set(linked.map(normalizeSceneKey))
-    const nextStamps: ExecuteStamps = { version: 1, scenes: {} }
+    const nextStamps: ExecuteStamps = { version: 1, scenes: {}, motionBaselines }
     for (const [key, stamp] of Object.entries(stored.scenes)) {
       if (linkedKeys.has(key)) nextStamps.scenes[key] = stamp
     }

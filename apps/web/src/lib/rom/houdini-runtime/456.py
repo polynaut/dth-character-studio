@@ -111,8 +111,9 @@ def is_export_node(node):
     return node.type().name().lower() in EXPORT_TYPES
 
 
-def upstream_import_node(node, limit=256):
-    """THIS node's own DazToHueImport, found by walking its inputs upstream.
+def upstream_node(node, type_part, limit=256):
+    """THIS node's own DazToHueImport (or PoseAsset, by `type_part`), found by
+    walking its inputs upstream.
 
     An export node's payload arrives down the WIRE from its import node, so the
     import that feeds it is the one connected to it. Asking the export node's
@@ -144,7 +145,7 @@ def upstream_import_node(node, limit=256):
                 continue
             seen.add(key)
             # `daztohuegroomimport` does NOT contain `daztohueimport`.
-            if "daztohueimport" in name:
+            if type_part in name:
                 return src
             queue.append(src)
     return None
@@ -162,7 +163,7 @@ def import_path_of(node):
     alone, which is the safe direction: exporting a network the user did not
     tick writes over a set this run was never asked to touch.
     """
-    found = upstream_import_node(node)
+    found = upstream_node(node, "daztohueimport")
     if found is None:
         try:
             children = node.parent().children()
@@ -218,6 +219,9 @@ class DialogAnswers(object):
             ui = types.ModuleType("ui")
             ui.displayMessage = self._record
             ui.triggerUpdate = lambda *a, **k: None
+            # `hou.setFrame` has already finished when it returns here, so the
+            # reference-skeleton update has nothing to wait for.
+            ui.waitUntil = lambda *a, **k: None
             hou.ui = ui
             self._saved = {"__module__": None}
             return self
@@ -560,6 +564,72 @@ def swallowed_failure(lines):
     return found if last == found else "{} ... {}".format(found, last)
 
 
+def has_reference_skeleton(pose_asset):
+    """Does any GEN or FBM pose on this PoseAsset node name a reference FBX?
+    (The two categories DazToHue reads one from.)"""
+    for parm in pose_asset.parms():
+        if parm.name().startswith(("pose_asset_gen_file", "pose_asset_fbm_file")):
+            if parm.evalAsString().strip():
+                return True
+    return False
+
+
+def update_reference_skeleton(node):
+    """Press "Update Reference Skeleton Parameters" for the network of this
+    export node. Returns a problem to report, or "" when all is well.
+
+    A bone-scale pose compares the character's skeleton with one read from its
+    reference FBX, and that one is built with a COPY of the skeleton node's
+    settings. The node refreshes the copy only when that button is pressed or a
+    file is picked by hand; loading the PoseAsset CSV, which is how the studio
+    names the file, does neither. Measured 2026-12-28 on a real project: 19
+    settings still at their defaults, 0 that matter after this call.
+
+    Calls the HDA's own function rather than the button, whose wrapper would
+    swallow an error. The scene is never saved, so this runs on every export.
+    """
+    pose_asset = upstream_node(node, "daztohueposeasset")
+    if pose_asset is None:
+        return ""
+    try:
+        if not has_reference_skeleton(pose_asset):
+            return ""
+        # The function reads its node from `hou.pwd()`.
+        hou.setPwd(pose_asset)
+        pose_asset.hdaModule().do_update_skeleton_reference_parms({"node": pose_asset})
+        print("DTH Character Studio: updated the reference skeleton of {}".format(
+            pose_asset.path()))
+        return ""
+    except Exception as error:
+        return (
+            "The reference skeleton could not be updated ({}: {}). Press Update Reference "
+            "Skeleton Parameters on {}, save the project and export again.".format(
+                type(error).__name__, error, pose_asset.path())
+        )
+
+
+def enable_dicktator_pose_animation(node):
+    """Tick "Export GEN Pose Asset Animation" when this network carries
+    Dicktator 9. Returns the parm it ticked, for the caller to untick again, or
+    None when there was nothing to do.
+
+    Unreal builds the pose asset behind the Dicktator controls from that
+    animation, and the option is off by default. A Dicktator network is known by
+    the prefix its CSV sets on the GEN poses (`dk9`).
+    """
+    pose_asset = upstream_node(node, "daztohueposeasset")
+    toggle = node.parm("export_gen_pose_asset_animation")
+    if pose_asset is None or toggle is None:
+        return None
+    prefix = pose_asset.parm("pose_asset_gen_global_prefix")
+    if prefix is None or prefix.evalAsString().strip().lower() != "dk9":
+        return None
+    if toggle.evalAsString() == "on":
+        return None
+    toggle.set(1)
+    return toggle
+
+
 def export_one(node, fallback_directory, on_line=None):
     """Trigger one export node. Returns the report entry for it. `on_line`
     receives every line the HDA emits mid-export (see ActivityCapture)."""
@@ -586,14 +656,19 @@ def export_one(node, fallback_directory, on_line=None):
         return entry
 
     changed = False
+    ticked = None
     try:
         wanted = with_trailing_slash(directory)
         if wanted != original:
             directory_parm.set(wanted)
             changed = True
-        hou.setPwd(node)
+        ticked = enable_dicktator_pose_animation(node)
         with activity:
             with DialogAnswers() as dialogs:
+                stale_reference = update_reference_skeleton(node)
+                if stale_reference:
+                    dialogs.messages.append(stale_reference)
+                hou.setPwd(node)
                 node.parm("export_trigger").pressButton()
             entry["problems"] = dialogs.messages
         # The button "returned" — which proves nothing (see
@@ -618,6 +693,11 @@ def export_one(node, fallback_directory, on_line=None):
             # modified parm would mark it dirty under the user's hands.
             try:
                 directory_parm.set(original)
+            except Exception:
+                pass
+        if ticked is not None:
+            try:
+                ticked.set(0)
             except Exception:
                 pass
         entry["seconds"] = round(time.time() - started, 1)

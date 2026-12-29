@@ -1425,6 +1425,15 @@ describe('toPoseAssetCsv', () => {
 
   describe('a male character: the Dicktator block in the Golden Palace block’s place', () => {
     const DK_ROWS = poseAssetGenDk9.replace(/\r\n/g, '\n').trimEnd().split('\n')
+    // What the CSV carries: the shipped rows, plus PenisScale's reference skeleton
+    // and the preset's node-wide "Animation Frame" (2) written onto every group.
+    const PENIS_SCALE_REF =
+      '{{DTH_EXPORT_DIR}}/Reference Skeletons/{{DTH_EXPORT_NAME}}_frame_381.fbx'
+    const CSV_DK_ROWS = DK_ROWS.map((l) =>
+      l === 'GEN,381,PenisScale'
+        ? `${l},${PENIS_SCALE_REF}`
+        : l.replace(/^GENGROUP,0,/, 'GENGROUP,2,'),
+    )
     const maleSections = () => {
       const sections = makeSections()
       sections.GEN.enabled = true
@@ -1454,7 +1463,7 @@ describe('toPoseAssetCsv', () => {
       )
       expect(male.experimental).toBeUndefined()
       const maleRows = rowsOf(male.content)
-      expect(maleRows.filter(isGen)).toEqual(DK_ROWS)
+      expect(maleRows.filter(isGen)).toEqual(CSV_DK_ROWS)
       // DTH's own "…DK9" and "…GP9" presets differ in the GEN rows and nothing
       // else (measured 2026-12-23) — and the custom rows land on the frame after
       // each block, so those are compared apart.
@@ -1479,7 +1488,7 @@ describe('toPoseAssetCsv', () => {
       const refSections = maleSections()
       refSections.FBM.groups[0].poses[0].boneScaleRef = true
       const refChar = makeCharacter({ gender: 'male', sections: refSections })
-      expect(referenceFrames(refChar, FRAMES)[0]).toBe(382)
+      expect(referenceFrames(refChar, FRAMES)).toEqual([381, 382])
     })
 
     it('with no custom poses still carries the whole baked ROM (the empty-node report)', () => {
@@ -1490,8 +1499,30 @@ describe('toPoseAssetCsv', () => {
       )
       expect(rows.filter((l) => l.startsWith('JCM,')).length).toBeGreaterThan(0)
       expect(rows.filter((l) => l.startsWith('FAC,')).length).toBeGreaterThan(0)
-      expect(rows.filter(isGen)).toEqual(DK_ROWS)
+      expect(rows.filter(isGen)).toEqual(CSV_DK_ROWS)
       expect(rows.every((l) => l !== '')).toBe(true)
+    })
+
+    it('exports a reference skeleton for PenisScale, which scales bones', () => {
+      const character = makeCharacter({
+        gender: 'male',
+        sections: maleSections(),
+        exportPath: 'X:\\exports\\matt',
+      })
+      expect(CSV_DK_ROWS.filter((l) => l.includes(PENIS_SCALE_REF))).toHaveLength(1)
+      expect(referenceFrames(character, FRAMES)).toEqual([381])
+      expect(toExportScriptDsa(character, FRAMES).content).toContain('var dthRefFrames = "381";')
+      // The frame moves with the base ROM, like the row that names the file.
+      const linear = structuredClone(character)
+      linear.sections.JCM.presetAssets = ['G9 LINEAR JCM FAC - Base.duf']
+      const linearFrames = { ...FRAMES, base: 626 }
+      expect(referenceFrames(linear, linearFrames)).toEqual([679])
+      expect(toPoseAssetCsv(linear, linearFrames, '2.0').content).toContain(
+        'GEN,679,PenisScale,{{DTH_EXPORT_DIR}}/Reference Skeletons/{{DTH_EXPORT_NAME}}_frame_679.fbx',
+      )
+      // No such row, no such frame: another block length, or no Dicktator.
+      expect(referenceFrames(character, { ...FRAMES, dk: 55 })).toEqual([])
+      expect(referenceFrames(makeCharacter({ sections: femaleSections() }), FRAMES)).toEqual([])
     })
 
     it('a DK block that measures differently falls to the experimental path', () => {

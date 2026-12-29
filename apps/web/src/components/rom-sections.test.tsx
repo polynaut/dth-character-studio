@@ -1185,6 +1185,24 @@ describe('RomSections Dicktator art direction', () => {
     expect(screen.queryByRole('button', { name: 'Add DTH corrective' })).toBeNull()
   })
 
+  it('says so when one frame lists the same morph twice', () => {
+    render(<Harness onSections={() => {}} />)
+    fireEvent.click(screen.getByText('Genitalia'))
+    fireEvent.click(screen.getByText('ScrotumStretch'))
+    const addMorph = () => fireEvent.click(screen.getByRole('button', { name: 'Add morph' }))
+    addMorph()
+    addMorph()
+    // Two rows still waiting for a name are not a repeat.
+    expect(screen.queryByText('same morph twice')).toBeNull()
+    for (let i = 0; i < 2; i++) {
+      const cell = screen.getAllByPlaceholderText('GP_Anus_Open')[i]
+      fireEvent.change(cell, { target: { value: 'DK_Test' } })
+      fireEvent.blur(cell)
+    }
+    expect(screen.getByText('same morph twice')).toBeTruthy()
+    expect(screen.getByText(/DK_Test is listed more than once/)).toBeTruthy()
+  })
+
   it('offers none on a frame DTH ships no corrective for', () => {
     render(<Harness onSections={() => {}} />)
     fireEvent.click(screen.getByText('Genitalia'))

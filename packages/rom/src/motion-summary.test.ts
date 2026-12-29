@@ -206,6 +206,26 @@ describe('motionGateVerdict (the history gate)', () => {
     expect(verdict.degraded).toBe(false)
   })
 
+  it('ignores the history from before historySinceMs, not the newest run', () => {
+    // Matt, 2026-12-28: verbatim counts. The earlier runs' graft drifted in size
+    // over the whole ROM; runtime v110 fixed that, so its count fell for good.
+    const block = (time: string, graft: number, body: number) =>
+      `[2026-12-28 ${time}] [INFO] Alembic ROM motion summary\n` +
+      `[2026-12-28 ${time}] [INFO]   DicktatorG9: moved on ${graft} of 383 frames\n` +
+      `[2026-12-28 ${time}] [INFO]   DicktatorG9_Shell: moved on ${graft} of 383 frames\n` +
+      `[2026-12-28 ${time}] [INFO]   Matt for Genesis 9: moved on ${body} of 383 frames\n`
+    const log = block('12:58:11', 336, 377) + block('17:57:07', 83, 362)
+    const newRuntime = new Date(2026, 11, 28, 17, 53, 51).getTime()
+    expect(motionGateVerdict(parseMotionSummaries(log)).degraded).toBe(true)
+    expect(motionGateVerdict(parseMotionSummaries(log), newRuntime).degraded).toBe(false)
+    // From there on the gate works as before: a later collapse still fails.
+    const frozen = log + block('18:30:00', 20, 362)
+    expect(motionGateVerdict(parseMotionSummaries(frozen), newRuntime).degraded).toBe(true)
+    // And a statue needs no history at all.
+    const statue = log + block('18:30:00', 0, 0)
+    expect(motionGateVerdict(parseMotionSummaries(statue), newRuntime).degraded).toBe(true)
+  })
+
   it('gates nothing without history — a first export has no evidence', () => {
     const verdict = motionGateVerdict(parseMotionSummaries(ITA_DEGRADED))
     expect(verdict.degraded).toBe(false)
