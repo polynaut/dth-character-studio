@@ -18,7 +18,13 @@ import type {
   NodeKind,
   ProjectPrefillInfo,
 } from '#/lib/rom/api.ts'
-import { DTH_FPS, defaultsRowsFor, formatFps, formatFrameRange } from '#/lib/rom/houdini-defaults.ts'
+import {
+  DTH_FPS,
+  defaultsRowsFor,
+  formatDicktator,
+  formatFps,
+  formatFrameRange,
+} from '#/lib/rom/houdini-defaults.ts'
 import {
   countRehomable,
   groupTextureOwners,
@@ -90,6 +96,10 @@ export function GeneralTab({
                   every imported frame between two of its own. DazToHue&apos;s import node sets
                   this itself when it loads the files — this is for the projects where that
                   hasn&apos;t happened.
+                </p>
+                <p>
+                  On a <strong>Dicktator 9</strong> network it also sets the node values its
+                  controls need in Unreal. The PoseAsset CSV can&apos;t carry them.
                 </p>
                 <p>
                   <strong>Make paths portable</strong> is the other half: it rewrites paths
@@ -765,6 +775,12 @@ export function DefaultsReport({
                   <p>
                     frames {formatFrameRange(entry.previousStart, entry.previousEnd)} →{' '}
                     {formatFrameRange(entry.start, entry.end)}
+                  </p>
+                )}
+                {entry.dicktator.length > 0 && (
+                  <p>
+                    Dicktator 9: {formatDicktator(entry.dicktator, 'from')} →{' '}
+                    {formatDicktator(entry.dicktator, 'to')}
                   </p>
                 )}
                 {!entry.changed && <p>Already correct — left untouched.</p>}

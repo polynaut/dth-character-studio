@@ -55,9 +55,19 @@ it gets a reference-skeleton path and joins `referenceFrames` (`boneScale` in
 before each export (`update_reference_skeleton`, headless, measured 2026-12-28 on
 Matt: 19 stale settings before, none that matter after). *Blend Root Bone* stays
 manual: it defaults to `root` where DTH's guide wants `dk9_root`, and no CSV column
-carries it. 456.py also ticks *Export GEN Pose Asset Animation* for the run on a
-network whose GEN prefix is `dk9` (`enable_dicktator_pose_animation`): Unreal's DK9
-controls need the pose asset built from it, and the export node has it off.
+carries it.
+
+**Three more node values Dicktator needs and no CSV column carries**: the GEN
+*Morph Prefix* `dk9` (node default `gen`), the node-wide GEN *Calculate From*, and
+the export node's *Export GEN Pose Asset Animation*, from which Unreal's DK9
+controls get their pose asset. The first two are the only node-wide GEN values in
+which DTH's DK9 presets differ from the others. Measured 2026-12-29 on a fresh
+node: importing a studio CSV leaves the prefix on `gen`, so never recognise a
+Dicktator network by prefix alone; its pose names say it too. Generation sets all
+three (`HoudiniPrefill` → houdini.rs), the scan reports them as `dicktator` and
+Repair project settings writes them (`_dicktator_changes`), and 456.py still ticks
+the animation for the run in a project nobody repaired. The two node-wide values
+stay untouched when the node carries Golden Palace too, whose groups follow them.
 
 The DK groups are written with *Calculate From* = `2` (Animation Frame), not the
 file's `0` (`withDkCalculateFrom`). DTH's DK9 presets set that node-wide, which the

@@ -133,6 +133,7 @@ function rewire(
       pyFunction(mu, '_looks_absolute'),
       pyFunction(mu, '_collapse_ref'),
       pyFunction(mu, '_import_nodes_in'),
+      pyFunction(mu, '_upstream_node'),
       pyFunction(mu, '_upstream_import_node'),
       pyFunction(mu, '_import_parm_text'),
       pyFunction(mu, '_own_import_node'),

@@ -463,3 +463,35 @@ describe('defaultsRowsFor — the CSV path row', () => {
     expect(row.actionable).toBe(false)
   })
 })
+
+describe('the Dicktator node values', () => {
+  const CHAR = 'D:/proj/Matt'
+  const dicktator = ['', '1'].flatMap((n) => [
+    {
+      label: `/obj/DazToHue/DazToHuePoseAsset${n} pose_asset_gen_calculate_from`,
+      from: 'Rest Pose',
+      to: 'Animation Frame',
+    },
+    {
+      label: `/obj/DazToHue/DazToHueExport${n} export_gen_pose_asset_animation`,
+      from: 'off',
+      to: 'on',
+    },
+  ])
+
+  it('show as one row, each value once, and only when something differs', () => {
+    const row = defaultsRowsFor({ job: CHAR, dicktator }, CHAR)[1]
+    expect(row.key).toBe('dicktator')
+    expect(row.current).toBe('GEN Calculate From: Rest Pose, Export GEN Pose Asset Animation: off')
+    expect(row.expected).toBe(
+      'GEN Calculate From: Animation Frame, Export GEN Pose Asset Animation: on',
+    )
+    expect(defaultsRowsFor({ job: CHAR, dicktator: [] }, CHAR)).toHaveLength(1)
+  })
+
+  it('queue a project for repair on their own', () => {
+    const project = { hipPath: 'a.hip', ok: true, job: CHAR, fps: 30 }
+    expect(projectsNeedingRepair([{ ...project, dicktator }], CHAR)).toEqual(['a.hip'])
+    expect(projectsNeedingRepair([{ ...project, dicktator: [] }], CHAR)).toEqual([])
+  })
+})

@@ -1097,6 +1097,7 @@ export function installTauriMock(seed: TauriMockSeed): void {
                 changedJob,
                 changedFps,
                 changedRange,
+                dicktator: [],
                 backupPath: changed ? backupFor(t.hipPath) : '',
               }
             }),

@@ -445,8 +445,15 @@ pub fn create_houdini_project(request: CreateHoudiniProjectRequest) -> Result<St
             "                    set_parm(node, 'import_skinning_method', pf.get('skinning'))\n",
             "                elif 'daztohueposeasset' in t:\n",
             "                    set_parm(node, 'pose_asset_csv_file_path', pf.get('csv'))\n",
+            // Dicktator 9 only (falsy otherwise, and set_parm skips those): the
+            // node values no CSV column carries. Kept in step with
+            // `_dicktator_changes` (material_utils.py), the same for EXISTING
+            // projects.
+            "                    set_parm(node, 'pose_asset_gen_global_prefix', pf.get('genPrefix'))\n",
+            "                    set_parm(node, 'pose_asset_gen_calculate_from', 1 if pf.get('genFromAnimationFrame') else 0)\n",
             "                elif 'daztohueexport' in t and 'groom' not in t:\n",
             "                    set_parm(node, 'export_directory', pf.get('exportDirectory'))\n",
+            "                    set_parm(node, 'export_gen_pose_asset_animation', 1 if pf.get('exportGenPoseAnimation') else 0)\n",
             "except Exception:\n",
             "    pass\n",
             // SAVE FIRST, then fire the import node's callback. Measured

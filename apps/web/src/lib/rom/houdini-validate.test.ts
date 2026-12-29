@@ -38,6 +38,7 @@ function scanned(over: Partial<MaterialScanProject> = {}): MaterialScanProject {
     // The schema's own default — what an entry stored before the field existed
     // parses to: both sides unknown.
     timeline: { start: 0, end: 0, known: false, abcStart: 0, abcEnd: 0, abcKnown: false },
+    dicktator: [],
     ...over,
   }
 }
@@ -63,6 +64,22 @@ describe('validateHoudiniProject', () => {
     )
     expect(health.problems.map((p) => p.code)).toEqual(['unreadable'])
     expect(health.summary).toContain('hython exited 1')
+  })
+
+  it('flags a Dicktator network whose node values differ', () => {
+    const health = validateHoudiniProject(
+      scanned({
+        dicktator: ['', '1'].map((n) => ({
+          label: `/obj/DazToHue/DazToHueExport${n} export_gen_pose_asset_animation`,
+          from: 'off',
+          to: 'on',
+        })),
+      }),
+      CHAR,
+    )
+    expect(health.problems.map((p) => p.code)).toEqual(['dicktator-differs'])
+    // Two networks, one line.
+    expect(health.summary.match(/Export GEN Pose Asset Animation: off/g)).toHaveLength(1)
   })
 
   it("flags a PoseAsset reading another export set's CSV — the stale-project case", () => {
