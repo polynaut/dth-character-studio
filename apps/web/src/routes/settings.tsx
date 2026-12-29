@@ -1589,8 +1589,7 @@ function SettingsPage() {
                   Enable attachments
                   <InfoPopup label="Enable attachments — more information" className="-translate-y-px">
                     Adds an <strong>Attachments</strong> tab for reusable Daz scenes (bases to build
-                    characters on), stored in this project. Off by default — the project then has
-                    characters only.{' '}
+                    characters on), stored in this project. Off by default.{' '}
                     <GuideLink href="https://polynaut.github.io/dth-character-studio/guide/attachments.html#add-an-attachment">
                       Open guide
                     </GuideLink>

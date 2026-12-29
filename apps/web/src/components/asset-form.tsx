@@ -9,11 +9,11 @@ import {
   PathChip,
   Pressable,
   StatusIndicator,
-  Switch,
   tallPathChipClass,
   Textarea,
 } from '@dth/ui'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
+import { SceneCopyOptions } from '#/components/scene-copy-options.tsx'
 import { ScenePreview } from '#/components/scene-preview.tsx'
 import houdiniLogo from '#/assets/houdini-logo.svg'
 import { createAsset } from '#/lib/rom/api.ts'
@@ -49,7 +49,7 @@ export function AssetForm({
   onScenePathChange: (path: string) => void
   onCreated: () => void
 }) {
-  const [kind, setKind] = useState<AssetKind>('daz-scene')
+  const [kind, setKind] = useState<Exclude<AssetKind, 'shape'>>('daz-scene')
   // The Houdini template path is the form's OWN state, deliberately not the
   // shared `scenePath`: that one is the create panel's Daz scene, wired into the
   // Character tab's scene derivation, and feeding a `.hip` into it would derive
@@ -198,34 +198,21 @@ export function AssetForm({
                   travel with it.
                 </p>
               ) : (
-              <label className="flex items-center justify-between gap-3 text-sm">
-                <span>
-                  Copy into the{' '}
-                  <code className="rounded bg-muted px-1 py-0.5 text-xs">.assets</code> folder
-                </span>
-                <Switch checked={copy} onCheckedChange={setCopy} />
-              </label>
+                <SceneCopyOptions
+                  copy={copy}
+                  onCopyChange={setCopy}
+                  deleteOriginal={deleteOriginal}
+                  onDeleteOriginalChange={setDeleteOriginal}
+                >
+                  <Field label="Subfolder (optional)">
+                    <Input
+                      value={subfolder}
+                      onChange={(e) => setSubfolder(e.target.value)}
+                      placeholder="e.g. bases"
+                    />
+                  </Field>
+                </SceneCopyOptions>
               )}
-              {kind === 'daz-scene' &&
-                (copy ? (
-                  <>
-                    <Field label="Subfolder (optional)">
-                      <Input
-                        value={subfolder}
-                        onChange={(e) => setSubfolder(e.target.value)}
-                        placeholder="e.g. bases"
-                      />
-                    </Field>
-                    <label className="flex items-center justify-between gap-3 text-sm">
-                      <span>Delete the original after copying</span>
-                      <Switch checked={deleteOriginal} onCheckedChange={setDeleteOriginal} />
-                    </label>
-                  </>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Linked in place — the scene stays where it is; this entry just points to it.
-                  </p>
-                ))}
             </div>
           </div>
           <Field label="Description (optional)">

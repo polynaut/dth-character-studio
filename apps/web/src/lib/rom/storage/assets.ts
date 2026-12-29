@@ -9,6 +9,8 @@ import { exists, mkdir, readTextFile, remove } from '@tauri-apps/plugin-fs'
 
 import { basename, join, writeTextFileAtomic } from './fs'
 
+import type { Gender, GenesisVersion } from '@dth/rom'
+
 // --- Assets ---------------------------------------------------------------
 // A library of reusable Daz scenes ("assets") — starting points to build
 // characters on. They live per level: globally in the app-data folder, or inside
@@ -17,20 +19,32 @@ import { basename, join, writeTextFileAtomic } from './fs'
 // linked asset keeps its scene where it is and just records the path.
 
 /**
- * What an attachment points at.
+ * What an asset points at. The first two are the project's **Attachments** tab,
+ * `shape` is the **Assets** tab; they share one registry.
  *
  * `houdini-project` is a TEMPLATE `.hip` — a ready-made skeleton or material +
  * texture-baker setup the Utils drawer copies from. It is always LINKED, never
  * copied: moving a Houdini project safely needs every reference relative AND its
  * `$JOB` folder travelling with it, and neither can be verified here.
+ *
+ * `shape` is a Genesis 8 / 8.1 Daz scene kept for its BODY, the source of a
+ * Shape Transfer to Genesis 9.
  */
-export type AssetKind = 'daz-scene' | 'houdini-project'
+export type AssetKind = 'daz-scene' | 'houdini-project' | 'shape'
+
+/** What a shape is picked by, read from its scene's figure node when it is added. */
+export interface ShapeInfo {
+  genesis: Extract<GenesisVersion, 'G8' | 'G8.1'>
+  gender: Gender
+}
 
 export interface DazAsset {
   id: string
   /** Which kind of file `scenePath` points at. Older registries have no `kind`
    *  and read as `daz-scene`, which is what they all were. */
   kind: AssetKind
+  /** Set exactly when `kind` is `shape`. */
+  shape?: ShapeInfo
   /** Display name (defaults to the scene's file name; user-editable). */
   name: string
   /** Absolute path to the asset's Daz scene (.duf) — inside `.assets` when copied,
@@ -51,6 +65,22 @@ export function assetsDir(base: string): string {
   return join(base, '.assets')
 }
 
+function readShapeInfo(raw: unknown): ShapeInfo | null {
+  const { genesis, gender } = (raw ?? {}) as Record<string, unknown>
+  if (genesis !== 'G8' && genesis !== 'G8.1') return null
+  if (gender !== 'female' && gender !== 'male') return null
+  return { genesis, gender }
+}
+
+/** The kind fields of a registry entry. Anything unknown reads as a Daz scene —
+ *  every registry written before Houdini templates existed held only those, and a
+ *  shape without its generation and gender can't be offered as one. */
+function readKind(a: Partial<DazAsset>): Pick<DazAsset, 'kind' | 'shape'> {
+  if (a.kind === 'houdini-project') return { kind: 'houdini-project' }
+  const shape = a.kind === 'shape' ? readShapeInfo(a.shape) : null
+  return shape ? { kind: 'shape', shape } : { kind: 'daz-scene' }
+}
+
 async function readAssetRegistry(base: string): Promise<Array<DazAsset>> {
   try {
     const raw = JSON.parse(await readTextFile(join(assetsDir(base), 'assets.json')))
@@ -62,9 +92,7 @@ async function readAssetRegistry(base: string): Promise<Array<DazAsset>> {
       )
       .map((a) => ({
         id: a.id,
-        // Unknown/absent kinds read as a Daz scene — every registry written
-        // before Houdini templates existed held only those.
-        kind: a.kind === 'houdini-project' ? ('houdini-project' as const) : ('daz-scene' as const),
+        ...readKind(a),
         name: a.name ?? '',
         scenePath: a.scenePath,
         description: a.description ?? '',

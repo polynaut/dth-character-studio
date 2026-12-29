@@ -131,7 +131,7 @@ The active folder for a window is pinned by the project/character route loaders 
   `<Name>.json` + the user's scenes/`.hip`s), a hidden **`.dcsmeta/`** (`images/` avatars, `media/` notes
   media, `characters/<folder>/` everything the app writes about one character — the run log, the
   Execute stamps, the export-folder record and the generated PoseAsset CSV; `characterMetaDir`), and
-  `.assets/` for project-scoped Daz-scene assets (only when `assetsEnabled`).
+  `.assets/` for project-scoped assets (shapes always; attachments only when `assetsEnabled`).
 - **App-data folder** (`appLocalDataDir()`, volatile/machine-only): `settings.json` (machine/tool
   paths), `recents.json` (recently-opened `.dcsp` list, the Home screen's source),
   `network-drives.json`, and the scan outputs `product-scans/` +
@@ -159,7 +159,7 @@ Two scopes now:
   `.dcsmeta` folder), `houdiniPathStyle`,
   `unrealProjects`) → the `DcspManifest` type + `readManifest`/`writeManifest` in
   `storage/projects.ts`, saved via `api.saveProjectSettings` and edited from the **Settings → Project tab**
-  (shown only inside a project window). `assetsEnabled` is opt-in (default off → characters only).
+  (shown only inside a project window). `assetsEnabled` is opt-in (default off → no Attachments tab; the Assets tab is always there).
   Changing `charactersSubdir` is **destructive**: `saveProjectSettings` calls
   `storage.moveCharactersRoot` to physically move existing character folders to the new root (and
   repoint their scene/Houdini paths) before writing the manifest.

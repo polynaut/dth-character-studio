@@ -7,24 +7,45 @@ import { Portrait } from '#/components/portrait.tsx'
 import { BulkDeleteDialog } from '#/components/bulk-delete-dialog.tsx'
 import houdiniLogo from '#/assets/houdini-logo.svg'
 import { deleteAsset, listAssets, openScene } from '#/lib/rom/api.ts'
+import { shapeLabel } from '#/lib/shape-scene.ts'
 import type { DazAsset } from '#/lib/rom/storage.ts'
 
+/** The two tabs over the project's one asset registry. */
+const SHELVES = {
+  attachments: {
+    noun: 'attachment',
+    addLabel: 'Add',
+    holds: (a: DazAsset) => a.kind !== 'shape',
+    empty: 'No attachments yet. Add a Daz scene as a reusable base for new characters.',
+  },
+  assets: {
+    noun: 'shape',
+    addLabel: 'Add shape',
+    holds: (a: DazAsset) => a.kind === 'shape',
+    empty: 'No shapes yet. Add a Genesis 8 or 8.1 scene whose body you want on Genesis 9.',
+  },
+} as const
+
 /**
- * The Assets listing for a project (`projectId`). A toolbar (Add + count) over a
- * grid of Daz-scene asset cards, each with open-in-Daz and delete. Reloads when
+ * One tab of a project's (`projectId`) assets, picked by `shelf`: a toolbar (Add
+ * + count) over a grid of cards, each with open and delete. Reloads when
  * `refreshKey` changes (bumped by the create panel after it adds one). `onAdd`
- * opens that panel on its Asset tab.
+ * opens the panel that adds to this shelf.
  */
 export function AssetsGrid({
   projectId,
+  shelf: shelfKey,
   refreshKey,
   onAdd,
 }: {
   projectId: string
+  shelf: keyof typeof SHELVES
   refreshKey: number
   onAdd: () => void
 }) {
-  const [assets, setAssets] = useState<Array<DazAsset>>([])
+  const shelf = SHELVES[shelfKey]
+  const [all, setAll] = useState<Array<DazAsset>>([])
+  const assets = all.filter(shelf.holds)
   const [loading, setLoading] = useState(true)
   const [pendingDelete, setPendingDelete] = useState<DazAsset | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -33,7 +54,7 @@ export function AssetsGrid({
   const reload = useCallback(async () => {
     setLoading(true)
     try {
-      setAssets(await listAssets({ data: { projectId } }))
+      setAll(await listAssets({ data: { projectId } }))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
@@ -61,7 +82,7 @@ export function AssetsGrid({
       await deleteAsset({ data: { projectId, id: pendingDelete.id, keepFiles: keep } })
       setPendingDelete(null)
       await reload()
-      toast.success('Attachment removed')
+      toast.success(`Removed “${pendingDelete.name}”`)
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -73,19 +94,17 @@ export function AssetsGrid({
     <div>
       <div className="mb-4 flex items-center gap-3">
         <Button variant="outline" size="sm" onClick={onAdd}>
-          <Plus /> Add
+          <Plus /> {shelf.addLabel}
         </Button>
         <span className="text-sm text-muted-foreground">
-          {assets.length} attachment{assets.length === 1 ? '' : 's'}
+          {assets.length} {shelf.noun}{assets.length === 1 ? '' : 's'}
         </span>
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading attachments…</p>
+        <p className="text-sm text-muted-foreground">Loading {shelf.noun}s…</p>
       ) : assets.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No attachments yet. Add a Daz scene as a reusable base for new characters.
-        </p>
+        <p className="text-sm text-muted-foreground">{shelf.empty}</p>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {assets.map((asset) => (
@@ -106,6 +125,9 @@ export function AssetsGrid({
               )}
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="truncate font-semibold">{asset.name}</div>
+                {asset.shape && (
+                  <div className="text-xs text-muted-foreground">{shapeLabel(asset.shape)}</div>
+                )}
                 {asset.description && (
                   <div className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
                     {asset.description}
@@ -138,7 +160,7 @@ export function AssetsGrid({
                     variant="ghost"
                     size="icon"
                     className="size-7"
-                    title="Remove attachment"
+                    title={`Remove ${shelf.noun}`}
                     onClick={() => setPendingDelete(asset)}
                   >
                     <Trash2 className="size-4" />
@@ -152,12 +174,12 @@ export function AssetsGrid({
 
       {pendingDelete && (
         <BulkDeleteDialog
-          noun="attachment"
+          noun={shelf.noun}
           names={[pendingDelete.name]}
           message={
             pendingDelete.linked
-              ? 'This removes the attachment from the list. The linked file on disk is left untouched.'
-              : 'This removes the attachment and its copied files.'
+              ? `This removes the ${shelf.noun} from the list. The linked file on disk is left untouched.`
+              : `This removes the ${shelf.noun} and its copied files.`
           }
           keepLabel={pendingDelete.linked ? undefined : 'Keep the copied scene files on disk'}
           busy={deleting}

@@ -36,9 +36,10 @@ double-clicking the `.dcsp` in Explorer, or from the Home screen's recent list.
 
 - Every character becomes a **subfolder of the project** — definition, scenes and
   generated files live together, so the project folder is self-contained.
-- Beside **Characters** the project page has **Notes** (freeform markdown) and
+- Beside **Characters** the project page has **Assets**
+  ([shapes](./attachments.md#shapes-the-assets-tab)), **Notes** (freeform markdown) and
   **Operations** (the project-level danger zone). Enabling
-  [Assets](./attachments.md) adds an **Attachments** tab.
+  [attachments](./attachments.md) adds an **Attachments** tab.
 - Per-project options live in **Settings → Project**; the defaults are fine for a
   first run. One is destructive: changing **Characters subfolder** later *moves*
   the existing character folders.

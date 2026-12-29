@@ -39,7 +39,7 @@ None of these are needed to generate a ROM:
   two settings that decide whether the character bends correctly.
 - [The Tools page](./tools.md) — **Scan & index**, installing your own Daz &
   Houdini content, deduplicating downloads, refreshing generated files.
-- [Attachments](./attachments.md) — reusable Daz scenes and Houdini templates.
+- [Attachments](./attachments.md) — reusable Daz scenes and Houdini templates, and shapes (the Assets tab).
   *(Opt-in per project.)*
 - [Daz product scanning](./product-scanning.md) — which Daz products a character
   uses. *(Opt-in per project.)*

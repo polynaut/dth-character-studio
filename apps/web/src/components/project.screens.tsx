@@ -5,8 +5,79 @@ import { P } from '../../smoke/fixture-paths.ts'
 
 const route = `/projects/${encodeURIComponent(P.project)}`
 const UPROJECT = 'D:/Unreal Projects/DemoGame/DemoGame.uproject'
+const SHAPE_SCENE = 'D:/Daz Scenes/LaraCroft_G81.duf'
+
+/** Assets tab → Add shape → pick the scene the fake dialog returns. */
+async function pickShape(root: HTMLElement, outcome: string) {
+  await clickByName(root, /^Assets$/)
+  await clickByName(root, /Add shape/)
+  await clickByName(document.body, /Choose Daz scene/)
+  await waitFor(() => document.body.textContent?.includes(outcome))
+}
 
 export default defineScreens('Project', [
+  {
+    id: 'project-assets-empty',
+    title: 'Project assets: no shapes yet',
+    description: 'The Assets tab is always there; it says what a shape is for.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp },
+    drive: async (root) => {
+      await clickByName(root, /^Assets$/)
+      await waitFor(() => document.body.textContent?.includes('No shapes yet'))
+    },
+  },
+  {
+    id: 'project-assets-shapes',
+    title: 'Project assets: shapes',
+    description: 'Each card names the generation and gender read from the scene.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp },
+    tune: (seed) => {
+      const shape = (id: string, name: string, genesis: string, gender: string, linked: boolean) => ({
+        id,
+        kind: 'shape',
+        shape: { genesis, gender },
+        name,
+        scenePath: linked ? `D:/Daz Scenes/${name}.duf` : `${P.project}/.assets/shapes/${name}.duf`,
+        description: '',
+        subfolder: linked ? '' : 'shapes',
+        linked,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      })
+      seed.files[`${P.project}/.assets/assets.json`] = JSON.stringify([
+        shape('shape-1', 'LaraCroft_G81', 'G8.1', 'female', false),
+        shape('shape-2', 'Marcus_G8', 'G8', 'male', true),
+      ])
+    },
+    drive: async (root) => {
+      await clickByName(root, /^Assets$/)
+      await waitFor(() => document.body.textContent?.includes('2 shapes'))
+    },
+  },
+  {
+    id: 'project-add-shape',
+    title: 'Add shape: scene recognised',
+    description: 'Generation and gender come from the scene, never from a question.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp, dialogPath: SHAPE_SCENE },
+    tune: (seed) => {
+      seed.sceneFigure = { id: 'Genesis8_1Female', label: 'Genesis 8.1 Female' }
+    },
+    drive: (root) => pickShape(root, 'Genesis 8.1 · Female'),
+  },
+  {
+    id: 'project-add-shape-refused',
+    title: 'Add shape: scene refused',
+    description: 'A Genesis 9 scene is no shape; the reason shows and Add stays off.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp, dialogPath: SHAPE_SCENE },
+    tune: (seed) => {
+      seed.sceneFigure = { id: 'Genesis9', label: 'Genesis 9' }
+    },
+    drive: (root) => pickShape(root, 'has to be Genesis 8 or 8.1'),
+  },
   {
     id: 'project-unreadable-character',
     title: 'Project: a character file could not be read',

@@ -67,6 +67,18 @@ name's initials), its name and description, a storage badge, and two actions:
 handler). From there you work in Daz as usual: dial your character on top of the
 base, save a new `.duf`, and back in the studio **Add character** pointing at it.
 
+## Shapes (the Assets tab)
+
+Every project also has an **Assets** tab, right after Characters. It is always there,
+whether attachments are enabled or not, and holds **shapes**: Genesis 8 or 8.1 Daz scenes
+whose body you want to bring to a Genesis 9 character. Press **Add shape** and choose the
+`.duf`, or drop it on the page while the tab is open. The studio reads the generation and
+the gender from the scene, and refuses one that isn't exactly one Genesis 8 or 8.1
+character. Copying and linking work as above; copies go to `.assets/shapes/`.
+
+For now the tab only collects shapes. Transferring one to Genesis 9 is not in the studio
+yet.
+
 ## On disk
 
 Everything lives in a hidden **`.assets/`** folder inside the project —
@@ -75,7 +87,7 @@ it. There is **no global/shared attachment library**: attachments belong to one
 project only, and changing the project's characters subfolder never touches
 `.assets`.
 
-`.duf` scenes only. The adjacent **Show the Daz Products tab** switch is a separate
+The adjacent **Show the Daz Products tab** switch is a separate
 feature — see [Daz product scanning](./product-scanning.md).
 
 [← Guide overview](./README.md)

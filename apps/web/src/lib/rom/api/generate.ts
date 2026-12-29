@@ -54,7 +54,7 @@ import { copyDazScene } from './attachments'
 import { clearImageSrcCache, rebuildAvatarMaster, upscaleStoredAvatar } from './avatars'
 import { carryStoredProductsToMeta, ingestProductScans, pruneProductScans } from './products'
 import { relocateExportRoot } from './export-root'
-import { poseAssetFramesSchema, sceneWearablesSchema } from './native-types'
+import { poseAssetFramesSchema } from './native-types'
 import { hipRefPrefixFor } from '#/lib/scene-subfolder.ts'
 import { sweepExportJunctions, sweepHoudiniProjectDirs } from './houdini'
 import { CHARACTER_SCHEMA_VERSION, poseAssetCsvEra, RUNTIME_VERSION } from '@dth/rom'
@@ -144,24 +144,6 @@ async function measureFrames(paths: Array<string>): Promise<Map<string, Measured
     }
   }
   return out
-}
-
-/** The fitted (conformed) items of a scene `.duf` — the groom-suggestion source
- *  for the character editor. Best-effort by design: outside the desktop app, or
- *  when the scene can't be read, it returns an empty list with the reason in
- *  `error` — suggestions degrade, the editor never breaks. */
-export async function sceneWearables({ data }: { data: unknown }) {
-  const input = z.object({ scenePath: z.string().min(1) }).parse(data)
-  if (!isTauri())
-    return empty('not running in the desktop app')
-  try {
-    return sceneWearablesSchema.parse(await invoke('scene_wearables', { path: input.scenePath }))
-  } catch (error) {
-    return empty(error instanceof Error ? error.message : String(error))
-  }
-  function empty(error: string): z.infer<typeof sceneWearablesSchema> {
-    return { items: [], figure: null, figures: [], animationFrames: 0, error }
-  }
 }
 
 /**
