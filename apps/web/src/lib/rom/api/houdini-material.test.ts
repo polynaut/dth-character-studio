@@ -4,6 +4,7 @@ import {
   discardHoudiniBackups,
   isSameNode,
   isStudioBackup,
+  runProgressPercent,
   transferHoudiniMaterials,
 } from './houdini-material.ts'
 
@@ -12,6 +13,20 @@ import {
 // that protects a user's project from being opened and re-saved as its own
 // target (append would double the node's bakers; replace would rewrite the file
 // to produce what it already had).
+
+describe('runProgressPercent', () => {
+  it('turns steps into a clamped percent', () => {
+    expect(runProgressPercent('{"step": 1, "steps": 15}')).toBe(7)
+    expect(runProgressPercent('{"step": 15, "steps": 15}')).toBe(100)
+    expect(runProgressPercent('{"step": 9, "steps": 3}')).toBe(100)
+  })
+
+  it('answers null for anything that is not a progress note', () => {
+    expect(runProgressPercent('')).toBeNull()
+    expect(runProgressPercent('{"step": 1')).toBeNull()
+    expect(runProgressPercent('{"step": 1, "steps": 0}')).toBeNull()
+  })
+})
 
 describe('isSameNode', () => {
   const node = { hipPath: 'D:/chars/Ita/houdini/Ita.hiplc', nodePath: '/obj/DazToHue/DazToHueMaterial' }

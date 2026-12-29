@@ -23,10 +23,12 @@ import {
 import { InstallReportList } from '#/components/install-controls.tsx'
 import { PostInstallElevationNotice } from '#/components/settings/post-install-elevation-notice.tsx'
 import {
+  exporterInstalledNewer,
   fetchDazPluginState,
   INSTALL_PHRASES,
   installDazPlugins,
   pendingPluginInstalls,
+  runnerInstalledNewer,
 } from '#/lib/rom/api.ts'
 import { pickFolder } from '#/lib/desktop.ts'
 import { browseStart, displayPath, normalizePath } from '#/lib/path.ts'
@@ -52,6 +54,9 @@ function exporterLine(target: DazPluginTarget): { text: string; tone: 'ok' | 'pe
   if (target.exporterInstalled === target.exporterSource.version) {
     return { text: target.exporterInstalled, tone: 'ok' }
   }
+  if (exporterInstalledNewer(target)) {
+    return { text: `${target.exporterInstalled}, newer than your copy (${source})`, tone: 'ok' }
+  }
   return { text: `${target.exporterInstalled} → ${source}`, tone: 'pending' }
 }
 
@@ -62,6 +67,12 @@ function runnerLine(target: DazPluginTarget): { text: string; tone: 'ok' | 'pend
   if (runner.installed === 'current') return { text: runner.bundledVersion || 'installed', tone: 'ok' }
   if (runner.installed === 'none') {
     return { text: `not installed → ${runner.bundledVersion || 'bundled'}`, tone: 'pending' }
+  }
+  if (runnerInstalledNewer(runner)) {
+    return {
+      text: `${runner.installedVersion}, newer than this app's (${runner.bundledVersion})`,
+      tone: 'ok',
+    }
   }
   const installed = runner.installedVersion || 'unknown build'
   return { text: `${installed} → ${runner.bundledVersion || 'bundled'}`, tone: 'pending' }

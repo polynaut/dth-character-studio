@@ -6,8 +6,11 @@ import type { ReactNode } from 'react'
 import type { MorphIndexEntry } from '#/lib/rom/api.ts'
 
 import { cellInputClass, menuActiveOptionClass, menuSurfaceClass } from './cells.tsx'
-import { MorphIndexContext } from './contexts.ts'
+import { MORPH_SEPARATORS, MorphIndexContext } from './contexts.ts'
 import type { IndexedMorphEntry } from './contexts.ts'
+
+/** The list scrolls, so this only bounds the rendering of a very broad query. */
+const MAX_SUGGESTIONS = 50
 
 /**
  * Wraps the first case-insensitive occurrence of the query in a highlight, so
@@ -83,19 +86,27 @@ export function MorphNameCell({
   // The query is deferred so fast typing keeps the input responsive: React may
   // render the keystroke first and catch the (memoized) filter up right after.
   // The suggestions + highlights are computed from the SAME deferred value, so
-  // they always agree with each other. Matching semantics are unchanged — the
-  // index carries pre-lowercased keys, and the scan stops at the 8-result cap.
+  // they always agree with each other. Literal hits come first; after them, the
+  // entries that contain every word of the query once separators are ignored.
   const q = useDeferredValue(draft.trim().toLowerCase())
   const matches = useMemo<Array<IndexedMorphEntry>>(() => {
     if (!open || q.length < 2 || index.length === 0) return []
-    const out: Array<IndexedMorphEntry> = []
+    const words = q.split(MORPH_SEPARATORS).filter(Boolean)
+    const literal: Array<IndexedMorphEntry> = []
+    const loose: Array<IndexedMorphEntry> = []
     for (const e of index) {
       if (e.nameLower.includes(q) || e.labelLower.includes(q)) {
-        out.push(e)
-        if (out.length === 8) break
+        literal.push(e)
+        if (literal.length === MAX_SUGGESTIONS) break
+      } else if (
+        words.length > 0 &&
+        (words.every((w) => e.nameCompact.includes(w)) ||
+          words.every((w) => e.labelCompact.includes(w)))
+      ) {
+        loose.push(e)
       }
     }
-    return out
+    return [...literal, ...loose].slice(0, MAX_SUGGESTIONS)
   }, [open, q, index])
   // A deferred-query re-filter can shrink the list — clamp the pointer instead
   // of aiming past the end (Math.min keeps -1 as "none").
@@ -186,7 +197,12 @@ export function MorphNameCell({
           className={`absolute top-full left-0 z-30 mt-1 max-h-72 w-[30rem] max-w-[80vw] overflow-y-auto p-1 ${menuSurfaceClass}`}
         >
           {matches.map((e, i) => {
-            const hitInternal = e.nameLower.includes(q)
+            // Null for a loose hit: it matched neither spelling as typed.
+            const hit = e.nameLower.includes(q)
+              ? 'internal match'
+              : e.labelLower.includes(q)
+                ? 'UI name match'
+                : null
             return (
               <Pressable
                 key={`${e.node}|${e.name}`}
@@ -224,9 +240,11 @@ export function MorphNameCell({
                         this scene
                       </span>
                     )}
-                    <span className="rounded bg-muted px-1 py-0.5 text-3xs text-muted-foreground">
-                      {hitInternal ? 'internal match' : 'UI name match'}
-                    </span>
+                    {hit && (
+                      <span className="rounded bg-muted px-1 py-0.5 text-3xs text-muted-foreground">
+                        {hit}
+                      </span>
+                    )}
                     <span className="rounded bg-muted px-1 py-0.5 text-3xs text-muted-foreground">
                       {e.node}
                     </span>

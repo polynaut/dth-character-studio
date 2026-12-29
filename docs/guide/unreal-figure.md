@@ -11,11 +11,13 @@ and the few settings that decide whether the figure bends correctly.
 | Step | Done by |
 | --- | --- |
 | The **first import** of a character into a project | You, in Unreal: import the `.dth` file of the Houdini export (in the character's `export/<set>/` folder) once, into the folder where the character should live. That import sets up the materials, the curves and the animation blueprint. |
-| Every later update | The studio's [Send to Unreal](./06-into-houdini.md#send-to-unreal). It re-imports the meshes and their morph targets on top of what is there, wherever you moved the assets. |
+| Every later update | The studio's [Send to Unreal](./06-into-houdini.md#send-to-unreal). It re-imports the meshes, their morph targets, the pose assets and the textures on top of what is there, wherever you moved the assets. |
 | Posing and animating | Unreal. The studio exports **no body poses**. The ROM is an animation only in name: it exists so Houdini can build the morphs and joint correctives from it. |
 
-**The `.dth` import needs one project setting, made by hand.** Unreal has to be
-told what to do with a `.dth`: under **Project Settings → Interchange**, the
+**The `.dth` import needs one project setting.** Unreal has to be told what to do
+with a `.dth`. The studio sets it for you: press **Install DTH importer
+pipeline** in the [Utils drawer](./03-first-project.md#linking-unreal-projects) of the Unreal
+project. By hand it is under **Project Settings → Interchange**, where the
 DazToHue translator is mapped to the two DazToHue pipelines
 (`DazToHueObjectPipeline` and `DazToHueImporterPipeline`). It is set once per
 project. Without it the import runs and creates nothing. A mapping that is
@@ -57,7 +59,7 @@ Check these before changing a pose, a weight or a morph:
 
 | What you see | First check |
 | --- | --- |
-| Importing a `.dth` creates nothing | The Interchange mapping above: is the DazToHue translator mapped to the DazToHue pipelines in this project? |
+| Importing a `.dth` creates nothing | Is the **DTH importer pipeline** installed in this project (see above)? |
 | An elbow, knee or shoulder that pinches or collapses | Is the Post Process Anim Blueprint set, and is it the one for this figure and skinning? On a DQS character, is `DG_DTH_DQS` set? |
 | It looks right in the level but wrong in an editor preview | Is the post-process blueprint running there? The Control Rig editor has its own **Enable** button for it. |
 | Face controls do nothing | The post-process blueprint is not running, or the character's animation curves are missing (Quick Start: *Adding the missing facial animation curves*). |

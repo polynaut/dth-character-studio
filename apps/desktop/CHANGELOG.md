@@ -1,5 +1,15 @@
 # @dth/desktop
 
+## 0.96.0
+
+### Minor Changes
+
+- [#1097](https://github.com/polynaut/dth-character-studio/pull/1097) [`1ffd4c8`](https://github.com/polynaut/dth-character-studio/commit/1ffd4c82cf7adcd8c43ff5f059f84ef99c3965dd) Thanks [@polynaut](https://github.com/polynaut)! - Houdini projects of Dicktator characters now keep the settings the Dicktator controls need in Unreal: the _Morph Prefix_ `dk9`, _Calculate From_ on _Animation Frame_, and _Export GEN Pose Asset Animation_. New projects are generated with them. Existing ones are flagged on the project card, and **Repair project settings** writes them after a backup. The studio's own export now also recognises a Dicktator network whose prefix was never changed.
+
+## 0.95.1
+
+No changes in this release.
+
 ## 0.95.0
 
 ### Patch Changes

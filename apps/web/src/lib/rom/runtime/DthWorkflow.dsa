@@ -111,6 +111,10 @@ function ApplyDTHWorkflow(options){
 	// by the ROM fails the gate — deliberately: that combination drifts.
 	applyFrameZeroMorphs(oNodeRoot, options.frameZeroMorphs);
 
+	// Dicktator bones follow the body shape (v112): after the frame-0 morphs, which
+	// are part of that shape, and before anything memorizes or keys the figure.
+	if(options.bIncludeDK) adjustDk9Rigging(oNodeDk9);
+
 	// Memorize node transforms before any ROM loading overwrites them
 	memorizeNodeTransforms(oNodeRoot, options.preserveNodeTransforms);
 
@@ -138,6 +142,7 @@ function ApplyDTHWorkflow(options){
 	var mouthRawBase = oNodeMouth ? memorizeRawMorphsAtFrame0([oNodeMouth]) : null;
 	var gpRawBase = oNodeGP ? memorizeRawMorphsAtFrame0([oNodeGP]) : null;
 	var dk9RawBase = oNodeDk9 ? memorizeRawMorphsAtFrame0([oNodeDk9]) : null;
+	var dk9Dials = oNodeDk9 ? memorizeGraftDials(oNodeDk9) : null;
 
 	/**       *****************************************************/
 	if(options.bIncludeJCM)
@@ -181,7 +186,7 @@ function ApplyDTHWorkflow(options){
 	{
 		print("Applying DK9 ROMs...");
 		var startFrame = Scene.getAnimRange().end / Scene.getTimeStep();
-		ApplyDK9(options, oNodeRoot, oNodeDk9, startFrame, dk9RawBase);
+		ApplyDK9(options, oNodeRoot, oNodeDk9, startFrame, dk9RawBase, dk9Dials);
 	}
 
 	if(dthStopHere("before the GP block")) return false;
@@ -379,7 +384,7 @@ function ApplyDefaultROMs(options, oNodeRoot, oNodeMouth){
 // `oRawBase`: the DK figure's raw frame-0 morph snapshot (memorizeRawMorphsAtFrame0),
 // taken before any preset loaded - the block's close-out holds the character's
 // DK shaping to it.
-function ApplyDK9(options, oNodeRoot, oNodeDk9, startFrame, oRawBase){
+function ApplyDK9(options, oNodeRoot, oNodeDk9, startFrame, oRawBase, oDials){
 	// ---------------------------------------------------------------------------
 	// FUNCTIONAL, NOT YET HARDENED: the DicktatorG9 path has been run end-to-end and
 	// the morphs come through in Unreal, but it hasn't had the byte-level validation
@@ -391,8 +396,10 @@ function ApplyDK9(options, oNodeRoot, oNodeDk9, startFrame, oRawBase){
 	//   - internal fences are intentionally NOT applied (only [startFrame] is fenced).
 	//     DK was tested working without them, consistent with mrpdean's note that
 	//     fences aren't strictly needed when the sawtooth is clean.
-	//   - shipped DK9_ArtDirection.json is circumcised-only; the uncircumcised foreskin
-	//     path (DK9.csv frames 34-45 + foreskin-anchored fences) is unmodeled.
+	//   - the uncircumcised foreskin path (DK9.csv frames 34-45): the shape set on
+	//     stage 05 (frame 38) is held through its closing fence (frame 46) by the
+	//     art direction's `holdThrough`, which is what the DTH guide's restore onto
+	//     fences 39 and 46 does (v108). Not run in Daz yet.
 	// ---------------------------------------------------------------------------
 	// DK9 ROM length — measured from the actual .duf (was 54 for the stock DK9.csv,
 	// frames 0-53), never hard-coded.
@@ -421,10 +428,12 @@ function ApplyDK9(options, oNodeRoot, oNodeDk9, startFrame, oRawBase){
 	// end either (the same preset-range limit as the base ROM), so it would hold
 	// through GP/Physics/custom. Close it at the next block boundary — a leaking
 	// tail is never wanted. Art-direction morphs need no closing: their sawtooth
-	// (createMorphFrame) already keys the ramp-down itself.
+	// (writeArtDirectionDial) already keys the ramp-down itself.
 	// Against the raw frame-0 snapshot (v105), like the GP close-out: the plain
 	// getValue(0) close keyed ERC-evaluated shaping as raw (see ApplyGP9).
 	closeDanglingMorphKeys([oNodeDk9], startFrame + dk9FrameCount, null, oRawBase);
+	// Before the art direction, which writes its own keys on top.
+	holdGraftDials(oNodeDk9, oDials, startFrame, startFrame + dk9FrameCount);
 
 	// Apply DK9 art direction morphs (per-character, inline from the single-file
 	// character script). No file fallback — file-based configs are tombstoned.

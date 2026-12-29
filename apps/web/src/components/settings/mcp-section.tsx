@@ -73,7 +73,7 @@ export function mcpClientSetup(client: McpClientId, port: number, token: string)
 }
 
 /**
- * "MCP server" section (Settings → General) — the switch for the studio's own
+ * "MCP server" section (Settings → MCP server) — the switch for the studio's own
  * MCP server, its port, and the command that connects a client to it.
  *
  * Unlike the rest of the page this section does NOT ride the Save button: each

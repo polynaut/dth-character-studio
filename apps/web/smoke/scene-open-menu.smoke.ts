@@ -114,3 +114,93 @@ test('no saved animation at all — only the scene and the build', async ({ page
   await expect(page.getByRole('button', { name: /Open last ROM/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Generate new ROM/ })).toBeVisible()
 })
+
+const SCRIPTS_ROOT = `${P.dazLib}/Scripts/DTH-Character-Studio`
+
+/** Open the demo character, ready to build a ROM; `files` joins the seed. */
+async function openForBuild(page: Page, files: Record<string, string> = {}) {
+  const seed = buildSeed({ demo: true, activeProjectFile: P.dcsp, dazInstallFolder: DS4 })
+  seed.files[`${SCRIPTS_ROOT}/Demo/Kira/.Build_ROM_Animation.dsa`] = '// rom-build fixture'
+  Object.assign(seed.files, files)
+  await page.addInitScript(installTauriMock, seed)
+  await page.goto('/')
+  await page.getByRole('link', { name: /Kira/ }).click()
+  await expect(page.getByText(/custom ROM frames/)).toBeVisible()
+  await page.getByRole('button', { name: /Open in Daz/ }).first().click()
+}
+
+test('a ROM build handed to a CLOSING Daz starts a fresh one once it is gone', async ({ page }) => {
+  await openForBuild(page)
+  // Up in the process list, but nothing in it takes the job any more.
+  await page.evaluate((folder) => {
+    const mock = (window as any).__tauriMock
+    mock.dazRunning = true
+    mock.dazRunningFolder = folder
+  }, DS4)
+  await page.getByRole('button', { name: /Generate new ROM/ }).click()
+
+  const modal = page.getByRole('dialog')
+  await expect(modal.getByText(/didn’t pick the ROM build up/)).toBeVisible({ timeout: 20_000 })
+  expect(await callsNamed(page, 'launch_daz_studio')).toEqual([])
+
+  await page.evaluate(() => {
+    ;(window as any).__tauriMock.dazRunning = false
+  })
+  await expect.poll(async () => (await callsNamed(page, 'launch_daz_studio')).length).toBe(1)
+})
+
+test('a build Daz was closed on does not block the next one', async ({ page }) => {
+  await openForBuild(page, {
+    [`${SCRIPTS_ROOT}/running_dth_exporter_jobs.json`]: JSON.stringify({
+      version: 1,
+      type: 'bulk-export',
+      progress: 0,
+      jobs: [{ scenePath: P.scene, scriptPath: 'x.dsa', status: 'running' }],
+    }),
+  })
+  await page.getByRole('button', { name: /Generate new ROM/ }).click()
+  await expect.poll(async () => (await callsNamed(page, 'launch_daz_studio')).length).toBe(1)
+})
+
+test('the built ROM opens once the batch is finished, not when the file lands', async ({ page }) => {
+  const PENDING = `${SCRIPTS_ROOT}/dth_exporter_jobs.json`
+  const RUNNING = `${SCRIPTS_ROOT}/running_dth_exporter_jobs.json`
+  await openForBuild(page)
+  await page.evaluate((folder) => {
+    const mock = (window as any).__tauriMock
+    mock.dazRunning = true
+    mock.dazRunningFolder = folder
+  }, DS4)
+  await page.getByRole('button', { name: /Generate new ROM/ }).click()
+  await expect
+    .poll(() => page.evaluate((p) => (window as any).__tauriMock.files.has(p), PENDING))
+    .toBe(true)
+
+  // The Runner claims the batch and its script saves the ROM; the row is done,
+  // the batch is not.
+  await page.evaluate(
+    ({ pending, running, rom }) => {
+      const mock = (window as any).__tauriMock
+      const job = JSON.parse(mock.files.get(pending))
+      mock.files.delete(pending)
+      mock.files.set(running, JSON.stringify(job))
+      mock.files.set(rom, 'duf-fixture')
+      mock.setMtime(rom, Date.now() + 60_000)
+    },
+    { pending: PENDING, running: RUNNING, rom: ROM },
+  )
+  // Longer than one 3 s poll tick, so the early open would have happened.
+  await page.waitForTimeout(4_000)
+  await expect(page.getByText(/working through an export batch/)).toHaveCount(0)
+
+  await page.evaluate((running) => {
+    const mock = (window as any).__tauriMock
+    mock.files.set(running, JSON.stringify({ ...JSON.parse(mock.files.get(running)), progress: 100 }))
+  }, RUNNING)
+  // The open-scene job for the ROM file goes out.
+  await expect
+    .poll(() => page.evaluate((p) => (window as any).__tauriMock.files.get(p) ?? '', PENDING), {
+      timeout: 10_000,
+    })
+    .toContain(ROM)
+})

@@ -13,7 +13,7 @@ import * as storage from '../storage'
 import { dataPath } from '../storage'
 import { dedupReportSchema, installReportSchema } from './native-types.ts'
 import { detectDazInstalls } from './daz-install'
-import { dazFlavorFromMajor, newestReleasePerFlavor } from '#/lib/daz-plugins.ts'
+import { compareDottedVersions, dazFlavorFromMajor, newestReleasePerFlavor } from '#/lib/daz-plugins.ts'
 import { normalizePathLower } from '#/lib/path.ts'
 
 import type { DazFlavor, PluginRelease } from '#/lib/daz-plugins.ts'
@@ -207,6 +207,14 @@ function exporterIsCurrent(target: DazPluginTarget): boolean {
   return source.version === target.exporterInstalled
 }
 
+/** Whether the exporter in this Daz is ahead of the user's release folders. Both
+ *  versions have to be readable: an unknown one can't be called newer. */
+export function exporterInstalledNewer(target: DazPluginTarget): boolean {
+  const source = target.exporterSource
+  if (!source?.version || !target.exporterInstalled) return false
+  return compareDottedVersions(target.exporterInstalled, source.version) > 0
+}
+
 /** Whether the bundled Runner still has to be written into this target. */
 function runnerIsPending(status: storage.RunnerStatus): boolean {
   if (status.error !== null) return false
@@ -220,7 +228,7 @@ function runnerIsPending(status: storage.RunnerStatus): boolean {
 export function pendingPluginInstalls(state: DazPluginState): number {
   let pending = 0
   for (const target of state.targets) {
-    if (target.exporterSource && !exporterIsCurrent(target)) pending++
+    if (target.exporterSource && !exporterIsCurrent(target) && !exporterInstalledNewer(target)) pending++
     if (runnerIsPending(target.runner)) pending++
   }
   return pending
@@ -359,7 +367,13 @@ export async function installDazPlugins({ data }: { data: unknown }): Promise<In
   }
   const jobs: Array<{ label: string; folder: string; target: string }> = []
   for (const target of state.targets) {
-    if (target.exporterSource && (force || !exporterIsCurrent(target))) {
+    // Never over a NEWER plugin, not even with `force`: "Reinstall all" is what
+    // the button says once nothing is pending, and a newer build is not pending.
+    if (
+      target.exporterSource &&
+      !exporterInstalledNewer(target) &&
+      (force || !exporterIsCurrent(target))
+    ) {
       jobs.push({
         label: `Exporter plugin → ${target.name}`,
         folder: target.exporterSource.folder,
@@ -368,7 +382,12 @@ export async function installDazPlugins({ data }: { data: unknown }): Promise<In
     }
     // A generation this build carries no Runner for is skipped, not failed —
     // the other installs still get theirs (dev checkout without `fetch:runner`).
-    if (target.flavor && runnerFolders[target.flavor] && (force || runnerIsPending(target.runner))) {
+    if (
+      target.flavor &&
+      runnerFolders[target.flavor] &&
+      !storage.runnerInstalledNewer(target.runner) &&
+      (force || runnerIsPending(target.runner))
+    ) {
       jobs.push({
         label: `Runner plugin → ${target.name}`,
         folder: runnerFolders[target.flavor],

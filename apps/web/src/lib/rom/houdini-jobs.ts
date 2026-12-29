@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-import { characterSkinning, characterSlug, sceneExportName, sceneExportSubfolders } from '@dth/rom'
+import {
+  characterSkinning,
+  characterSlug,
+  presetSelections,
+  sceneExportName,
+  sceneExportSubfolders,
+} from '@dth/rom'
 
 import { sceneExportFolderRel } from './execute-jobs.ts'
 import { stripTrailingSeparators } from '#/lib/path.ts'
@@ -371,6 +377,16 @@ export interface HoudiniPrefill {
    *  Trailing slash REQUIRED: the HDA concatenates `export_directory +
    *  character_name` naively (456.py's measured facts). */
   exportDirectory: string
+  /** The three values below are Dicktator 9's, empty/false for everyone else.
+   *  No CSV column carries them, and Unreal's Dicktator controls need them.
+   *
+   *  `pose_asset_gen_global_prefix`: `dk9` as in DTH's own presets, '' = leave
+   *  the node's `gen`. */
+  genPrefix: string
+  /** `pose_asset_gen_calculate_from` = Animation Frame. */
+  genFromAnimationFrame: boolean
+  /** `export_gen_pose_asset_animation` on the export node. */
+  exportGenPoseAnimation: boolean
 }
 
 /**
@@ -409,6 +425,10 @@ export function buildHoudiniPrefill(
   },
 ): HoudiniPrefill {
   const finalExport = stripTrailingSeparators((options.finalExportDir ?? '').trim().replace(/\\/g, '/'))
+  const { includeDk, includeGp } = presetSelections(character.sections, character.gender)
+  const dicktator = includeDk && character.genesis === 'G9'
+  // Node-wide, so they would reach Golden Palace's poses too: not with both.
+  const dicktatorOnly = dicktator && !includeGp
   const base: HoudiniPrefill = {
     characterName: characterSlug(character),
     skinning: characterSkinning(character) === 'dqs' ? 'dualquat' : 'linear',
@@ -419,6 +439,9 @@ export function buildHoudiniPrefill(
     romFbx: '',
     // Trailing slash: the HDA concatenates it with the character name.
     exportDirectory: finalExport ? `${finalExport}/` : '',
+    genPrefix: dicktatorOnly ? 'dk9' : '',
+    genFromAnimationFrame: dicktatorOnly,
+    exportGenPoseAnimation: dicktator,
   }
   const exportRoot = stripTrailingSeparators(character.exportPath.trim().replace(/\\/g, '/'))
   const linked = new Set(

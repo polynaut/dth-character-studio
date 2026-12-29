@@ -1,4 +1,4 @@
-import { Download, FolderOpen, Trash2 } from 'lucide-react'
+import { Download, FolderOpen, Loader2, Trash2 } from 'lucide-react'
 
 import { Button } from '../index.ts'
 
@@ -54,6 +54,18 @@ export function Disabled() {
         <Button variant="outline-destructive" disabled>Clear</Button>
         <Button variant="destructive" disabled>Delete Kira</Button>
       </div>
+    </div>
+  )
+}
+
+export function Progress() {
+  return (
+    <div style={row}>
+      <Button disabled progress={35}><Loader2 className="animate-spin" /> Generate ROM</Button>
+      <Button variant="outline" progress={20} progressTone="daz"><Loader2 className="animate-spin" /> Working</Button>
+      <Button variant="outline" progress={60} progressTone="houdini"><Loader2 className="animate-spin" /> Working</Button>
+      <Button variant="outline" progress={90} progressTone="unreal"><Loader2 className="animate-spin" /> Working</Button>
+      <Button disabled progress={60} progressTone="houdini"><Loader2 className="animate-spin" /> Refresh 7 projects</Button>
     </div>
   )
 }

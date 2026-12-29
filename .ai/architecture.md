@@ -67,7 +67,7 @@ set up the state. `pnpm check:design-system` renders every demo and screen.
 | `index.tsx` | Home/launcher: recent `.dcsp` projects, create/open project (each opens its own native window). |
 | `projects.$projectId.index.tsx` | Project overview: character grid/list, create character, attachments + notes tabs, Unreal footer. |
 | `projects.$projectId.characters.$characterId.tsx` | **The character editor** — draft/save/generate. Decomposed: the route (~640 lines) composes `components/character/*` sections (editor-header — which hosts the DTH Export side panel, `dth-export.tsx` — identity, scripts — which carries the read-only Export directory sub-section — rom-editor, operations-section, rom-run-log-report, scene-footer, frame-zero/preserve/groom fields) + `components/houdini-projects-field.tsx` + `lib/use-scene-selection` / `use-rom-run-log` / `character-paths`. The ROM subtree (`RomSections`/`PoseGroupsEditor`/`GroupCard`) is `React.memo`d with latest-ref, id-routed callbacks — new props into it must keep stable identities or the memo chain silently dies. |
-| `settings.tsx` | Project tab (`.dcsp` manifest) + General (machine tool paths) + App Data. |
+| `settings.tsx` | Project tab (`.dcsp` manifest) + General (machine tool paths) + App Data + MCP server. |
 | `tools.tsx` | Three tabs, **Scan & index** first and the default (`ProjectScanSection`, `components/tools/project-scan-section.tsx`; a plain `/tools` lands here, `?tab=install` / `?tab=refresh` address the others), then install (Daz/Houdini content install sections, dedup, danger zone), then Refresh assets. |
 | `about.tsx` | Version, asset staleness summary, links. |
 
@@ -352,8 +352,7 @@ into `<Daz install>/plugins`, DS4 vs DS6 detected from the DAZStudio exe).
 
 The studio serves its own MCP endpoint (`http://127.0.0.1:<port>/mcp`,
 Streamable HTTP, JSON responses only — no SSE, no sessions) so an agent can
-read and change what the running app knows. **Opt-in** (Settings → General →
-MCP server; `mcpEnabled`/`mcpPort`/`mcpToken` in `studioSettingsSchema`, written
+read and change what the running app knows. **Opt-in** (Settings → MCP server; `mcpEnabled`/`mcpPort`/`mcpToken` in `studioSettingsSchema`, written
 and applied at once by `api/mcp.ts`, NOT through the page's Save).
 
 - **Rust is a pipe, TS is the brain.** `apps/desktop/src/mcp.rs` owns the socket

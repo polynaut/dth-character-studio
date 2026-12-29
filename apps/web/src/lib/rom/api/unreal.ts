@@ -1,8 +1,18 @@
-import { exists } from '@tauri-apps/plugin-fs'
+import { exists, mkdir, readTextFile, stat } from '@tauri-apps/plugin-fs'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { z } from 'zod'
 
-import { EMPTY_UNREAL_SCAN, buildUnrealScan } from '#/lib/unreal-install.ts'
+import {
+  contentImportSettings,
+  hasDazToHuePipelines,
+  setContentImportSettings,
+  withDazToHuePipelines,
+} from '#/lib/unreal-importer-pipeline.ts'
+import {
+  EMPTY_UNREAL_SCAN,
+  buildUnrealScan,
+  engineVersionFromAssociation,
+} from '#/lib/unreal-install.ts'
 import {
   unrealEngineInstallSchema,
   unrealPluginSourceSchema,
@@ -12,6 +22,7 @@ import * as storage from '../storage'
 
 import type { UnrealEngineScan, UnrealPluginSource } from '#/lib/unreal-install.ts'
 import type { UnrealProjectState } from './native-types.ts'
+import type { ImporterPipelineState } from '#/lib/unreal-importer-pipeline.ts'
 
 // Unreal Engine: which engines this machine has, which plugin builds the
 // configured source folders hold, what a linked project already carries, and
@@ -103,4 +114,117 @@ export async function installUnrealPlugin({ data }: { data: unknown }): Promise<
   return z.number().parse(
     await invoke('install_unreal_plugin', { request: { pluginPath, uprojectPath, overwrite } }),
   )
+}
+
+/** An ini file's text, or null when it isn't there. Unreal also writes UTF-16
+ *  ini files; those read as garbage here and must not be written back. */
+async function readIni(path: string): Promise<string | null> {
+  if (!(await exists(path))) return null
+  const text = await readTextFile(path)
+  if (/[\0\uFFFD]/.test(text)) throw new Error(`${path} is not a UTF-8 text file.`)
+  return text
+}
+
+/** The project's shared config, and the per-machine files that override it.
+ *  (Unreal's own Project Settings page can store the mapping in the latter.) */
+function importSettingsFiles(uprojectPath: string): { project: string; local: Array<string> } {
+  const dir = uprojectPath.replace(/[\\/][^\\/]*$/, '')
+  return {
+    project: `${dir}/Config/DefaultEngine.ini`,
+    local: ['WindowsEditor', 'MacEditor'].map((name) => `${dir}/Saved/Config/${name}/Engine.ini`),
+  }
+}
+
+/** The local files that set their own import settings without DazToHue, and so
+ *  would switch the project's mapping off again on this machine. */
+async function localOverrides(files: ReadonlyArray<string>) {
+  const read = await Promise.all(
+    files.map(async (path) => {
+      const ini = await readIni(path)
+      const value = ini === null ? null : contentImportSettings(ini)
+      return { path, ini, value }
+    }),
+  )
+  return read.flatMap(({ path, ini, value }) =>
+    ini !== null && value !== null && !hasDazToHuePipelines(value) ? [{ path, ini, value }] : [],
+  )
+}
+
+/** Whether the project maps `.dth` files to the DazToHue pipelines, and where. */
+export async function unrealImporterPipelineState({
+  data,
+}: {
+  data: unknown
+}): Promise<ImporterPipelineState> {
+  const { uprojectPath } = projectStateInput.parse(data)
+  if (!isTauri()) return 'missing'
+  const files = importSettingsFiles(uprojectPath)
+  const [project, ...local] = await Promise.all(
+    [files.project, ...files.local].map(async (path) =>
+      contentImportSettings((await readIni(path)) ?? ''),
+    ),
+  )
+  const localValues = local.filter((value) => value !== null)
+  const localWorks = localValues.length > 0 && localValues.every(hasDazToHuePipelines)
+  if (project !== null && hasDazToHuePipelines(project)) {
+    // A local file without the mapping wins over the project's.
+    return localValues.length === 0 || localWorks ? 'installed' : 'missing'
+  }
+  return localWorks ? 'local' : 'missing'
+}
+
+/**
+ * Map `.dth` files to the DazToHue pipelines in the project's
+ * `Config/DefaultEngine.ini`. Starts from the project's own import settings, or
+ * from its ENGINE's defaults when it has none. Returns the files written.
+ */
+export async function installUnrealImporterPipeline({ data }: { data: unknown }): Promise<number> {
+  const { uprojectPath } = projectStateInput.parse(data)
+  if (!isTauri()) throw new Error('Changing an Unreal project needs the desktop app.')
+  const files = importSettingsFiles(uprojectPath)
+  const ini = (await readIni(files.project)) ?? ''
+  const own = contentImportSettings(ini)
+  const writes = (await localOverrides(files.local)).map((file) => ({
+    path: file.path,
+    text: setContentImportSettings(file.ini, withDazToHuePipelines(file.value)),
+  }))
+  if (own === null || !hasDazToHuePipelines(own)) {
+    const base = own ?? (await engineImportSettings(uprojectPath))
+    writes.push({
+      path: files.project,
+      text: setContentImportSettings(ini, withDazToHuePipelines(base)),
+    })
+  }
+  // Checked for all of them before the first write. The atomic write replaces
+  // the file, which would quietly defeat source control's read-only flag.
+  await Promise.all(
+    writes.map(async ({ path }) => {
+      if ((await exists(path)) && (await stat(path)).readonly) {
+        throw new Error(`${path} is read-only — check it out of source control first.`)
+      }
+    }),
+  )
+  await mkdir(files.project.replace(/\/[^/]*$/, ''), { recursive: true })
+  await Promise.all(writes.map(({ path, text }) => storage.writeTextFileAtomic(path, text)))
+  return writes.length
+}
+
+/** The default import settings of the engine this project uses. */
+async function engineImportSettings(uprojectPath: string): Promise<string> {
+  const [state, engines] = await Promise.all([
+    unrealProjectState({ data: { uprojectPath } }),
+    detectUnrealEngines(),
+  ])
+  const version = engineVersionFromAssociation(state.engineAssociation)
+  const engine = engines.installs.find((e) => e.exists && e.version === version)
+  if (!engine) {
+    throw new Error(
+      'This project’s Unreal Engine was not found, so its default import settings can’t be read. Set the mapping by hand in Project Settings → Interchange.',
+    )
+  }
+  const value = contentImportSettings(
+    (await readIni(`${engine.path}/Engine/Config/BaseEngine.ini`)) ?? '',
+  )
+  if (value === null) throw new Error(`No import settings found in ${engine.name}.`)
+  return value
 }

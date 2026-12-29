@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import type { MorphIndexEntry } from '#/lib/rom/api.ts'
 import { normalizeSceneKey } from '#/lib/rom/execute-jobs.ts'
 
-import { EMPTY_MORPH_INDEX, MorphIndexContext } from './contexts.ts'
+import { EMPTY_MORPH_INDEX, MORPH_SEPARATORS, MorphIndexContext } from './contexts.ts'
 import type { IndexedMorphEntry } from './contexts.ts'
 
 /**
@@ -47,10 +47,14 @@ export function MorphIndexProvider({
     for (const e of morphIndex) {
       const fromScene = e.scenes !== undefined && e.scenes.length > 0
       if (fromScene && (sceneKey === '' || !e.scenes?.includes(sceneKey))) continue
+      const nameLower = e.name.toLowerCase()
+      const labelLower = e.label.toLowerCase()
       out.push({
         ...e,
-        nameLower: e.name.toLowerCase(),
-        labelLower: e.label.toLowerCase(),
+        nameLower,
+        labelLower,
+        nameCompact: nameLower.replace(MORPH_SEPARATORS, ''),
+        labelCompact: labelLower.replace(MORPH_SEPARATORS, ''),
         fromScene,
       })
     }

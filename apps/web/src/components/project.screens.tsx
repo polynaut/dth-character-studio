@@ -38,4 +38,15 @@ export default defineScreens('Project', [
       await waitFor(() => document.body.textContent?.includes('out of date — a check re-installs it'))
     },
   },
+  {
+    id: 'unreal-utils-importer-pipeline-missing',
+    title: 'Unreal Utils: importer pipeline missing',
+    description: 'The project cannot import a .dth file yet; the drawer offers the setting.',
+    route,
+    seed: { activeProjectFile: P.dcsp, unrealProjects: [UPROJECT] },
+    drive: async (root) => {
+      await clickByName(root, /Utils for DemoGame/)
+      await waitFor(() => document.body.textContent?.includes('Install DTH importer pipeline'))
+    },
+  },
 ])

@@ -460,6 +460,10 @@ Part of the domain reference — `.ai/domain.md` is the index.
     run — judged against the whole linked set, never the report's own length —
     which is what lets a one-project drawer run stamp without retiring the
     offer for the rest of the library.
+    **Progress:** the request may carry a `progressPath`; `op_refresh` writes
+    `{step, steps}` there (one step for hython being up, two per project: opened,
+    done), and `runMaterialUtil` polls it for `onProgress`. The Rust command
+    still returns only once hython exits.
   - **A refresh never overwrites a backup — so there is nothing to warn about.**
     `op_refresh` does NOT use the rolling `_backup`: it calls `_refresh_backup`,
     which writes a NEW `backup/<name>_dthbak_refresh_<YYYYMMDD-HHMMSS-micro><ext>`
@@ -1010,6 +1014,16 @@ Part of the domain reference — `.ai/domain.md` is the index.
   previous one while the run reads as this ROM reaching Unreal), and a ticked
   project with NO ticked export set refuses Start rather than starting a run
   whose Unreal leg silently does not exist.
+- **A re-import refreshes the pose assets too** (bridge v3, `_refresh_pose_assets`).
+  Unreal's Reimport on the mesh replaces its morphs only; a pose asset moves the
+  bones those correctives belong to, so the two went out of step. It is rebuilt IN
+  PLACE (`update_pose_from_animation`), so the anim blueprint keeps its reference,
+  and with a temporary COPY of DazToHue's pose pipeline: the importer's own way
+  saves the skeleton into the plugin's asset. Verified in UE 5.8, 2026-12-29. A
+  pose asset it can't find is a problem beside the landed mesh, not a failure.
+  **Textures follow too** (`_refresh_textures`): measured with a character whose
+  first import had baked black: every later send kept the black skin. Matched by
+  the asset's own source file, because every character has a `T_Skin_Colour_UV0`.
 - **The STUDIO decides where a re-import lands, not the bridge.** MEASURED
   2026-08-13, first real end-to-end run: the bridge's asset-registry lookup
   (`get_tag_value('AssetImportData')`) found nothing and imported a second copy

@@ -1479,7 +1479,53 @@ v107 — the export makes sure Daz shows a 3D viewport first (`dthEnsureViewport
       set is moved aside. Full account: gotchas-daz.md. The hair half is by
       analogy: a hair export without a viewport was not measured. Regenerated
       scripts only - no migration.
-v108 — new VISIBLE root script `Prepare_For_Transfer.dsa`: zeroes the G8/G8.1
+v108 — art direction writes each DIAL once instead of each frame. A dial used on
+      two consecutive frames used to erase itself: every frame keyed 0 on both
+      neighbours, so only the last one survived (read from the code, and pinned
+      in dialed-walked-gate.test.ts). The Dicktator foreskin stages (offsets
+      34-38) are exactly that case. New `holdThrough` on an emitted frame: stage
+      05's morphs stay on through offset 46, because the bend/twist poses 40-45
+      build on the covered shape while the preset's own keys at 39 and 46 are 0
+      (measured in DK9 - Dicktator.duf). Live in Daz 2026-12-28 (Matt): ramp and
+      hold keyed as intended. Regenerated scripts
+      only - no migration.
+v109 — a morph's node is also found by its name WITHOUT the instance number
+      (`findRomNode`, shared by the ROM walk, its gate, the frame-0 anchor and
+      art direction; frame-0 morphs match the same way). The morph index strips
+      `_<digits>`, so picking a Dicktator 9 suggestion stored "G9Dicktator",
+      while the node is "G9Dicktator_8666" labelled "DicktatorG9" - neither
+      lookup matched. Golden Palace only worked because its label equals the
+      stripped name. Live in Daz 2026-12-28 (Matt). Regenerated scripts only - no migration.
+v110 — the Dicktator block keeps the character's own DK shape (`holdGraftDials`).
+      Measured 2026-12-28 in Matt's saved ROM: the DK9 preset keys every dial to
+      0 at offsets 39/46/47/49/52, so a dialed DK_ShaftLength (0.076) and
+      DK_Shaft_Scale 2 (0.211) ramped to 0 from frame 626 to 665. The DTH guide
+      covers this by restoring the figure onto those fences; ours were switched
+      off. 0 keys inside the block now return to the dialed value, the size pose
+      at offset 53 (-0.5) stays as authored. DK_Shaft_Scale 2 has no mesh deltas
+      and is a property of the node, so the modifier-only close-out also missed
+      it and its -0.5 had no ramp-down for blocks after DK. DK only: GP keeps
+      its fences, its node-owned dials are unchecked. OPEN: a dial that is both
+      dialed and walked by the preset (offset 53) may drift between fbx and
+      alembic (gotchas-daz.md); not measured on a graft. Live in Daz 2026-12-28: Remo confirmed the size
+      stays constant.
+      Regenerated scripts only - no migration.
+v111 — the Dicktator PenisScale frame (offset 53) exports a reference skeleton.
+      It scales bones, which the DTH guide covers by exporting `flaccid.fbx` by
+      hand. The frame now joins `dthRefFrames` and its CSV row names the file,
+      the same path a custom Bone scale pose takes. The node wipes and re-reads
+      its poses from the CSV on every project load (its own warning), so a path
+      picked by hand would not have survived. Live in Daz 2026-12-28 (FBX
+      written, CSV path resolved); NOT yet checked in Houdini.
+      Regenerated scripts only - no migration.
+v112 — the ROM build aligns the Dicktator bones to the shape (`adjustDk9Rigging`):
+      it runs the graft's own 5b/5c "Adjust Rigging" scripts, which the DTH guide
+      has the user double-click. Measured in DS4 2026-12-28 on a copy of Matt with
+      the alignment stripped: no window, under a second each, same 40 bone positions
+      as the user's hand-run in DS6, and a second run moves nothing. On Matt it
+      moves the bones by at most 0.9 mm. Missing or failing script = warning.
+      Regenerated scripts only - no migration.
+v113 — new VISIBLE root script `Prepare_For_Transfer.dsa`: zeroes the G8/G8.1
       morph dials that also exist on G9 (the DazToHue G8→G9 transfer guide's
       list) on the selected figure. Self-contained (no runtime includes); the
       morph list is EDITABLE (Settings → Daz scripts,

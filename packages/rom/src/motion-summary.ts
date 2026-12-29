@@ -55,6 +55,19 @@ export interface MotionSummaryNode {
 export interface MotionSummary {
   /** One summary block's node lines, in log order. */
   nodes: Array<MotionSummaryNode>
+  /** When the exporter wrote the block (ms), from its own `[date time]` prefix.
+   *  That is local time, like the clock of the studio that reads it. `null` =
+   *  no readable prefix. */
+  writtenAtMs: number | null
+}
+
+/** The `[YYYY-MM-DD HH:MM:SS]` prefix of the log line `at` sits on. */
+function lineTimeMs(logText: string, at: number): number | null {
+  const line = logText.slice(logText.lastIndexOf('\n', at) + 1, at)
+  const m = /^\[(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})\]/.exec(line)
+  if (!m) return null
+  const [year, month, day, hour, minute, second] = m.slice(1).map(Number)
+  return new Date(year, month - 1, day, hour, minute, second).getTime()
 }
 
 /**
@@ -88,7 +101,7 @@ export function parseMotionSummaries(logText: string): Array<MotionSummary> {
       if (!(total > 0)) continue
       nodes.push({ node: m[1].trim(), moved: Number(m[2]), total })
     }
-    if (nodes.length > 0) out.push({ nodes })
+    if (nodes.length > 0) out.push({ nodes, writtenAtMs: lineTimeMs(logText, at) })
     at = next
   }
   return out
@@ -163,8 +176,17 @@ const pct = (fraction: number): string => `${Math.round(fraction * 100)}%`
  * history and is never counted. An empty history gates nothing beyond the
  * statue. Degraded earlier runs cannot poison the baseline: the best is a
  * MAX, and a frozen run never raises it.
+ *
+ * `historySinceMs` starts the history: blocks written before it are ignored.
+ * The counts only compare between runs of the same ROM, and a new runtime can
+ * change how a ROM moves. Measured 2026-12-28 (Matt, runtime v110): a graft went
+ * from 336 to 83 of 383 frames because its dialed size no longer drifts over the
+ * ROM, on an export that was fine. A block without a readable time stays in.
  */
-export function motionGateVerdict(summaries: ReadonlyArray<MotionSummary>): MotionGateVerdict {
+export function motionGateVerdict(
+  summaries: ReadonlyArray<MotionSummary>,
+  historySinceMs = 0,
+): MotionGateVerdict {
   const verdict: MotionGateVerdict = { degraded: false, collapsed: [], reasons: [] }
   if (summaries.length === 0) return verdict
   const current = summaries[summaries.length - 1]
@@ -177,6 +199,7 @@ export function motionGateVerdict(summaries: ReadonlyArray<MotionSummary>): Moti
   }
   const best = new Map<string, number>()
   for (const summary of summaries.slice(0, -1)) {
+    if (summary.writtenAtMs !== null && summary.writtenAtMs < historySinceMs) continue
     for (const node of summary.nodes) {
       const fraction = node.moved / node.total
       if (fraction > (best.get(node.node) ?? 0)) best.set(node.node, fraction)
@@ -218,11 +241,12 @@ export interface MotionGateOutcome {
  * "looked and fine". The two used to collapse into one silent non-failure, and
  * an exporter that writes no summary then shipped a frozen walk under a green
  * report (measured 2026-12-27). Only the newest run's own summary is judged
- * ({@link newestRunWroteMotionSummary}); the history gate does the judging.
+ * ({@link newestRunWroteMotionSummary}); the history gate does the judging,
+ * against the blocks since `historySinceMs`.
  */
-export function motionGateOutcome(logText: string): MotionGateOutcome {
+export function motionGateOutcome(logText: string, historySinceMs = 0): MotionGateOutcome {
   if (!newestRunWroteMotionSummary(logText)) {
     return { checked: false, verdict: { degraded: false, collapsed: [], reasons: [] } }
   }
-  return { checked: true, verdict: motionGateVerdict(parseMotionSummaries(logText)) }
+  return { checked: true, verdict: motionGateVerdict(parseMotionSummaries(logText), historySinceMs) }
 }

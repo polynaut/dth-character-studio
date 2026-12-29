@@ -1,4 +1,4 @@
-import { clickByName, typeInto, waitFor } from '../../../design-system/drive.ts'
+import { clickByName, scrollToText, typeInto, waitFor } from '../../../design-system/drive.ts'
 import { defineScreens } from '../../../design-system/screens.ts'
 
 import { P } from '../../../smoke/fixture-paths.ts'
@@ -205,6 +205,42 @@ export default defineScreens('Character', [
     drive: async () => {
       await waitFor(() => document.body.textContent?.includes('No Daz scene yet'))
     },
+  },
+  {
+    id: 'character-dicktator-art-direction',
+    title: 'Character editor: Dicktator art direction',
+    description:
+      'Two open frames: one still offers its DTH corrective, the other has it applied and the button is gone.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp },
+    tune: (seed) => {
+      const file = `${P.charFolder}/Kira.json`
+      const character = JSON.parse(seed.files[file])
+      character.sections.GEN = {
+        ...character.sections.GEN,
+        enabled: true,
+        mode: 'preset',
+        presetAssets: ['DK9 - Dicktator.duf'],
+        artDirection: [
+          {
+            id: 'ad-dk-scrotum-side-left',
+            rom: 'dk',
+            frame: 15,
+            name: 'ScrotumBendLeft',
+            morphs: [{ node: 'DicktatorG9', prop: 'dth_dk9_scrotum_side_left', value: 0.6 }],
+          },
+        ],
+      }
+      seed.files[file] = JSON.stringify(character)
+    },
+    drive: async (root) => {
+      await clickByName(root, /^GEN\s*Genitalia/)
+      await clickByName(root, /ScrotumBendForward/)
+      await clickByName(root, /ScrotumBendLeft/)
+      await waitFor(() => document.body.textContent?.includes('Add DTH corrective'))
+      await scrollToText(root, 'ScrotumBendForward')
+    },
+    height: 760,
   },
   {
     id: 'character-drop-overlay',

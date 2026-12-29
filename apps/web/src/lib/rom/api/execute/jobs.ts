@@ -37,10 +37,12 @@ import {
   parseJobFileJson,
   romAnimationPath,
   sceneExportFolderRel,
+  nextMotionBaselines,
   scenesRetiredByRun,
 } from '../../execute-jobs'
 import {
   BUILD_ROM_ANIMATION_SCRIPT,
+  RUNTIME_VERSION,
   cancelFlagPath,
   sceneExportName,
   sceneHairExportEnabled,
@@ -476,16 +478,29 @@ export async function executeCharacterJobs({ data }: { data: unknown }): Promise
   // whatever the saved ROM holds — which may predate the current definition.
   // Stamping either would make the dialog report scenes as up to date when
   // their current inputs never reached Houdini.
+  const path = stampsPath(project, location, id)
+  const stored = await readStamps(path)
+  // The motion baselines move with every run that builds the ROM, exported or
+  // not: a later "Export only" ships the ROM this run saved.
+  const motionBaselines =
+    mode === 'rom-export' || mode === 'rom-only'
+      ? nextMotionBaselines(
+          stored.motionBaselines,
+          scenes,
+          linked,
+          RUNTIME_VERSION,
+          runOwner.current.startedAtMs ?? Date.now(),
+        )
+      : stored.motionBaselines
+  if (mode === 'rom-only') await writeStamps(path, { ...stored, motionBaselines })
   if (mode === 'rom-export') {
-    const path = stampsPath(project, location, id)
-    const stored = await readStamps(path)
     // Carry ONLY the stamps of scenes still linked (same normalization the
     // stamps are keyed by): unlink after unlink used to accrete dead keys
     // forever — the store is rewritten wholesale here anyway, and a scene
     // re-linked later SHOULD read as affected (its stamp dates a link that no
     // longer existed in between).
     const linkedKeys = new Set(linked.map(normalizeSceneKey))
-    const nextStamps: ExecuteStamps = { version: 1, scenes: {} }
+    const nextStamps: ExecuteStamps = { version: 1, scenes: {}, motionBaselines }
     for (const [key, stamp] of Object.entries(stored.scenes)) {
       if (linkedKeys.has(key)) nextStamps.scenes[key] = stamp
     }
@@ -642,6 +657,29 @@ export async function pendingExportHandoffState(): Promise<PendingHandoffClass> 
   })
 }
 
+/**
+ * Whether Daz is through with the handed-off batch and takes a new job.
+ *
+ * NOT the same moment as "the ROM file is there": the Runner still closes the
+ * scene and settles for about 6 s after the script has saved (measured
+ * 2026-12-28, five runs), and refuses an open-scene handoff until then.
+ */
+export async function romBatchFinished(): Promise<boolean> {
+  if (!isTauri()) return true
+  const paths = await exporterJobFilePaths()
+  if (!paths) return true
+  try {
+    if (await exists(paths.pending)) return false
+    if (!(await exists(paths.running))) return true
+    if (parseJobFileJson(await readTextFile(paths.running))?.progress === 100) return true
+  } catch {
+    // Mid-rewrite: ask again on the next tick.
+    return false
+  }
+  // Below 100 for good once Daz is gone; opening the file launches a fresh one.
+  return !(await dazStudioRunningNative(true, 'any'))
+}
+
 export const generateRomInput = charScopeInput.extend({
   /** The linked scene to build + save the ROM animation for. */
   scenePath: z.string().min(1),
@@ -695,7 +733,9 @@ export async function generateRomAnimation({
       .then((text) => parseJobFileJson(text)?.progress === 100)
       // Unreadable or torn: assume a live batch — refusing is the safe guess.
       .catch(() => false)
-    if (!finished) {
+    // Below 100 with no Daz up at all is a dead run (Daz closed mid-build), not
+    // a live one — same rule as executeCharacterJobs.
+    if (!finished && (await dazStudioRunningNative(true, 'any'))) {
       throw new Error('Daz Studio is working through an export batch — try again when it finishes.')
     }
     await remove(paths.running).catch(() => {})

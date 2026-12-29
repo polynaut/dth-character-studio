@@ -44,7 +44,8 @@ feature PR (with changeset) ──merge──▶ main
   `bundle.resources`). So the installer's Runner version floats with that
   repo's latest release at build time — ship a runner fix by releasing there,
   then cutting any studio release. `tar -xf` extracts the zips (bsdtar);
-  a dev checkout runs `pnpm fetch:runner` once by hand.
+  `pnpm dev:desktop` runs it with `--optional` (a new Runner release is picked up
+  at the next start; offline it starts with what is staged).
   **The tauri-action build steps must pass `GITHUB_TOKEN`** (release.yml env)
   — the fetch hits the GitHub API, and unauthenticated calls share the hosted
   runner IP pool's rate limit: the v0.52.0 build-mac 403'd exactly there.

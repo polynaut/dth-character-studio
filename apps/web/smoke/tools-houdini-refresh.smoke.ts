@@ -168,6 +168,35 @@ test('a dry run runs the tool, saves nothing, and claims nothing', async ({ page
   expect(store.projects).toEqual({})
 })
 
+for (const [name, button] of [
+  ['a dry run', 'Dry run'],
+  ['a real run', /^Refresh 1 project$/],
+] as const) {
+  test(`${name} shows its progress in the button that started it`, async ({ page }) => {
+    const seed = seedFor('2.3.0')
+    seed.materialRefreshProgress = { step: 2, steps: 4 }
+    const offer = await runStudioRefresh(page, seed)
+    await offer.getByRole('button', { name: button }).click()
+
+    const progress = page.locator('[data-slot="button-progress"]')
+    await expect(offer.getByRole('button', { name: button }).locator(progress)).toHaveAttribute(
+      'data-percent',
+      '50',
+    )
+    await expect(progress).toHaveCount(1)
+
+    await page.evaluate(() => (window as any).__tauriMock.releaseHeld())
+    await expect(progress).toHaveCount(0)
+    // The run's own files are gone, the progress file included.
+    const left = await page.evaluate(() =>
+      [...((window as any).__tauriMock.files as Map<string, string>).keys()].filter((p) =>
+        p.includes('/material-util-'),
+      ),
+    )
+    expect(left).toEqual([])
+  })
+}
+
 test('dismissing writes nothing, so the offer returns on the next refresh', async ({ page }) => {
   const offer = await runStudioRefresh(page, seedFor('2.3.0'))
   await offer.getByRole('button', { name: 'Not now' }).click()

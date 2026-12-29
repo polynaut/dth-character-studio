@@ -172,6 +172,20 @@ preset ROM** do nothing until you set a morph there.
 
 - **The geograft must be fitted to the figure in the Daz scene.**
 - **Preset only appears where the DTH release ships that asset.**
+- **Dicktator's bones follow your shape.** Each ROM build runs Dicktator's own
+  *5b Adjust Rigging Shaft* and *5c Adjust Rigging Anus*, so you no longer have to. Your
+  saved scene stays as it is.
+- **Dicktator:** the scrotum and testicle frames offer **Add DTH corrective**, the
+  morph DTH ships for that pose. It is made for the base shape, so check it in Daz
+  and lower the value if it looks wrong.
+- **Dicktator with a foreskin:** fill `ForeskinCoverStage01` to `05`, usually with one
+  dial rising from `20 %` to `100 %`. The shape on `05` stays on for the bend and twist
+  frames after it, so leave those empty. Without a foreskin, leave all of them empty.
+- **Dicktator's `PenisScale`** changes bone sizes, so Houdini needs a reference skeleton
+  for it. DTH Export writes that file, fills in its path and updates the reference skeleton
+  before each Houdini export. You only set **Blend Root Bone** to `dk9_root` once, in the
+  PoseAsset node. New Houdini projects already have the other settings the Dicktator
+  controls need in Unreal; for an older project, use **Repair project settings** in its Utils.
 - Built your own pose asset for the graft? Switch GEN to **Custom**.
 
 </td></tr></table>

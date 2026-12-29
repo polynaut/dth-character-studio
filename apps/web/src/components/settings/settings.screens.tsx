@@ -65,4 +65,10 @@ export default defineScreens('Settings', [
       await scrollToText(root, 'No matching Houdini documents folder')
     },
   },
+  {
+    id: 'settings-mcp-server',
+    title: 'Settings: MCP server tab',
+    description: 'The switch is off, as on a fresh install.',
+    route: '/settings?tab=mcp',
+  },
 ])

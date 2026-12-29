@@ -823,8 +823,9 @@ export function HoudiniUtilsPanel({
   }
 
   /** Projects whose `$JOB` differs from the character folder, whose timeline
-   *  is not the pipeline's 30 fps, or whose playbar range differs from what
-   *  their own Alembic file says — what a repair would actually write. A
+   *  is not the pipeline's 30 fps, whose playbar range differs from what
+   *  their own Alembic file says, or whose Dicktator network lacks a node
+   *  value — what a repair would actually write. A
    *  project the scan couldn't read is never queued: those values are unknown,
    *  not wrong. */
   const staleSettingProjects = useMemo(
@@ -1284,6 +1285,7 @@ export function HoudiniUtilsPanel({
           const jobs = result.defaults.filter((d) => d.ok && d.changedJob).length
           const fpsFixed = result.defaults.filter((d) => d.ok && d.changedFps).length
           const rangeFixed = result.defaults.filter((d) => d.ok && d.changedRange).length
+          const dicktator = result.defaults.filter((d) => d.ok && d.dicktator.length > 0).length
           const parts = [
             jobs > 0 ? `$JOB on ${jobs} project${jobs === 1 ? '' : 's'}` : '',
             fpsFixed > 0
@@ -1291,6 +1293,9 @@ export function HoudiniUtilsPanel({
               : '',
             rangeFixed > 0
               ? `the frame range on ${rangeFixed} project${rangeFixed === 1 ? '' : 's'}`
+              : '',
+            dicktator > 0
+              ? `the Dicktator 9 settings on ${dicktator} project${dicktator === 1 ? '' : 's'}`
               : '',
           ].filter(Boolean)
           utilsToast.success(
@@ -2074,10 +2079,11 @@ export function HoudiniUtilsPanel({
             <p>
               Put <code>$JOB</code> on <strong>{displayPath(charFolder)}</strong>, the timeline
               on <strong>{DTH_FPS} fps</strong> and the playbar on the{' '}
-              <strong>Alembic file&apos;s own frame range</strong> in{' '}
+              <strong>Alembic file&apos;s own frame range</strong>, and set what a{' '}
+              <strong>Dicktator 9</strong> network needs, in{' '}
               <strong>{staleSettingProjects.length}</strong> project
-              {staleSettingProjects.length === 1 ? '' : 's'} — whichever of the three actually
-              differs there.
+              {staleSettingProjects.length === 1 ? '' : 's'} — only what actually differs
+              there.
             </p>
             <ul className="max-h-32 list-inside list-disc overflow-y-auto text-xs text-muted-foreground">
               {staleSettingProjects.map((hip) => (

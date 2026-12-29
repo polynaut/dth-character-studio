@@ -192,8 +192,11 @@ export function scanCacheKey(
  *     Houdini's 1–300 playbar under an all-clear. The file's own time range
  *     answers now. Same argument as 6 and 9: "unknown" is a legitimate value
  *     that would otherwise be served forever.
+ * 13 — + `dicktator` (node values a Dicktator network still needs). An older
+ *     entry answers `[]`, which reads as "nothing to repair" — so the projects
+ *     this exists for would never be offered it.
  */
-export const SCAN_ANSWER_VERSION = 12
+export const SCAN_ANSWER_VERSION = 13
 
 /**
  * Fold the installed operator libraries into one comparable string — name, mtime

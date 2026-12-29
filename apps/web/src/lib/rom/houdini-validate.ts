@@ -1,6 +1,7 @@
 import {
   DTH_FPS,
   formatFps,
+  formatDicktator,
   formatFrameRange,
   sameFolder,
   sameFps,
@@ -46,6 +47,7 @@ export interface HoudiniProjectProblem {
     | 'job-differs'
     | 'fps-differs'
     | 'timeline-differs'
+    | 'dicktator-differs'
     | 'broken-refs'
     | 'foreign-imports'
     | 'csv-mismatch'
@@ -138,6 +140,15 @@ export function validateHoudiniProject(
       label:
         `The playbar runs ${formatFrameRange(t.start, t.end)} but the Alembic holds frames ` +
         `${formatFrameRange(t.abcStart, t.abcEnd)} — part of the ROM sits outside the timeline.`,
+    })
+  }
+
+  // Nothing else shows this: the export succeeds and looks right, and only the
+  // Dicktator controls in Unreal stay still.
+  if (project.dicktator.length > 0) {
+    problems.push({
+      code: 'dicktator-differs',
+      label: `Dicktator 9 needs other node settings (now ${formatDicktator(project.dicktator, 'from')}) — its controls may not work in Unreal.`,
     })
   }
 

@@ -206,6 +206,40 @@ describe('Morph name autocomplete (scanned index)', () => {
     expect(morph.node).toBe('GoldenPalace_G9')
   })
 
+  it('ignores separators, so Daz and internal spelling can be mixed', () => {
+    render(
+      <RomSections
+        sections={sectionsWithSingleMorphPose()}
+        genesis="G9"
+        gender="male"
+        skinning="dqs"
+        catalog={{ folder: '', assets: [], error: null }}
+        presetFrames={{ base: 328, gp: 104, dk: 54, phys: 43 }}
+        morphIndex={[
+          ...morphIndex,
+          {
+            node: 'G9Dicktator',
+            nodeLabel: 'DicktatorG9',
+            label: 'DK_Foreskin Fix_Glans Inflate 1',
+            name: 'DK_ForeskinFix_GlansInflate1',
+          },
+        ]}
+        onChange={() => {}}
+      />,
+    )
+    fireEvent.click(screen.getByText('Full Body'))
+    const input = screen.getByPlaceholderText('body_bs_BodyTone')
+    fireEvent.focus(input)
+    for (const value of ['GlansInflate', 'DK_GlansInflate', 'DK_Foreskin Fix_GlansInflate', 'glans inflate 1']) {
+      fireEvent.change(input, { target: { value } })
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+        expect.stringContaining('DK_ForeskinFix_GlansInflate1'),
+      ])
+    }
+    fireEvent.change(input, { target: { value: 'glans deflate' } })
+    expect(screen.queryByRole('option')).toBeNull()
+  })
+
   it('stays quiet without an index and below two typed characters', () => {
     render(
       <RomSections
@@ -1107,5 +1141,73 @@ describe('failed-morph row marking (run report)', () => {
     const marked = screen.getAllByTitle(FAILED_TITLE)
     expect(marked).toHaveLength(1)
     expect(marked[0].getAttribute('data-pose-id')).toBe('p2')
+  })
+})
+
+describe('RomSections Dicktator art direction', () => {
+  function Harness({ onSections }: { onSections: (s: RomSectionsModel) => void }) {
+    const [sections, setSections] = useState(() => {
+      const s = defaultSections()
+      s.GEN.enabled = true
+      s.GEN.mode = 'preset'
+      return s
+    })
+    return (
+      <RomSections
+        sections={sections}
+        genesis="G9"
+        gender="male"
+        skinning="dqs"
+        catalog={{ folder: '', assets: [], error: null }}
+        presetFrames={{ base: 328, gp: 104, dk: 54, phys: 43 }}
+        onChange={(next) => {
+          setSections(next)
+          onSections(next)
+        }}
+      />
+    )
+  }
+
+  it("adds the frame's DTH corrective, once", () => {
+    let latest: RomSectionsModel | undefined
+    render(<Harness onSections={(s) => (latest = s)} />)
+    fireEvent.click(screen.getByText('Genitalia'))
+    fireEvent.click(screen.getByText('ScrotumBendLeft'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add DTH corrective' }))
+    expect(latest?.GEN.artDirection).toMatchObject([
+      {
+        rom: 'dk',
+        frame: 15,
+        name: 'ScrotumBendLeft',
+        morphs: [{ node: 'DicktatorG9', prop: 'dth_dk9_scrotum_side_left', value: 1 }],
+      },
+    ])
+    expect(screen.queryByRole('button', { name: 'Add DTH corrective' })).toBeNull()
+  })
+
+  it('says so when one frame lists the same morph twice', () => {
+    render(<Harness onSections={() => {}} />)
+    fireEvent.click(screen.getByText('Genitalia'))
+    fireEvent.click(screen.getByText('ScrotumStretch'))
+    const addMorph = () => fireEvent.click(screen.getByRole('button', { name: 'Add morph' }))
+    addMorph()
+    addMorph()
+    // Two rows still waiting for a name are not a repeat.
+    expect(screen.queryByText('same morph twice')).toBeNull()
+    for (let i = 0; i < 2; i++) {
+      const cell = screen.getAllByPlaceholderText('GP_Anus_Open')[i]
+      fireEvent.change(cell, { target: { value: 'DK_Test' } })
+      fireEvent.blur(cell)
+    }
+    expect(screen.getByText('same morph twice')).toBeTruthy()
+    expect(screen.getByText(/DK_Test is listed more than once/)).toBeTruthy()
+  })
+
+  it('offers none on a frame DTH ships no corrective for', () => {
+    render(<Harness onSections={() => {}} />)
+    fireEvent.click(screen.getByText('Genitalia'))
+    fireEvent.click(screen.getByText('ScrotumStretch'))
+    expect(screen.getByRole('button', { name: 'Add morph' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Add DTH corrective' })).toBeNull()
   })
 })

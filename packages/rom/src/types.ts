@@ -96,7 +96,7 @@ export interface DthPoseAsset {
   /** Path relative to the Poses folder, with forward slashes. */
   relPath: string
   genesis: GenesisVersion | null
-  skinning: 'linear' | 'dqs' | null
+  skinning: Skinning | null
   section: RomSection | null
   /** JCM assets only: whether the FAC poses are baked into the base ROM. */
   includesFac: boolean
@@ -236,7 +236,23 @@ export type ArtDirectionFrame = z.infer<typeof artDirectionFrameSchema>
  */
 export const ART_DIRECTION_CATALOG: Record<
   'gp' | 'dk',
-  ReadonlyArray<{ frame: number; name: string; required: boolean; note?: string }>
+  ReadonlyArray<{
+    frame: number
+    name: string
+    required: boolean
+    note?: string
+    /** The corrective morph DTH ships for this frame (`dth_dk9_*`, on the graft).
+     *  Opt-in: sculpted on the base Dicktator shape, so the preset ROM leaves it
+     *  at 0. The names don't follow the frame names (`Bend` + side = `side_*`), and
+     *  ScrotumStretch / ScrotumCompact have none. */
+    corrective?: string
+    /** Offset of the last frame that keeps this frame's morphs. The poses after it
+     *  build on this shape (DTH's guide copies it onto the fences around them). */
+    holdThrough?: number
+    /** The preset scales bones on this frame, so the PoseAsset needs the figure's
+     *  skeleton exported in that state (a reference FBX, like a bone-scale pose). */
+    boneScale?: true
+  }>
 > = {
   gp: [
     { frame: 96, name: 'VaginaOpen', required: false, note: 'beyond the default pose' },
@@ -247,31 +263,31 @@ export const ART_DIRECTION_CATALOG: Record<
     { frame: 103, name: 'ClitorisErect', required: false },
   ],
   dk: [
-    { frame: 13, name: 'ScrotumBendBackward', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 14, name: 'ScrotumBendForward', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 15, name: 'ScrotumBendLeft', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 16, name: 'ScrotumBendRight', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 17, name: 'ScrotumTwistLeft', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 18, name: 'ScrotumTwistRight', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 19, name: 'ScrotumStretch', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 20, name: 'ScrotumCompact', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 21, name: 'TesticleMoveOut_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 22, name: 'TesticleMoveIn_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 23, name: 'TesticleMoveUp_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 24, name: 'TesticleMoveDown_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 25, name: 'TesticleMoveForward_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 26, name: 'TesticleMoveBackward_l', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 27, name: 'TesticleMoveOut_r', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 28, name: 'TesticleMoveIn_r', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 29, name: 'TesticleMoveUp_r', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 30, name: 'TesticleMoveDown_r', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 31, name: 'TesticleMoveForward_r', required: false, note: 'dth_dk9_* correctives' },
-    { frame: 32, name: 'TesticleMoveBackward_r', required: false, note: 'dth_dk9_* correctives' },
+    { frame: 13, name: 'ScrotumBendBackward', required: false, corrective: 'dth_dk9_scrotum_bend_backward' },
+    { frame: 14, name: 'ScrotumBendForward', required: false, corrective: 'dth_dk9_scrotum_bend_forward' },
+    { frame: 15, name: 'ScrotumBendLeft', required: false, corrective: 'dth_dk9_scrotum_side_left' },
+    { frame: 16, name: 'ScrotumBendRight', required: false, corrective: 'dth_dk9_scrotum_side_right' },
+    { frame: 17, name: 'ScrotumTwistLeft', required: false, corrective: 'dth_dk9_scrotum_twist_left' },
+    { frame: 18, name: 'ScrotumTwistRight', required: false, corrective: 'dth_dk9_scrotum_twist_right' },
+    { frame: 19, name: 'ScrotumStretch', required: false },
+    { frame: 20, name: 'ScrotumCompact', required: false },
+    { frame: 21, name: 'TesticleMoveOut_l', required: false, corrective: 'dth_dk9_testicle_out_l' },
+    { frame: 22, name: 'TesticleMoveIn_l', required: false, corrective: 'dth_dk9_testicle_in_l' },
+    { frame: 23, name: 'TesticleMoveUp_l', required: false, corrective: 'dth_dk9_testicle_up_l' },
+    { frame: 24, name: 'TesticleMoveDown_l', required: false, corrective: 'dth_dk9_testicle_down_l' },
+    { frame: 25, name: 'TesticleMoveForward_l', required: false, corrective: 'dth_dk9_testicle_forward_l' },
+    { frame: 26, name: 'TesticleMoveBackward_l', required: false, corrective: 'dth_dk9_testicle_backward_l' },
+    { frame: 27, name: 'TesticleMoveOut_r', required: false, corrective: 'dth_dk9_testicle_out_r' },
+    { frame: 28, name: 'TesticleMoveIn_r', required: false, corrective: 'dth_dk9_testicle_in_r' },
+    { frame: 29, name: 'TesticleMoveUp_r', required: false, corrective: 'dth_dk9_testicle_up_r' },
+    { frame: 30, name: 'TesticleMoveDown_r', required: false, corrective: 'dth_dk9_testicle_down_r' },
+    { frame: 31, name: 'TesticleMoveForward_r', required: false, corrective: 'dth_dk9_testicle_forward_r' },
+    { frame: 32, name: 'TesticleMoveBackward_r', required: false, corrective: 'dth_dk9_testicle_backward_r' },
     { frame: 34, name: 'ForeskinCoverStage01', required: false, note: 'required for uncircumcised setups' },
     { frame: 35, name: 'ForeskinCoverStage02', required: false, note: 'required for uncircumcised setups' },
     { frame: 36, name: 'ForeskinCoverStage03', required: false, note: 'required for uncircumcised setups' },
     { frame: 37, name: 'ForeskinCoverStage04', required: false, note: 'required for uncircumcised setups' },
-    { frame: 38, name: 'ForeskinCoverStage05', required: false, note: 'required for uncircumcised setups' },
+    { frame: 38, name: 'ForeskinCoverStage05', required: false, note: 'required for uncircumcised setups', holdThrough: 46 },
     { frame: 40, name: 'ForeskinBendDown', required: false, note: 'uncircumcised setups only' },
     { frame: 41, name: 'ForeskinBendUp', required: false, note: 'uncircumcised setups only' },
     { frame: 42, name: 'ForeskinBendLeft', required: false, note: 'uncircumcised setups only' },
@@ -281,7 +297,7 @@ export const ART_DIRECTION_CATALOG: Record<
     { frame: 48, name: 'PenisContraction', required: false },
     { frame: 50, name: 'AnusOpen', required: true, note: 'no keyframes in the preset ROM' },
     { frame: 51, name: 'AnusContraction', required: true, note: 'no keyframes in the preset ROM' },
-    { frame: 53, name: 'PenisScale', required: false },
+    { frame: 53, name: 'PenisScale', required: false, note: 'reference skeleton exported automatically', boneScale: true },
   ],
 }
 
@@ -613,8 +629,11 @@ export function genDefaultNode(gender: Gender): string {
   return gender === 'female' ? 'GoldenPalace_G9' : 'DicktatorG9'
 }
 
+/** The figure's skinning, as the DTH base ROMs come in. */
+export type Skinning = 'linear' | 'dqs'
+
 /**
- * The validated PoseAsset-CSV template a generation ships, described by the
+ * The validated PoseAsset-CSV template a generation ships for one skinning, described by the
  * BAKED lengths its ground-truth export fixed. The gate
  * ({@link poseAssetCsvValidated}) and the splice read the SAME numbers from
  * here, so a base/GP that measures differently (a future or custom asset)
@@ -640,6 +659,16 @@ export interface GenerationTemplate {
   allowPhys: boolean
 }
 
+/** What the two G9 templates share: only the base ROM's length depends on the skinning. */
+const G9_TEMPLATE_BLOCKS = {
+  gpFrames: 104,
+  dkFrames: 54,
+  physFrames: 43,
+  era: '2.0',
+  allowGen: true,
+  allowPhys: true,
+} as const satisfies Omit<GenerationTemplate, 'baseFrames'>
+
 /**
  * Per-generation facts, so a new generation is one table row (+ one template
  * file in generate.ts) instead of a literal string-compare scattered across the
@@ -652,14 +681,15 @@ export interface GenerationDescriptor {
   /** Earlier generations ship per-gender figures; G9 is gender-neutral. */
   figureHasGender: boolean
   /** DTH-recommended skinning when the JCM asset doesn't state one. */
-  skinningDefault: 'linear' | 'dqs'
+  skinningDefault: Skinning
   /** The FACS-detail / flexion strength dials exist only on Genesis 9 figures. */
   hasStrengthDials: boolean
   /** The stock figure asset file names — the rename-proof identity the runtime's
    *  auto-select and the standalone scripts match figures by. */
   assetFiles: Array<string>
-  /** The validated PoseAsset-CSV template, or `null` when none ships. */
-  template: GenerationTemplate | null
+  /** The validated PoseAsset-CSV templates per skinning. A skinning without one
+   *  falls to the experimental custom-only CSV. */
+  templates: Partial<Record<Skinning, GenerationTemplate>>
 }
 
 export const GENERATIONS: Record<GenesisVersion, GenerationDescriptor> = {
@@ -669,14 +699,9 @@ export const GENERATIONS: Record<GenesisVersion, GenerationDescriptor> = {
     skinningDefault: 'dqs',
     hasStrengthDials: true,
     assetFiles: ['genesis9.dsf'],
-    template: {
-      baseFrames: 328,
-      gpFrames: 104,
-      dkFrames: 54,
-      physFrames: 43,
-      era: '2.0',
-      allowGen: true,
-      allowPhys: true,
+    templates: {
+      dqs: { baseFrames: 328, ...G9_TEMPLATE_BLOCKS },
+      linear: { baseFrames: 626, ...G9_TEMPLATE_BLOCKS },
     },
   },
   'G8.1': {
@@ -687,7 +712,7 @@ export const GENERATIONS: Record<GenesisVersion, GenerationDescriptor> = {
     assetFiles: ['genesis8_1female.dsf', 'genesis8_1male.dsf'],
     // Era-independent: the G8.1 CTL-tail template targets the pre-2.0 HDA and
     // the base assets are byte-identical across releases (188 frames anywhere).
-    template: { baseFrames: 188, era: null, allowGen: false, allowPhys: false },
+    templates: { dqs: { baseFrames: 188, era: null, allowGen: false, allowPhys: false } },
   },
   G8: {
     figureBase: 'Genesis8',
@@ -695,7 +720,7 @@ export const GENERATIONS: Record<GenesisVersion, GenerationDescriptor> = {
     skinningDefault: 'linear',
     hasStrengthDials: false,
     assetFiles: ['genesis8female.dsf', 'genesis8male.dsf'],
-    template: null,
+    templates: {},
   },
   G3: {
     figureBase: 'Genesis3',
@@ -703,7 +728,7 @@ export const GENERATIONS: Record<GenesisVersion, GenerationDescriptor> = {
     skinningDefault: 'linear',
     hasStrengthDials: false,
     assetFiles: ['genesis3female.dsf', 'genesis3male.dsf'],
-    template: null,
+    templates: {},
   },
 }
 
@@ -846,7 +871,7 @@ export const CHARACTER_SCHEMA_VERSION = 38
  * step — is `.ai/schema-history.md`. Bumping this means adding the entry there,
  * in the same commit.
  */
-export const RUNTIME_VERSION = 108
+export const RUNTIME_VERSION = 113
 
 /**
  * DTH releases at which the generated **PoseAsset CSV** format changed in a
@@ -1158,14 +1183,14 @@ export function characterSlug(character: Pick<Character, 'name'>): string {
 
 /**
  * Skinning is not stored — it is defined by the selected JCM preset asset
- * (e.g. "G9 DQS JCM FAC - Base.duf"). DQS = 328 base frames, linear = 617.
+ * (e.g. "G9 DQS JCM FAC - Base.duf"). DQS = 328 base frames, linear = 626 (617 before DTH 2.0).
  * Without an explicit selection the DTH-recommended DQS is assumed — except
  * for generations DTH ships no DQS ROM for (G8, G3, Linear-only), where the
  * auto-selected asset can only be Linear; an explicit DQS pick still wins.
  */
 export function characterSkinning(
   character: Pick<Character, 'sections'> & Partial<Pick<Character, 'genesis'>>,
-): 'linear' | 'dqs' {
+): Skinning {
   const jcm = character.sections.JCM
   const asset =
     jcm.mode === 'preset' ? jcm.presetAssets[0] : jcm.mode === 'custom' ? jcm.customAssetPath : undefined

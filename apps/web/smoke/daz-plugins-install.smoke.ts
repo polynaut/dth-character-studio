@@ -324,3 +324,23 @@ test('a migrated folder can be REMOVED — the legacy field does not put it back
   await expect.poll(() => installCalls(page)).toHaveLength(2)
   expect((await installCalls(page)).every((c) => c.label.startsWith('Runner'))).toBe(true)
 })
+
+test('a plugin newer than our copy is never replaced, not even by Reinstall all', async ({ page }) => {
+  // Measured on a dev machine: DS4 held exporter 2.1.10, the release folder
+  // 2.1.4, and the pending copy would have taken it back.
+  const seed = machineSeed((s) => {
+    s.files[`${DS6}/plugins/dsp_dth_exporter.dll`] = fakeDll('2.0.2.0')
+    s.files[`${DS4}/plugins/dth_exporter.dll`] = fakeDll('2.0.10.0')
+    s.files[`${DS6}/plugins/dsp_dthcharacterstudiorunner.dll`] = fakeDll('1.1.4.0')
+    s.files[`${DS4}/plugins/dthcharacterstudiorunner.dll`] = fakeDll('1.4.0.14')
+  })
+  await openPlugins(page, seed)
+
+  await expect(page.getByText('2.0.10.0, newer than your copy (2.0.2.0)')).toBeVisible()
+  await expect(page.getByText("1.4.0, newer than this app's (1.1.4)")).toBeVisible()
+  await expect(page.getByText(/pending/)).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Reinstall all' }).click()
+  await expect.poll(() => installCalls(page)).toHaveLength(2)
+  expect((await installCalls(page)).map((c) => c.to)).toEqual([DS6, DS6])
+})

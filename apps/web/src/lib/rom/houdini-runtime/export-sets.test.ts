@@ -89,6 +89,7 @@ function scan(nodes: ReadonlyArray<FakeNode>): {
       // readers are the subjects.
       pyFunction(mu, '_norm_path'),
       pyFunction(mu, '_import_nodes_in'),
+      pyFunction(mu, '_upstream_node'),
       pyFunction(mu, '_upstream_import_node'),
       pyFunction(mu, '_import_parm_text'),
       pyFunction(mu, '_own_import_node'),
@@ -97,7 +98,7 @@ function scan(nodes: ReadonlyArray<FakeNode>): {
       pyFunction(mu, '_scene_export_sets'),
       pyFunction(mu, '_scene_pose_assets'),
       // 456.py's own copy of the same question, at RUN time.
-      pyFunction(py456, 'upstream_import_node'),
+      pyFunction(py456, 'upstream_node'),
       pyFunction(py456, 'import_path_of'),
     ].join('\n\n\n'),
     'utf8',

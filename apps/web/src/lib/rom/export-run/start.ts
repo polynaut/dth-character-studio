@@ -17,6 +17,7 @@ import {
   fetchSceneDthPaths,
   fetchUnrealSendPlan,
   fileExists,
+  generateCharacterFiles,
   verifyDazExportsLanded,
 } from '#/lib/rom/api.ts'
 import {
@@ -166,6 +167,21 @@ export async function launchExportRun(
         outcome: 'refused',
         fresh,
         message: `No saved ROM animation for ${names.join(', ')} — run a ROM build first, or unselect ${missing.length === 1 ? 'it' : 'them'}.`,
+      }
+    }
+  }
+  // A run that builds the ROM starts from scripts written NOW: after a studio
+  // update the ones on disk are the old build's until someone saves the
+  // character or runs Refresh assets, and the run would quietly miss what the
+  // update fixed. Only when the ROM is rebuilt: rewriting the CSV under a saved
+  // ROM animation (export-only) could describe frames that animation lacks.
+  if (mode === 'rom-export' || mode === 'rom-only') {
+    const { scriptsError } = await generateCharacterFiles({ data: { projectId, id } })
+    if (scriptsError) {
+      return {
+        outcome: 'refused',
+        message: 'The Daz scripts could not be written, so nothing was started.',
+        description: scriptsError,
       }
     }
   }

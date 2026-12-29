@@ -59,6 +59,8 @@ const installUnrealPlugin = vi.fn(
   async (_: { data: { pluginPath: string; uprojectPath: string; overwrite: boolean } }) => 5,
 )
 const installUnrealBridge = vi.fn(async (_: { data: { uprojectPath: string } }) => 3)
+const installUnrealImporterPipeline = vi.fn(async (_: { data: { uprojectPath: string } }) => 1)
+const unrealImporterPipelineState = vi.fn(async (): Promise<string> => 'installed')
 const detectUnrealEngines = vi.fn(async () => ({
   installs: [
     { version: '5.7', path: 'D:/UE_5.7', name: 'Unreal Engine 5.7', exists: true, buildId: '47537391' },
@@ -74,10 +76,14 @@ vi.mock('#/lib/rom/api.ts', () => ({
     data: { pluginPath: string; uprojectPath: string; overwrite: boolean }
   }) => installUnrealPlugin(args),
   installUnrealBridge: (args: { data: { uprojectPath: string } }) => installUnrealBridge(args),
+  installUnrealImporterPipeline: (args: { data: { uprojectPath: string } }) =>
+    installUnrealImporterPipeline(args),
+  unrealImporterPipelineState: () => unrealImporterPipelineState(),
   detectUnrealEngines: () => detectUnrealEngines(),
 }))
 
 import { UnrealUtilsPanel } from './unreal-utils-panel'
+import { UNREAL_BRIDGE_VERSION } from '#/lib/rom/unreal-jobs'
 
 const UPROJECT = 'C:/UE/Game/Game.uproject'
 
@@ -139,7 +145,7 @@ describe('UnrealUtilsPanel', () => {
       engineAssociation: '5.7',
       dthPresent: false,
       installedPlugins: ['DTHCharacterStudioRunner'],
-      bridgeVersion: 2,
+      bridgeVersion: UNREAL_BRIDGE_VERSION,
     })
     render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={() => {}} onInstalled={() => {}} />)
     await waitFor(() => expect(screen.getByText('Plugins/DTHCharacterStudioRunner')).toBeTruthy())
@@ -248,7 +254,7 @@ describe('UnrealUtilsPanel', () => {
       engineAssociation: '5.7',
       dthPresent: true,
       installedPlugins: ['DTHCharacterStudioRunner'],
-      bridgeVersion: 1,
+      bridgeVersion: UNREAL_BRIDGE_VERSION - 1,
     })
     render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={() => {}} onInstalled={() => {}} />)
     await waitFor(() => expect(screen.getByText('Plugins/DTHCharacterStudioRunner')).toBeTruthy())
@@ -267,7 +273,7 @@ describe('UnrealUtilsPanel', () => {
       engineAssociation: '5.7',
       dthPresent: true,
       installedPlugins: ['DTHCharacterStudioRunner', 'DazToUnreal', 'AnyTool'],
-      bridgeVersion: 2,
+      bridgeVersion: UNREAL_BRIDGE_VERSION,
     })
     render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={() => {}} onInstalled={() => {}} />)
     await waitFor(() => expect(screen.getByText('DTH content')).toBeTruthy())
@@ -276,7 +282,29 @@ describe('UnrealUtilsPanel', () => {
     expect(boxes.filter((box) => box.checked)).toHaveLength(0)
     // An empty checklist must not read as "the drawer couldn't work out what I
     // need" — it says which it is, and Install is off until something is ticked.
-    expect(screen.getByText(/Everything listed is already installed/)).toBeTruthy()
+    expect(screen.getByText(/Everything is already installed/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Install$/ })).toHaveProperty('disabled', true)
+  })
+
+  it('offers the importer pipeline only while the project lacks it', async () => {
+    unrealImporterPipelineState.mockResolvedValueOnce('missing')
+    render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={() => {}} onInstalled={() => {}} />)
+    const button = await screen.findByRole('button', { name: 'Install DTH importer pipeline' })
+    expect(screen.getByText('not installed')).toBeTruthy()
+
+    fireEvent.click(button)
+    // Re-checked after the install, and the offer is gone.
+    await waitFor(() => expect(screen.getByText('installed')).toBeTruthy())
+    expect(installUnrealImporterPipeline.mock.calls[0][0].data).toEqual({ uprojectPath: UPROJECT })
+    expect(screen.queryByRole('button', { name: 'Install DTH importer pipeline' })).toBeNull()
+    // It is a setting, not one of the copied items.
+    expect(installUnrealDthContent).not.toHaveBeenCalled()
+  })
+
+  it('still offers it when only this computer has it', async () => {
+    unrealImporterPipelineState.mockResolvedValueOnce('local')
+    render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={() => {}} onInstalled={() => {}} />)
+    expect(await screen.findByText('works on this computer')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Install DTH importer pipeline' })).toBeTruthy()
   })
 })

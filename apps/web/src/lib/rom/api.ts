@@ -156,6 +156,8 @@ export {
   detectUnrealEngines,
   installUnrealPlugin,
   scanUnrealPlugins,
+  installUnrealImporterPipeline,
+  unrealImporterPipelineState,
   unrealProjectState,
 } from './api/unreal'
 export type { ProductScanResult } from './api/products'
@@ -206,6 +208,7 @@ export {
   openSceneInRunningDaz,
   pendingExportHandoffState,
   romAnimationFresh,
+  romBatchFinished,
   startProjectScan,
   startSceneScan,
   fetchSceneScanProgress,
@@ -362,6 +365,7 @@ export {
   fetchRunnerStatus,
   INSTALL_PHRASES,
   installDazAssets,
+  exporterInstalledNewer,
   installDazPlugins,
   installDazMorphs,
   installDazPresets,
@@ -379,6 +383,7 @@ export {
   setAcceptedConflicts,
   uninstallDaz,
 } from './api/install'
+export { runnerInstalledNewer } from './storage'
 export type {
   AssetDup,
   ConflictCopy,

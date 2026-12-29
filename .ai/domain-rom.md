@@ -48,6 +48,48 @@ first and the GP rows moved back by 54 (`genRomStartFrame`'s order) — that
 combination is derived, not exported from a node, and stays flagged
 experimental.
 
+One DK row is not the file's verbatim: **PenisScale** (offset 53) scales bones, so
+it gets a reference-skeleton path and joins `referenceFrames` (`boneScale` in
+`ART_DIRECTION_CATALOG`). The node's CSV import sets the file but does not run
+*Update Reference Skeleton Parameters* (read off the 2.5.2 HDA), so 456.py runs it
+before each export (`update_reference_skeleton`, headless, measured 2026-12-28 on
+Matt: 19 stale settings before, none that matter after). *Blend Root Bone* stays
+manual: it defaults to `root` where DTH's guide wants `dk9_root`, and no CSV column
+carries it.
+
+**Three more node values Dicktator needs and no CSV column carries**: the GEN
+*Morph Prefix* `dk9` (node default `gen`), the node-wide GEN *Calculate From*, and
+the export node's *Export GEN Pose Asset Animation*, from which Unreal's DK9
+controls get their pose asset. The first two are the only node-wide GEN values in
+which DTH's DK9 presets differ from the others. Measured 2026-12-29 on a fresh
+node: importing a studio CSV leaves the prefix on `gen`, so never recognise a
+Dicktator network by prefix alone; its pose names say it too. Generation sets all
+three (`HoudiniPrefill` → houdini.rs), the scan reports them as `dicktator` and
+Repair project settings writes them (`_dicktator_changes`), and 456.py still ticks
+the animation for the run in a project nobody repaired. The two node-wide values
+stay untouched when the node carries Golden Palace too, whose groups follow them.
+
+The DK groups are written with *Calculate From* = `2` (Animation Frame), not the
+file's `0` (`withDkCalculateFrom`). DTH's DK9 presets set that node-wide, which the
+CSV can't carry, and the node's own default is Rest Pose. On Rest Pose the whole
+movement goes into the morphs and the exported pose animation moves no bone, while
+curves, pose names and motion checks all look right (measured 2026-12-29 on Matt).
+Converting a node preset: compare its node-wide values too, not only the rows.
+
+The build also runs the graft's own *5b/5c Adjust Rigging* scripts before anything is
+keyed (`adjustDk9Rigging`, v112): under an unsupported body morph the graft keeps its
+shape while its bones stay behind. The `.dse` files are encrypted, so what they do is
+known only by measuring: same bones as by hand, no window, idempotent.
+
+**Linear G9 is its own template** (`templates/poseasset-g9-linear-jcmfac-gp-ue5.csv`,
+converted from "G9 LINEAR UE5 JCM FAC GP9"): base ROM 0–625, GP or DK @ 626,
+custom sections after it. The GP and DK blocks are the DQS ones plus 298 on every
+frame, so the DK file is renumbered instead of shipped twice. Templates are keyed
+by generation AND skinning (`GENERATIONS[g].templates`). Before DTH 2.0 the linear
+base was 617 frames, and mrpdean's Dicktator guide still counts from there
+(measured 2026-12-28): its frame numbers are 9 too low for a current release,
+while the spreadsheet it links already starts at 626.
+
 **Where template ground truth comes from — DTH ships it.** Each release carries
 `Houdini Assets/presets/Sop/DazToHuePoseAsset.idx`: the PoseAsset node's own
 presets, one per configuration (`G9 DQS UE5 JCM FAC GP9`, `… DK9`, `G8.1 …`,
@@ -57,8 +99,8 @@ dumps, and the node's `do_export_to_csv` is a direct parm → row mapping
 (multiparm indices 0-based). Converting the `… GP9` preset that way reproduces
 `poseasset-g9-dqs-jcmfac-gp-ue5.csv` BYTE FOR BYTE (measured 2026-12-23), which
 is what makes the same conversion of `… DK9` ground truth too; the two presets
-differ in their GEN rows and nothing else. A new configuration (linear, DTH
-skeleton target, G8.1 GEN) is a conversion of its preset, not a guess and not a
+differ in their GEN rows and nothing else. A new configuration (DTH
+skeleton target, G8.1 linear, G8.1 GEN) is a conversion of its preset, not a guess and not a
 node export someone has to make by hand. Until 2026-12-23 a Dicktator selection
 was refused by the template gate outright, so a male character got only its
 custom rows — and with none, an empty file.

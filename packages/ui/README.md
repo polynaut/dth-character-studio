@@ -49,6 +49,10 @@ Lucide, from `lucide-react`. Three sizes, by where the icon sits:
 
 In a modal footer, Cancel is the first child of the right-aligned row, left of the primary.
 
+## Progress in a button
+
+A button whose own action reports real progress shows it with `Button`'s `progress` (0-100): a hairline along the bottom edge, no track, next to the spinner. `progressTone` is the brand colour of the tool doing the work (`daz`, `houdini`, `unreal`), else the accent. Without a real measure, only the spinner. No hand-built bar inside a button.
+
 ## Which control
 
 - `Button` for anything that reads as a button. `Pressable` for a click target that doesn't: a row, a chip, a card, a disclosure header, a drag handle. It brings `type="button"` and the focus ring; its classes are the caller's.

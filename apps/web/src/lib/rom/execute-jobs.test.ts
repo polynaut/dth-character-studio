@@ -23,6 +23,7 @@ import {
   jobFileJson,
   normalizeSceneKey,
   openSceneJobFileJson,
+  nextMotionBaselines,
   parseExecuteStamps,
   parseExportFoldersRecord,
   parseJobFileJson,
@@ -878,6 +879,27 @@ describe('executeSceneSignature', () => {
   })
 })
 
+describe('nextMotionBaselines', () => {
+  const key = normalizeSceneKey(PRIMARY)
+
+  it('starts a scene over when another runtime builds it, and only then', () => {
+    const first = nextMotionBaselines(undefined, [PRIMARY], [PRIMARY], 110, 1000)
+    expect(first).toEqual({ [key]: { runtime: 110, sinceMs: 1000 } })
+    expect(nextMotionBaselines(first, [PRIMARY], [PRIMARY], 110, 2000)).toEqual(first)
+    expect(nextMotionBaselines(first, [PRIMARY], [PRIMARY], 111, 2000)).toEqual({
+      [key]: { runtime: 111, sinceMs: 2000 },
+    })
+  })
+
+  it('leaves scenes alone that this run does not build, and drops unlinked ones', () => {
+    const stored = {
+      [key]: { runtime: 110, sinceMs: 1 },
+      'd:/gone.duf': { runtime: 110, sinceMs: 1 },
+    }
+    expect(nextMotionBaselines(stored, [], [PRIMARY], 111, 2000)).toEqual({ [key]: stored[key] })
+  })
+})
+
 describe('parseExecuteStamps', () => {
   it('round-trips a valid stamps file', () => {
     const stamps = {
@@ -887,6 +909,16 @@ describe('parseExecuteStamps', () => {
       },
     }
     expect(parseExecuteStamps(JSON.stringify(stamps))).toEqual(stamps)
+  })
+
+  it('keeps the motion baselines, dropping malformed ones', () => {
+    const good = { runtime: 110, sinceMs: 5 }
+    const text = JSON.stringify({
+      version: 1,
+      scenes: {},
+      motionBaselines: { a: good, b: { runtime: 'x' }, c: null },
+    })
+    expect(parseExecuteStamps(text).motionBaselines).toEqual({ a: good })
   })
 
   it('degrades garbage / wrong shapes to empty stamps (first-run behaviour)', () => {

@@ -1,5 +1,61 @@
 # @dth/web
 
+## 0.96.0
+
+### Minor Changes
+
+- [#1096](https://github.com/polynaut/dth-character-studio/pull/1096) [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f) Thanks [@polynaut](https://github.com/polynaut)! - The ROM build now aligns the Dicktator bones to your character's shape. It runs Dicktator's own "Adjust Rigging" scripts (5b and 5c), so you no longer have to do it by hand in Daz. The art direction also tells you when the same morph is listed twice on one frame. Run Tools → Refresh assets once to update your scripts.
+
+- [#1096](https://github.com/polynaut/dth-character-studio/pull/1096) [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f) Thanks [@polynaut](https://github.com/polynaut)! - The Utils drawer of an Unreal project now checks whether Unreal can import .dth files, and offers Install DTH importer pipeline when it can't. You no longer have to map the pipelines by hand in Project Settings → Interchange.
+
+- [#1096](https://github.com/polynaut/dth-character-studio/pull/1096) [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f) Thanks [@polynaut](https://github.com/polynaut)! - Send to Unreal now updates a character's pose assets and textures together with its meshes. Before, only the mesh was refreshed, so the poses behind the Dicktator controls and the baked skin textures stayed on the old export. Projects that already have the DTH Character Studio Runner need it installed again: the project card shows a notice.
+
+### Patch Changes
+
+- [#1094](https://github.com/polynaut/dth-character-studio/pull/1094) [`869efd8`](https://github.com/polynaut/dth-character-studio/commit/869efd89d9dc9a3863cd9c86f3949d8e0cea5801) Thanks [@polynaut](https://github.com/polynaut)! - The Dicktator art-direction frames for the scrotum and testicles now have an "Add DTH corrective" button. It fills in the corrective morph DazToHue ships for that pose, so you no longer have to look up its name.
+
+- [#1094](https://github.com/polynaut/dth-character-studio/pull/1094) [`869efd8`](https://github.com/polynaut/dth-character-studio/commit/869efd89d9dc9a3863cd9c86f3949d8e0cea5801) Thanks [@polynaut](https://github.com/polynaut)! - Art direction can use the same dial on several frames in a row. Before, each frame reset the one before it to 0. For Dicktator, the shape you set on ForeskinCoverStage05 now also stays on for the foreskin bend and twist frames. Run Tools → Refresh assets once to update your scripts.
+
+- [#1094](https://github.com/polynaut/dth-character-studio/pull/1094) [`869efd8`](https://github.com/polynaut/dth-character-studio/commit/869efd89d9dc9a3863cd9c86f3949d8e0cea5801) Thanks [@polynaut](https://github.com/polynaut)! - A Dicktator character keeps its own size through the ROM. Before, a dialed shaft length or scale shrank to 0 over the Dicktator frames, because the DTH preset resets every dial there. Run Tools → Refresh assets once to update your scripts.
+
+- [#1094](https://github.com/polynaut/dth-character-studio/pull/1094) [`869efd8`](https://github.com/polynaut/dth-character-studio/commit/869efd89d9dc9a3863cd9c86f3949d8e0cea5801) Thanks [@polynaut](https://github.com/polynaut)! - Dicktator 9 morphs picked from the suggestion list are now found when the ROM is built. The list filled in a node name the Daz script did not recognise. Morphs you already picked work without changes. Run Tools → Refresh assets once to update your scripts.
+
+- [#1096](https://github.com/polynaut/dth-character-studio/pull/1096) [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f) Thanks [@polynaut](https://github.com/polynaut)! - The Dicktator controls now move the bones in Unreal. The PoseAsset CSV told Houdini to calculate the Dicktator poses from the rest pose, so the whole movement ended up in morphs and the bones stayed still. It now uses the setting of DazToHue's own Dicktator presets (_Animation Frame_). Export a male character again to pick it up.
+
+- [#1096](https://github.com/polynaut/dth-character-studio/pull/1096) [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f) Thanks [@polynaut](https://github.com/polynaut)! - DTH Export now writes the reference skeleton for Dicktator's PenisScale frame and puts its path into the PoseAsset CSV. You no longer have to export that FBX by hand. It also updates the reference skeleton in Houdini before each export, for every bone-scale pose, so you no longer have to press Update Reference Skeleton Parameters. For Dicktator characters it also exports the GEN pose animation Unreal needs, without the checkbox on the export node. In the PoseAsset node, set Blend Root Bone to dk9_root once. Run Tools → Refresh assets once to update your scripts.
+
+- [#1096](https://github.com/polynaut/dth-character-studio/pull/1096) [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f) Thanks [@polynaut](https://github.com/polynaut)! - DTH Export now writes a character's Daz scripts fresh before it builds the ROM. After a studio update you no longer have to run Tools → Refresh assets before an export.
+
+- [#1093](https://github.com/polynaut/dth-character-studio/pull/1093) [`5cfbc7e`](https://github.com/polynaut/dth-character-studio/commit/5cfbc7eff92bd8bdf1d0d782966715161f204bda) Thanks [@polynaut](https://github.com/polynaut)! - Genesis 9 characters with a LINEAR base ROM now get a complete Houdini PoseAsset CSV, including Golden Palace and Dicktator. Before, the file held only your own custom poses, or nothing at all. To write the full file for an existing LINEAR character, hold Ctrl and click Save.
+
+- [#1088](https://github.com/polynaut/dth-character-studio/pull/1088) [`a0503c8`](https://github.com/polynaut/dth-character-studio/commit/a0503c8eacd2c7430c7975b7d2f043fbdd88292f) Thanks [@polynaut](https://github.com/polynaut)! - Refreshing the DazToHue assets in Houdini from Tools now shows a progress bar in the button you pressed, for a dry run and for the real run. It is the same bar as on the Working button, whose colours now match the large bar above it.
+
+- [#1098](https://github.com/polynaut/dth-character-studio/pull/1098) [`e8e8f0e`](https://github.com/polynaut/dth-character-studio/commit/e8e8f0eb9df70024b081cf55c9110410c1c2c7b9) Thanks [@polynaut](https://github.com/polynaut)! - The MCP server settings have their own tab in Settings, instead of sitting at the bottom of General.
+
+- [#1095](https://github.com/polynaut/dth-character-studio/pull/1095) [`3cbd91e`](https://github.com/polynaut/dth-character-studio/commit/3cbd91e70c42c9b8aa2984b8c5cf1363d0083a03) Thanks [@polynaut](https://github.com/polynaut)! - The morph search now ignores spaces, underscores and hyphens, so you can mix the Daz name with the internal name. It also lists up to 50 matches instead of 8.
+
+- [#1096](https://github.com/polynaut/dth-character-studio/pull/1096) [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f) Thanks [@polynaut](https://github.com/polynaut)! - DTH Export no longer reports a good export as failed because its meshes "barely moved" compared with exports made by an older version of the Daz scripts. It now compares only with exports since the last script update. Run ROM + Export once per character to start the new comparison.
+
+- [#1096](https://github.com/polynaut/dth-character-studio/pull/1096) [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f) Thanks [@polynaut](https://github.com/polynaut)! - Installing the Daz Studio plugins no longer replaces a newer plugin with an older one. The table in Settings says when the installed Exporter or Runner is newer than the studio's copy, and both Install / update all and Reinstall all leave it alone.
+
+- [#1095](https://github.com/polynaut/dth-character-studio/pull/1095) [`3cbd91e`](https://github.com/polynaut/dth-character-studio/commit/3cbd91e70c42c9b8aa2984b8c5cf1363d0083a03) Thanks [@polynaut](https://github.com/polynaut)! - Generate new ROM now opens the finished ROM reliably. Before, the studio often tried a few seconds too early and showed "Daz Studio is working through an export batch" instead. It also no longer gets stuck when Daz Studio is just closing. The studio waits until Daz is gone and starts it again. A ROM build that was cut off by closing Daz no longer blocks the next one.
+
+- [#1096](https://github.com/polynaut/dth-character-studio/pull/1096) [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f) Thanks [@polynaut](https://github.com/polynaut)! - The "out of date" warning on an Unreal project card now goes away right after you install the DTH Character Studio Runner. Before, it stayed until you reopened the page unless DTH content was installed in the same go.
+
+- [#1087](https://github.com/polynaut/dth-character-studio/pull/1087) [`da3a939`](https://github.com/polynaut/dth-character-studio/commit/da3a93902036d413c1c9230de7f002e6d3cab855) Thanks [@polynaut](https://github.com/polynaut)! - The small progress bar on the Working button now shows the same progress as the large bar above it. It used to count only the current app's part of the run.
+- Updated dependencies [[`869efd8`](https://github.com/polynaut/dth-character-studio/commit/869efd89d9dc9a3863cd9c86f3949d8e0cea5801), [`869efd8`](https://github.com/polynaut/dth-character-studio/commit/869efd89d9dc9a3863cd9c86f3949d8e0cea5801), [`869efd8`](https://github.com/polynaut/dth-character-studio/commit/869efd89d9dc9a3863cd9c86f3949d8e0cea5801), [`869efd8`](https://github.com/polynaut/dth-character-studio/commit/869efd89d9dc9a3863cd9c86f3949d8e0cea5801), [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f), [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f), [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f), [`5cfbc7e`](https://github.com/polynaut/dth-character-studio/commit/5cfbc7eff92bd8bdf1d0d782966715161f204bda), [`a0503c8`](https://github.com/polynaut/dth-character-studio/commit/a0503c8eacd2c7430c7975b7d2f043fbdd88292f), [`778784b`](https://github.com/polynaut/dth-character-studio/commit/778784b6f309a83667b92cf63481a9169c99077f)]:
+  - @dth/rom@0.96.0
+  - @dth/ui@0.96.0
+
+## 0.95.1
+
+### Patch Changes
+
+- [#1085](https://github.com/polynaut/dth-character-studio/pull/1085) [`9c782ee`](https://github.com/polynaut/dth-character-studio/commit/9c782eeef2c469431197f72b23ce13ca419c846e) Thanks [@polynaut](https://github.com/polynaut)! - DTH Export no longer fails with a "statue export" when Daz Studio starts without a 3D viewport or its window is minimized. The export restores the window and, if Daz has no window layout at all, loads its default one. If there is still no viewport, it stops before touching the previous export and says what to do. Run Tools > Refresh assets to update existing scripts.
+- Updated dependencies [[`9c782ee`](https://github.com/polynaut/dth-character-studio/commit/9c782eeef2c469431197f72b23ce13ca419c846e)]:
+  - @dth/rom@0.95.1
+  - @dth/ui@0.95.1
+
 ## 0.95.0
 
 ### Minor Changes

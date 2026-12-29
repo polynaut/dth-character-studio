@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { buildFbmData } from './generate'
 import {
+  ART_DIRECTION_CATALOG,
   CHARACTER_SCHEMA_VERSION,
   MIN_GROOM_EXPORTER_VERSION,
   ROM_SECTIONS,
@@ -405,5 +406,31 @@ describe('characterSkinning genesis default', () => {
     dqsFile.JCM.mode = 'custom'
     dqsFile.JCM.customAssetPath = 'D:/Linear Stuff/My DQS Base.duf'
     expect(characterSkinning({ ...character, sections: dqsFile })).toBe('dqs')
+  })
+})
+
+describe('ART_DIRECTION_CATALOG correctives', () => {
+  // The 18 `dth_dk9_*` morph files a DTH release ships (1.7.2 to 2.5.2 alike).
+  const SHIPPED = [
+    ...['bend_backward', 'bend_forward', 'side_left', 'side_right', 'twist_left', 'twist_right'].map(
+      (m) => `dth_dk9_scrotum_${m}`,
+    ),
+    ...['backward', 'down', 'forward', 'in', 'out', 'up'].flatMap((m) =>
+      ['l', 'r'].map((side) => `dth_dk9_testicle_${m}_${side}`),
+    ),
+  ]
+
+  it('names every shipped corrective exactly once, and nothing else', () => {
+    const named = ART_DIRECTION_CATALOG.dk.flatMap((f) => f.corrective ?? [])
+    expect(named.toSorted()).toEqual(SHIPPED.toSorted())
+    expect(ART_DIRECTION_CATALOG.gp.some((f) => f.corrective)).toBe(false)
+  })
+
+  it("pairs each side's frame with that side's morph", () => {
+    const side = (name: string) => /(?:_|Bend|Twist)(l|r|Left|Right)$/.exec(name)?.[1][0].toLowerCase()
+    for (const f of ART_DIRECTION_CATALOG.dk) {
+      if (!f.corrective) continue
+      expect(/_(l|r|left|right)$/.exec(f.corrective)?.[1][0], f.name).toBe(side(f.name))
+    }
   })
 })
