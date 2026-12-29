@@ -792,4 +792,26 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
     took — so "it works" confirms the PAIR, not `deleteAllKeys()` on its own.
     Keep both, and keep the read-back that turns a wrong assumption into a named
     failure rather than a silently still-animated scene.
-
+- **Driving Daz's Shape Transfer utility from script** (measured 2026-12-29, DS 6.26,
+  G8 and G8.1, female and male; `shape-transfer.dsa`):
+  - The action is `DzShapeTransferAction`; `null` means no Daz Premier utility. The
+    plugin file is `dsp_dzshapetransfer.dll`, and DS4 has none. `trigger()` blocks until
+    the dialog is closed AND the conversion is done.
+  - Checkboxes are preset through `new DzAppSettings("Shape Transfer")`,
+    `last_job_flags`: 1 full, 2 head, 4 body. Morph names are proposed from the G8
+    figure's LABEL ("<label> converted to G9 Body").
+  - **It must see the G8 figure first in the scene.** With G9 loaded first it refuses
+    ("You must select two figures") although both are selected.
+  - The dialog proposes the figure's own resolution, and High fails with a vertex
+    count mismatch: set `lodlevel` to 0 first. A geograft fails the same way (read
+    from the count difference; it converts once the graft is removed).
+  - **The pose is baked in.** With a bent arm, thigh and head on a turned and moved
+    figure the morph was off by up to 45 cm. Bones, figure transform and `/Pose Controls` dials at zero give the same morph to the
+    last digit as a figure that never was posed.
+  - `body_bs_ProportionHeight` is dialed on the target figure, not in the morph.
+- **`openFile(scene, true)` into an EMPTY scene still names the scene** after that file,
+  so a Ctrl+S overwrites it (measured 2026-12-29, DS 6.26). Add any node first and
+  `Scene.getFilename()` stays empty.
+- **Moving a file from Daz Script is `new DzDir(path).move(from, to)`** (DS 6.26).
+  `DzDir` needs its path argument, and `DzFile` has no `move`. `DzFile.write` encodes in
+  the system code page: escape non-ASCII in JSON you write.

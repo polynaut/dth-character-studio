@@ -312,6 +312,15 @@ export type {
   RetargetResult,
 } from './api/native-types.ts'
 
+// --- shape transfer: a shape's body onto Genesis 9, through Daz's own utility -
+export {
+  existingTransferMorphs,
+  fetchShapeTransferSetup,
+  runShapeTransfer,
+  transferDazRunning,
+} from './api/shape-transfer'
+export type { ShapeTransferSetup } from './api/shape-transfer'
+
 // --- houdini refresh: the Houdini half of "Refresh assets" ------------------
 // When the DTH release changes, the studio's own refresh brings the DAZ side up
 // to date and this brings the linked `.hip` files with it — DazToHue's own

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ExternalLink, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button } from '@dth/ui'
+import { Button, StatusIndicator } from '@dth/ui'
 import { Portrait } from '#/components/portrait.tsx'
 import { BulkDeleteDialog } from '#/components/bulk-delete-dialog.tsx'
 import houdiniLogo from '#/assets/houdini-logo.svg'
@@ -127,6 +127,11 @@ export function AssetsGrid({
                 <div className="truncate font-semibold">{asset.name}</div>
                 {asset.shape && (
                   <div className="text-xs text-muted-foreground">{shapeLabel(asset.shape)}</div>
+                )}
+                {asset.transfer && (
+                  <StatusIndicator tone="success" size="sm" className="mt-1">
+                    Transferred to Genesis 9: {asset.transfer.morphs.map((m) => m.name).join(', ')}
+                  </StatusIndicator>
                 )}
                 {asset.description && (
                   <div className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">

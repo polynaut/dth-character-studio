@@ -1,0 +1,179 @@
+// A Shape Transfer run: start Daz Studio with a script made for this one run,
+// then follow the result file the script keeps rewriting. No Runner job: the
+// user presses Convert in Daz's own dialog, and the Runner may not open one.
+/* oxlint-disable no-await-in-loop -- one ordered poll */
+import { exists, readTextFile, remove, rename } from '@tauri-apps/plugin-fs'
+import { invoke, isTauri } from '@tauri-apps/api/core'
+import { z } from 'zod'
+
+import { newId } from '@dth/rom'
+import * as storage from '../storage'
+import {
+  morphNameProblem,
+  parseTransferResult,
+  shapeTransferScript,
+  transferMorphNames,
+  transferMorphPath,
+} from '../shape-transfer.ts'
+import { activeDazInstallFolder, joinPath, projectPath } from './core'
+
+import type { TransferResult, TransferStage } from '../shape-transfer.ts'
+
+const POLL_MS = 1000
+/** Daz Studio shows up in the process list within a second or two; this only
+ *  bounds a start that never happens. */
+const START_TIMEOUT_MS = 60_000
+
+/** Daz Studio 6 loads only plugins named `dsp_*`, so this file in the active
+ *  installation says both "Daz Studio 6" and "has the utility". */
+const PLUGIN = 'plugins/dsp_dzshapetransfer.dll'
+
+export interface ShapeTransferSetup {
+  /** Why this machine can't transfer, or '' when it can. */
+  problem: string
+  /** Settings → Daz scripts: the morphs to reset unless a shape has its own list. */
+  resetMorphs: Array<string>
+}
+
+export async function fetchShapeTransferSetup(): Promise<ShapeTransferSetup> {
+  const settings = await storage.getSettings()
+  return { problem: await setupProblem(settings), resetMorphs: settings.prepareTransferMorphs }
+}
+
+async function setupProblem(settings: storage.StudioSettings): Promise<string> {
+  if (!isTauri()) return 'Shape Transfer needs the desktop app.'
+  const install = settings.dazInstallFolder.trim()
+  if (!install) return 'No Daz Studio installation is active yet.'
+  if (!settings.dazLibraryFolder.trim()) return '“My DAZ 3D Library” is not set yet.'
+  if (await exists(joinPath(install, PLUGIN)).catch(() => false)) return ''
+  return (await storage.detectDazFlavor(install)) === 'ds4'
+    ? 'Shape Transfer needs Daz Studio 6, but Daz Studio 4 is the active installation.'
+    : 'The active Daz Studio has no Shape Transfer utility. It comes with Daz Premier.'
+}
+
+/** Whether the Daz Studio a transfer would start is open already. The script has
+ *  to run in a fresh one: a running instance may hold unsaved work. */
+export async function transferDazRunning(): Promise<boolean> {
+  return z
+    .boolean()
+    .parse(
+      await invoke('daz_studio_running', { installFolder: await activeDazInstallFolder() }),
+    )
+}
+
+/** The morphs of an earlier transfer that a new one of this name would replace. */
+export async function existingTransferMorphs(
+  morphName: string,
+  headMorph: boolean,
+): Promise<Array<string>> {
+  const library = (await storage.getSettings()).dazLibraryFolder
+  const names = transferMorphNames(morphName, headMorph)
+  const there = await Promise.all(names.map((name) => exists(transferMorphPath(library, name))))
+  return names.filter((_, i) => there[i])
+}
+
+const transferInput = z.object({
+  projectId: z.string().min(1),
+  /** The shape asset to transfer. */
+  assetId: z.string().min(1),
+  morphName: z.string().trim(),
+  headMorph: z.boolean(),
+  resetMorphs: z.array(z.string()),
+})
+
+/**
+ * Run one transfer to its end and return what the script reported, `failed`
+ * included. Throws when the run could not start or broke off, and with an
+ * `AbortError` when `signal` stops the waiting; Daz Studio is left alone then.
+ */
+export async function runShapeTransfer({
+  data,
+  signal,
+  onStage,
+}: {
+  data: unknown
+  signal: AbortSignal
+  onStage: (stage: TransferStage) => void
+}): Promise<TransferResult> {
+  const input = transferInput.parse(data)
+  const nameProblem = morphNameProblem(input.morphName)
+  if (nameProblem) throw new Error(nameProblem)
+  const settings = await storage.getSettings()
+  const problem = await setupProblem(settings)
+  if (problem) throw new Error(problem)
+  const base = await projectPath(input.projectId)
+  const shape = (await storage.listAssets(base)).find((a) => a.id === input.assetId && a.shape)
+  if (!shape) throw new Error('This shape is not in the project any more.')
+  if (!(await exists(shape.scenePath))) throw new Error(`${shape.scenePath} is missing.`)
+  if (await transferDazRunning()) throw new Error('Close Daz Studio first.')
+
+  // The list stays with the shape only where it differs, so a later change in
+  // Settings still reaches every shape that never had its own.
+  const own = JSON.stringify(input.resetMorphs) !== JSON.stringify(settings.prepareTransferMorphs)
+  await storage.updateAsset(base, shape.id, { resetMorphs: own ? input.resetMorphs : undefined })
+
+  const runId = newId()
+  const libraryDir = settings.dazLibraryFolder.trim().replaceAll('\\', '/')
+  const resultPath = await storage.dataPath('shape-transfer.json')
+  const scriptPath = await storage.dataPath('shape-transfer.dsa')
+  if (await exists(resultPath)) await remove(resultPath)
+  await storage.writeTextFileAtomic(
+    scriptPath,
+    shapeTransferScript({
+      runId,
+      resultPath: resultPath.replaceAll('\\', '/'),
+      scenePath: shape.scenePath.replaceAll('\\', '/'),
+      libraryDir,
+      morphName: input.morphName,
+      headMorph: input.headMorph,
+      resetMorphs: input.resetMorphs,
+    }),
+  )
+  // `launch_daz_studio`, not `run_daz_script`: that one hands the script to
+  // whichever Daz is running, and this one is made for the active installation.
+  z.string().parse(
+    await invoke('launch_daz_studio', {
+      installFolder: settings.dazInstallFolder.trim(),
+      scenePath: scriptPath,
+    }),
+  )
+
+  const readResult = async () =>
+    parseTransferResult(await readTextFile(resultPath).catch(() => ''), runId)
+  const launched = Date.now()
+  let seen = false
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+    signal.throwIfAborted()
+    const running = await transferDazRunning()
+    // Read AFTER asking: a Daz that finished and closed in between has written it.
+    const result = await readResult()
+    if (result) onStage(result.stage)
+    if (result?.stage === 'failed') return result
+    if (result?.stage === 'done') {
+      const { morphs, resetDials, proportionHeight } = result
+      await storage.updateAsset(base, shape.id, {
+        transfer: { morphs, resetDials, proportionHeight },
+      })
+      return result
+    }
+    seen ||= running
+    if (!running && (seen || Date.now() - launched > START_TIMEOUT_MS)) {
+      await restoreOldMorphs(libraryDir, input.morphName)
+      throw new Error(
+        seen
+          ? 'Daz Studio was closed before the transfer finished.'
+          : 'Daz Studio did not start.',
+      )
+    }
+  }
+}
+
+/** The script sets morphs of the same name aside for the run and settles them at
+ *  its end. A Daz Studio that crashed or was killed never got there. */
+async function restoreOldMorphs(libraryDir: string, morphName: string): Promise<void> {
+  for (const name of transferMorphNames(morphName, true)) {
+    const file = transferMorphPath(libraryDir, name)
+    if (await exists(`${file}.dthprev`)) await rename(`${file}.dthprev`, file)
+  }
+}

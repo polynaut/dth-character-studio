@@ -2,6 +2,7 @@ import { clickByName, scrollToText, typeInto, waitFor } from '../../../design-sy
 import { defineScreens } from '../../../design-system/screens.ts'
 
 import { P } from '../../../smoke/fixture-paths.ts'
+import { DAZ6, dazReport, playDaz, seedShape } from '../../../smoke/shape-transfer-fixture.ts'
 import type { TauriMockState } from '../../../smoke/tauri-mock.ts'
 
 const route = `/projects/${encodeURIComponent(P.project)}/characters/${P.characterId}`
@@ -19,7 +20,78 @@ const withHoudini = (files: Record<string, string>) => {
   files[`${HOUDINI}/bin/hython.exe`] = 'hython-exe-fixture'
 }
 
+/** Character page → Shape Transfer, and on to `stage` when Daz Studio plays along. */
+async function transferShape(root: HTMLElement, stage?: Parameters<typeof dazReport>[0]) {
+  await clickByName(root, /Shape Transfer/)
+  if (!stage) return
+  await clickByName(document.body, /Start Daz Studio/)
+  await waitFor(() => playDaz(dazReport(stage)))
+}
+const shapeTransferSeed = { demo: true, activeProjectFile: P.dcsp, dazInstallFolder: DAZ6 }
+
 export default defineScreens('Character', [
+  {
+    id: 'shape-transfer',
+    title: 'Shape Transfer: choose and name',
+    description: 'The head morph is off, and the reset list comes from Settings.',
+    route,
+    seed: shapeTransferSeed,
+    tune: seedShape,
+    drive: (root) => transferShape(root),
+  },
+  {
+    id: 'shape-transfer-replace',
+    title: 'Shape Transfer: name taken, list open',
+    description: 'A morph of that name exists already; the reset list is open for this shape.',
+    route,
+    seed: shapeTransferSeed,
+    tune: (seed) => {
+      seedShape(seed)
+      const morph = dazReport('done').result.morphs[0]
+      if (morph) seed.files[morph.file] = 'morph'
+    },
+    drive: async (root) => {
+      await transferShape(root)
+      await clickByName(document.body, /Edit list/)
+      await waitFor(() => document.body.textContent?.includes('will be replaced'))
+    },
+  },
+  {
+    id: 'shape-transfer-waiting',
+    title: 'Shape Transfer: waiting for Convert',
+    description: 'Daz Studio shows its dialog; the one click there is up to the user.',
+    route,
+    seed: shapeTransferSeed,
+    tune: seedShape,
+    drive: async (root) => {
+      await transferShape(root, 'waiting')
+      await waitFor(() => document.body.textContent?.includes('Press Convert in Daz Studio'))
+    },
+  },
+  {
+    id: 'shape-transfer-done',
+    title: 'Shape Transfer: done',
+    description: 'Names the new morph and every dial that was reset, with its value.',
+    route,
+    seed: shapeTransferSeed,
+    tune: seedShape,
+    drive: async (root) => {
+      await transferShape(root, 'done')
+      await waitFor(() => document.body.textContent?.includes('Transferred: Lara Croft Body'))
+    },
+  },
+  {
+    id: 'shape-transfer-failed',
+    title: 'Shape Transfer: cancelled',
+    description: 'Nothing was created; the same form is one click away.',
+    route,
+    seed: shapeTransferSeed,
+    tune: seedShape,
+    drive: async (root) => {
+      await transferShape(root, 'failed')
+      await waitFor(() => document.body.textContent?.includes('The shape was not transferred'))
+    },
+  },
   {
     id: 'character-editor',
     title: 'Character editor',

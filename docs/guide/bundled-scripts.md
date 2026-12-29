@@ -67,6 +67,9 @@ them instead of pretending — zero the controlling dial it points at. Morph ass
 on disk are never touched, and removing clothing, brows, lashes and geografts
 stays manual.
 
+With Daz Studio 6 and Daz Premier you don't need this script: the studio can run the
+[whole transfer](./attachments.md#transferring-a-shape-to-genesis-9) for you.
+
 The morph list is editable under **Settings › Daz scripts** — an entry matches any
 dial whose name or label contains it — and saving there rewrites the installed
 script.
