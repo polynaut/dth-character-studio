@@ -190,19 +190,26 @@ function ValuesTable({
   genesis: string
 }) {
   const rows = [
-    ...transfer.morphs.map((m) => ({ label: m.name, source: '–', target: percent(1), factor: 1 })),
+    ...transfer.morphs.map((m) => ({ label: m.name, source: '–', target: percent(1), note: '' })),
     {
       label: 'Proportion Height',
       source: '–',
       target: percent(transfer.proportionHeight),
-      factor: 1,
+      note: '',
     },
-    ...dials.map((d) => ({
-      label: d.label,
-      source: percent(d.source),
-      target: d.target && percent(d.target.value),
-      factor: d.target?.factor ?? 1,
-    })),
+    ...dials.map((d, i) => {
+      const { target } = d
+      const added = target && dials.slice(0, i).some((e) => e.target?.name === target.name)
+      return {
+        label: d.label,
+        source: percent(d.source),
+        // Two dials can go to the same one; the second adds to it.
+        target: target && `${added ? '+ ' : ''}${percent(target.value)}`,
+        note: target
+          ? `${target.label ? ` → ${target.label}` : ''}${target.factor === 1 ? '' : ` × ${target.factor}`}`
+          : '',
+      }
+    }),
   ]
   return (
     <table className="w-full overflow-hidden rounded-lg border text-sm">
@@ -219,12 +226,10 @@ function ValuesTable({
           <tr key={i} className={row.target ? undefined : 'text-muted-foreground'}>
             <th className="px-3 py-1.5 text-left font-normal">
               {row.label}
-              {row.factor !== 1 && (
-                <span className="text-muted-foreground"> × {row.factor}</span>
-              )}
+              <span className="text-muted-foreground">{row.note}</span>
             </th>
-            <td className="px-3 py-1.5 text-right tabular-nums">{row.source}</td>
-            <td className="px-3 py-1.5 text-right tabular-nums">
+            <td className="px-3 py-1.5 text-right whitespace-nowrap tabular-nums">{row.source}</td>
+            <td className="px-3 py-1.5 text-right whitespace-nowrap tabular-nums">
               {row.target ?? 'not transferred'}
             </td>
           </tr>

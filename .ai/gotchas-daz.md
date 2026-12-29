@@ -818,9 +818,24 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
     then the bones match an unposed run exactly.
 - **The same G8.1 dial moves G9 by another amount** (0.5 on the stock figures, DS 6.26):
   Legs Length 8.98 cm vs. 10.73, Torso Length 1.16 vs. 1.63, Shape Shift lengths equal.
-  The chest dials do about half (Up-Down 1.76 vs. 0.80 at most, Cleavage 2.39 vs. 1.52,
-  Voluptuous 2.69 vs. 1.45). Breasts Up-Down is a node-owned pose dial on G9
-  (`body_ctrl_BreastsUp-Down`), and `body_bs_Navel_HD3` stands at 1 by default.
+  Breasts Up-Down is a node-owned pose dial on G9 (`body_ctrl_BreastsUp-Down`), and
+  `body_bs_Navel_HD3` stands at 1 by default.
+  - **To find a counterpart, let Daz convert the dial.** Set ONE G8.1 dial to 1 on the stock
+    figure, run Shape Transfer, subtract the conversion of the untouched figure: that is the
+    dial on the G9 mesh. Fit the G9 morphs to it by least squares. The factor and the cosine
+    (1 = same shape) per dial, base mesh only, 28 female and 8 male dials against 370 morphs:
+    Up-Down 2.0 (0.97), Breasts Size → `body_bs_BreastsLarge` 0.9 (0.96), Cleavage 1.6 (0.95),
+    Voluptuous 1.6 (0.94), Areolae Diameter 0.73 (0.85), Areolae Perk → Areolae Depth 0.93
+    (0.82), Navel Depth 0.82 (0.74), Areolae Depth 0.32 (0.73), Navel Size 0.93 (0.55).
+    Zev0's Breast Control: Areola Depth 0.6 (0.76), Areola Size → Areolae Diameter 0.43 (0.71).
+    Male: Areolae Depth 0.81 (0.73), Areolae Diameter 1.31 (0.52). No nipple dial has a match
+    above 0.7. The table in `apply-shape.ts` is these numbers.
+  - The factors hold on a real body too. On two versions of a shaped G8.1F, applied to G9 and
+    rigging-adjusted: Up-Down 2.0 / 1.9 (cosine only 0.85), Cleavage 1.7 / 1.7, Large 0.88 / 0.89,
+    Voluptuous 1.6 / 1.6.
+  - Up-Down turns the pectoral bones, 10 degrees at 1 on both generations. Past 1 the L/R
+    dials it drives, the bones' XRotate and the corrective morph each clamp on their own, so
+    unclamping the dial alone does nothing. `freeDriven` in `shape-common.dsa` frees them.
 - **`openFile(scene, true)` into an EMPTY scene still names the scene** after that file,
   so a Ctrl+S overwrites it (measured 2026-12-29, DS 6.26). Add any node first and
   `Scene.getFilename()` stays empty.

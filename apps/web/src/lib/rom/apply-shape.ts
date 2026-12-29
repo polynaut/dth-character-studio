@@ -11,58 +11,84 @@ import type { ShapeTransfer } from './shape-transfer.ts'
  * and the script that puts it on one scene (`apply-shape.dsa`).
  */
 
+interface Genesis9Dial {
+  name: string
+  factor: number
+  /** Its label, where that isn't the Genesis 8 one. */
+  label?: string
+}
+
 /** One reset dial of the shape, and the Genesis 9 dial that takes its value. */
 export interface AppliedDial {
   label: string
   /** The value it had on the Genesis 8 / 8.1 figure. */
   source: number
   /** Null when Genesis 9 has no such dial. */
-  target: { name: string; value: number; factor: number } | null
+  target: (Genesis9Dial & { value: number }) | null
+}
+
+const same = (dial: Genesis9Dial): Record<Gender, Genesis9Dial> => ({ female: dial, male: dial })
+
+const AREOLAE_DIAMETER = {
+  name: 'body_bs_NipplesAreolaeDiameterFeminine',
+  label: 'Nipples Areolae Diameter',
+}
+const AREOLAE_DEPTH = {
+  name: 'body_bs_NipplesAreolaeDepthFeminine',
+  label: 'Nipples Areolae Depth',
 }
 
 /**
- * Genesis 8 / 8.1 dial → Genesis 9 dial. The factors are measured on the stock
- * figures (DS 6.26): the same dial moves Genesis 9 further. The chest and navel
- * dials do the opposite, about half as far, but by a different shape, so their
- * value is passed on as it is. "SS …" is the product Shape Shift for Genesis 9.
+ * Genesis 8 / 8.1 dial → Genesis 9 dial. Every factor is measured (DS 6.26): the
+ * lengths on the stock figures, the rest by converting each dial on its own with
+ * Daz's Shape Transfer and fitting the Genesis 9 morphs to the result. A dial that
+ * is missing here has no Genesis 9 morph of a similar shape. "SS …" is the product
+ * Shape Shift for Genesis 9. The method is in `.ai/gotchas-daz.md`.
  */
-const GENESIS_9_DIALS: Record<string, { name: string | Record<Gender, string>; factor?: number }> = {
-  'Thigh Length': { name: 'SS_body_bs_Thigh Length' },
-  'Shin Length': { name: 'SS_body_bs_Shin Length' },
-  'Pelvic Length': { name: 'SS_body_bs_Pelvic Length' },
-  PBMLegsLength: { name: 'body_bs_ProportionLegsLength', factor: 0.83 },
-  PBMTorsoLength: { name: 'body_bs_ProportionTorsoLength', factor: 0.71 },
-  'pCTRLBreastsUp-Down': { name: 'body_ctrl_BreastsUp-Down' },
-  'pCTRLlBreastUp-Down': { name: 'body_ctrl_lBreastUp-Down' },
-  'pCTRLrBreastUp-Down': { name: 'body_ctrl_rBreastUp-Down' },
-  PBMBreastsCleavage: { name: 'body_bs_BreastsCleavage' },
-  FBMVoluptuous: { name: 'body_bs_BodyVoluptuous' },
-  PBMNavelSize: { name: 'body_bs_NavelSize_HD3' },
+const GENESIS_9_DIALS: Record<string, Partial<Record<Gender, Genesis9Dial>>> = {
+  'Thigh Length': same({ name: 'SS_body_bs_Thigh Length', factor: 1 }),
+  'Shin Length': same({ name: 'SS_body_bs_Shin Length', factor: 1 }),
+  'Pelvic Length': same({ name: 'SS_body_bs_Pelvic Length', factor: 1 }),
+  PBMLegsLength: same({ name: 'body_bs_ProportionLegsLength', factor: 0.83 }),
+  PBMTorsoLength: same({ name: 'body_bs_ProportionTorsoLength', factor: 0.71 }),
+  'pCTRLBreastsUp-Down': same({ name: 'body_ctrl_BreastsUp-Down', factor: 2 }),
+  'pCTRLlBreastUp-Down': same({ name: 'body_ctrl_lBreastUp-Down', factor: 2 }),
+  'pCTRLrBreastUp-Down': same({ name: 'body_ctrl_rBreastUp-Down', factor: 2 }),
+  PBMBreastsSize: same({ name: 'body_bs_BreastsLarge', label: 'Breasts Large', factor: 0.9 }),
+  PBMBreastsCleavage: same({ name: 'body_bs_BreastsCleavage', factor: 1.6 }),
+  FBMVoluptuous: same({ name: 'body_bs_BodyVoluptuous', factor: 1.6 }),
+  PBMNavelSize: same({ name: 'body_bs_NavelSize_HD3', factor: 0.93 }),
+  PBMNavelDepth: same({ name: 'body_bs_NavelDepth_HD3', factor: 0.82 }),
   PBMAreolaeDiameter: {
-    name: {
-      female: 'body_bs_NipplesAreolaeDiameterFeminine',
-      male: 'body_bs_NipplesAreolaeDiameterMasculine',
-    },
+    female: { ...AREOLAE_DIAMETER, factor: 0.73 },
+    male: { ...AREOLAE_DIAMETER, name: 'body_bs_NipplesAreolaeDiameterMasculine', factor: 1.31 },
   },
+  PBMAreolaeDepth: {
+    female: { ...AREOLAE_DEPTH, factor: 0.32 },
+    male: { ...AREOLAE_DEPTH, name: 'body_bs_NipplesAreolaeDepthMasculine', factor: 0.81 },
+  },
+  PBMAreolaePerk: { female: { ...AREOLAE_DEPTH, factor: 0.93 } },
+  // The product Breast Control, Genesis 8 Female only.
+  'Areola Size': { female: { ...AREOLAE_DIAMETER, factor: 0.43 } },
+  'Areola Depth': { female: { ...AREOLAE_DEPTH, factor: 0.6 } },
 }
 
 export function appliedDials(
   transfer: Pick<ShapeTransfer, 'resetDials'>,
-  gender: Gender): Array<AppliedDial> {
+  gender: Gender,
+): Array<AppliedDial> {
   return transfer.resetDials.map(({ name, label, value }) => {
-    const dial = Object.hasOwn(GENESIS_9_DIALS, name) ? GENESIS_9_DIALS[name] : null
-    if (!dial) return { label, source: value, target: null }
-    const factor = dial.factor ?? 1
-    return {
-      label,
-      source: value,
-      target: {
-        name: typeof dial.name === 'string' ? dial.name : dial.name[gender],
-        value: value * factor,
-        factor,
-      },
-    }
+    const dial = Object.hasOwn(GENESIS_9_DIALS, name) ? GENESIS_9_DIALS[name][gender] : undefined
+    return { label, source: value, target: dial ? { ...dial, value: value * dial.factor } : null }
   })
+}
+
+/** What to set, one entry per Genesis 9 dial: values for the same one add up. */
+export function dialValues(dials: ReadonlyArray<AppliedDial>): Array<DialValue> {
+  const values = new Map<string, number>()
+  for (const { target } of dials)
+    if (target) values.set(target.name, (values.get(target.name) ?? 0) + target.value)
+  return Array.from(values, ([name, value]) => ({ name, value }))
 }
 
 interface DialValue {

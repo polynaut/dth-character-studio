@@ -38,13 +38,27 @@ function findFigure(rName){
 	return aFound.length == 1 ? aFound[0] : null;
 }
 
+// Switch off the limits of what a dial drives, but only where they cut its value.
+function freeDriven(oProp){
+	for(var i = 0; i < oProp.getNumSlaveControllers(); i++){
+		var oDriven = oProp.getSlaveController(i).getOwner();
+		if(!oDriven || !oDriven.inherits("DzFloatProperty") || !oDriven.isClamped()) continue;
+		var fBefore = oDriven.getValue();
+		oDriven.setIsClamped(false);
+		if(Math.abs(oDriven.getValue() - fBefore) < 1e-6) oDriven.setIsClamped(true);
+		else freeDriven(oDriven);
+	}
+}
+
 // A dial's OWN value; what a controller adds stays on top. Daz clamps a value
 // outside the dial's limits, so those are switched off where they are too tight.
 function setDial(oProp, fValue){
 	var bLocked = oProp.isLocked();
 	if(bLocked) oProp.lock(false);
-	if(oProp.isClamped() && (fValue < oProp.getMin() || fValue > oProp.getMax())) oProp.setIsClamped(false);
+	var bBeyond = fValue < oProp.getMin() || fValue > oProp.getMax();
+	if(bBeyond) oProp.setIsClamped(false);
 	oProp.setValue(fValue);
+	if(bBeyond) freeDriven(oProp);
 	if(bLocked) oProp.lock(true);
 }
 

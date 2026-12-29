@@ -51,7 +51,7 @@ const {
   listAssets,
   runShapeTransfer,
 } = await import('./api')
-const { appliedDials, applyShapeScript } = await import('./apply-shape.ts')
+const { appliedDials, applyShapeScript, dialValues } = await import('./apply-shape.ts')
 const {
   morphNameProblem,
   parseRunResult,
@@ -363,14 +363,34 @@ describe('applying a transfer', () => {
     await expect(done).rejects.toThrow('closed before the shape was on the figure')
   })
 
+  it('adds up dials that go to the same Genesis 9 dial', () => {
+    const resetDials = [
+      { name: 'PBMAreolaeDiameter', label: 'Areolae Diameter', value: 1 },
+      { name: 'Areola Size', label: 'Areola Size', value: 0.5 },
+      { name: 'Nipples Apply', label: 'Nipples Apply', value: 1 },
+    ]
+    expect(dialValues(appliedDials({ resetDials }, 'female'))).toEqual([
+      { name: 'body_bs_NipplesAreolaeDiameterFeminine', value: expect.closeTo(0.945) },
+    ])
+  })
+
   it('picks the dial of the figure’s gender and names what has no counterpart', () => {
     const resetDials = [
       { name: 'PBMAreolaeDiameter', label: 'Areolae Diameter', value: 1 },
+      { name: 'PBMAreolaePerk', label: 'Areolae Perk', value: 1 },
       { name: 'constructor', label: 'Odd', value: 1 },
     ]
     const targets = (gender: 'female' | 'male') =>
       appliedDials({ resetDials }, gender).map((d) => d.target?.name ?? null)
-    expect(targets('female')).toEqual(['body_bs_NipplesAreolaeDiameterFeminine', null])
-    expect(targets('male')).toEqual(['body_bs_NipplesAreolaeDiameterMasculine', null])
+    expect(targets('female')).toEqual([
+      'body_bs_NipplesAreolaeDiameterFeminine',
+      'body_bs_NipplesAreolaeDepthFeminine',
+      null,
+    ])
+    expect(targets('male')).toEqual([
+      'body_bs_NipplesAreolaeDiameterMasculine',
+      null,
+      null,
+    ])
   })
 })

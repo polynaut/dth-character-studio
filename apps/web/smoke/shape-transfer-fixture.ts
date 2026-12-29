@@ -32,6 +32,8 @@ const MORPHS = `${P.dazLib}/data/Daz 3D/Genesis 9/Base/Morphs/DTH Character Stud
 const RESET_DIALS = [
   { name: 'Pelvic Length', label: 'Pelvic Length', value: 1.4 },
   { name: 'PBMLegsLength', label: 'Legs Length', value: 0.5 },
+  { name: 'PBMAreolaeDiameter', label: 'Areolae Diameter', value: 1 },
+  { name: 'Areola Size', label: 'Areola Size', value: 0.7 },
   { name: 'Nipples Tip Adjust', label: 'Nipples Tip Adjust', value: 0.46 },
 ]
 

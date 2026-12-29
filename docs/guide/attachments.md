@@ -108,12 +108,12 @@ entry per morph name.
 3. Daz opens the scene with the shape on it and the rigging adjusted. **The scene is not
    saved**: check the figure, then save it yourself. Do this for each outfit scene.
 
-- **Legs Length** and **Torso Length** move Genesis 9 further than Genesis 8, so they are
-  scaled to match. All other dials keep their value.
+- The same dial moves Genesis 9 by another amount than Genesis 8, so the values are scaled:
+  **Legs Length** × 0.83, **Breasts Up-Down** × 2, and so on. The table names each factor,
+  and the Genesis 9 dial where it is called something else.
 - **Thigh, Shin** and **Pelvic Length** need the product Shape Shift for Genesis 9.
-- The breast dials do less on Genesis 9 than on Genesis 8 at the same value. Turn them up
-  in Daz if the figure needs it.
-- Dials without a Genesis 9 counterpart say **not transferred**.
+- Dials without a similar one on Genesis 9 say **not transferred**, the nipple dials for
+  example. Where areola and navel dials are scaled, the match is a rough one.
 - Shapes the figure already had stay on and add up with the new one. The dialog names them.
 
 ## On disk

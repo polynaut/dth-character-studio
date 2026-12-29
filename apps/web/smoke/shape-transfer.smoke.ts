@@ -84,6 +84,7 @@ test('an earlier transfer is applied to one of the scenes', async ({ page }) => 
   const row = (name: string) => dialog.getByRole('row').filter({ hasText: name })
   await expect(row('Pelvic Length')).toHaveText(/140 %\s*140 %/)
   await expect(row('Legs Length')).toHaveText(/× 0\.83\s*50 %\s*42 %/)
+  await expect(row('Areola Size')).toHaveText(/→ Nipples Areolae Diameter × 0\.43\s*70 %\s*\+ 30 %/)
   await expect(row('Nipples Tip Adjust')).toContainText('not transferred')
 
   await dialog.getByRole('combobox', { name: 'Apply to scene' }).click()

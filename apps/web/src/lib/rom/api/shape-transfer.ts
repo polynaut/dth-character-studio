@@ -8,7 +8,13 @@ import { z } from 'zod'
 
 import { newId } from '@dth/rom'
 import * as storage from '../storage'
-import { appliedDials, applyResultSchema, applyShapeScript, shapeDials } from '../apply-shape.ts'
+import {
+  appliedDials,
+  applyResultSchema,
+  applyShapeScript,
+  dialValues,
+  shapeDials,
+} from '../apply-shape.ts'
 import {
   morphNameProblem,
   parseRunResult,
@@ -254,9 +260,7 @@ export async function applyShape({
         ...run,
         scenePath: input.scenePath.replaceAll('\\', '/'),
         shape: shapeDials(transfer),
-        dials: dials.flatMap(({ target }) =>
-          target ? [{ name: target.name, value: target.value }] : [],
-        ),
+        dials: dialValues(dials),
       }),
     signal,
   })
