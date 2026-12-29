@@ -638,6 +638,10 @@ export const materialScanProjectSchema = z.object({
     abcEnd: 0,
     abcKnown: false,
   }),
+  /** Node values a Dicktator 9 network still needs and no CSV column carries.
+   *  Empty when nothing differs, without a Dicktator network, and on a scan
+   *  stored before this field existed. */
+  dicktator: z.array(repairedRefSchema).default([]),
 })
 
 /** What the `defaults` operation did (or would do) to one project's `$JOB` and
@@ -683,6 +687,8 @@ export const houdiniDefaultsResultSchema = z.object({
    *  own Import-node routine: set the range, force-cook the cache, back to
    *  frame 0). */
   changedRange: z.boolean().default(false),
+  /** The Dicktator node values the run set (dry run: would set). */
+  dicktator: z.array(repairedRefSchema).default([]),
   /** Pre-repair backup (empty for a dry run, and when nothing changed). */
   backupPath: z.string(),
 })

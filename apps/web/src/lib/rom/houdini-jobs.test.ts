@@ -157,7 +157,27 @@ describe('buildHoudiniJob', () => {
       // export_directory + character_name, so the trailing slash is
       // load-bearing (456.py's measured facts).
       exportDirectory: '$JOB/export/',
+      // Dicktator's, so nothing for a female character.
+      genPrefix: '',
+      genFromAnimationFrame: false,
+      exportGenPoseAnimation: false,
     })
+  })
+
+  it('prefill: a Dicktator character gets the node values the CSV cannot carry', () => {
+    const dicktator = (presetAssets: Array<string>, over: Partial<Character> = {}) => {
+      const male = kira({ gender: 'male', ...over })
+      male.sections.GEN = { ...male.sections.GEN, enabled: true, mode: 'preset', presetAssets }
+      const { genPrefix, genFromAnimationFrame, exportGenPoseAnimation } = buildHoudiniPrefill(
+        male,
+        { hipRefPrefix: '' },
+      )
+      return [genPrefix, genFromAnimationFrame, exportGenPoseAnimation]
+    }
+    expect(dicktator([])).toEqual(['dk9', true, true])
+    // The first two are node-wide and would reach Golden Palace's poses.
+    expect(dicktator(['Dicktator', 'Golden Palace'])).toEqual(['', false, true])
+    expect(dicktator([], { genesis: 'G8.1' })).toEqual(['', false, false])
   })
 
   it('prefill: an empty prefix (absolute style) uses the folders verbatim', () => {

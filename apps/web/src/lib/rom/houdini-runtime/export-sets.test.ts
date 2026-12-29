@@ -89,6 +89,7 @@ function scan(nodes: ReadonlyArray<FakeNode>): {
       // readers are the subjects.
       pyFunction(mu, '_norm_path'),
       pyFunction(mu, '_import_nodes_in'),
+      pyFunction(mu, '_upstream_node'),
       pyFunction(mu, '_upstream_import_node'),
       pyFunction(mu, '_import_parm_text'),
       pyFunction(mu, '_own_import_node'),

@@ -123,7 +123,13 @@ function update(network: {
   const driverPath = join(dir, 'drive.py')
   writeFileSync(
     rulePath,
-    ['upstream_node', 'has_reference_skeleton', 'update_reference_skeleton', 'enable_dicktator_pose_animation']
+    [
+      'upstream_node',
+      'has_reference_skeleton',
+      'update_reference_skeleton',
+      'is_dicktator_network',
+      'enable_dicktator_pose_animation',
+    ]
       .map((name) => pyFunction(source, name))
       .join('\n\n'),
     'utf8',
@@ -175,6 +181,14 @@ maybe('the Dicktator pose animation is exported without ticking it by hand', () 
 
   it('ticks it on a Dicktator network, and hands the parm back to untick', () => {
     expect(update({ parms: dicktator })).toMatchObject({ ticked: true, toggle: 'on' })
+  })
+
+  it('knows a network by its poses: a studio CSV leaves the prefix on `gen`', () => {
+    expect(
+      update({
+        parms: { pose_asset_gen_global_prefix: 'gen', pose_asset_gen_name1_0: 'ShaftRootBendUp' },
+      }),
+    ).toMatchObject({ ticked: true, toggle: 'on' })
   })
 
   it('leaves it to the user on any other network', () => {

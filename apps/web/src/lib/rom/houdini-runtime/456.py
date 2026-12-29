@@ -608,21 +608,39 @@ def update_reference_skeleton(node):
         )
 
 
+def is_dicktator_network(pose_asset):
+    """Does this PoseAsset node carry Dicktator 9?
+
+    By the pose names its CSV loads, or by the `dk9` prefix of DTH's own
+    presets. The prefix alone is not enough: no CSV column carries it, so a
+    network filled from the studio's CSV keeps the node's default `gen`
+    (measured 2026-12-29 on a fresh node). Kept in step with
+    `_is_dicktator_network` in material_utils.py.
+    """
+    prefix = pose_asset.parm("pose_asset_gen_global_prefix")
+    if prefix is not None and prefix.evalAsString().strip().lower() == "dk9":
+        return True
+    for parm in pose_asset.parms():
+        if parm.name().startswith("pose_asset_gen_name"):
+            if parm.evalAsString().strip() == "ShaftRootBendUp":
+                return True
+    return False
+
+
 def enable_dicktator_pose_animation(node):
     """Tick "Export GEN Pose Asset Animation" when this network carries
     Dicktator 9. Returns the parm it ticked, for the caller to untick again, or
     None when there was nothing to do.
 
     Unreal builds the pose asset behind the Dicktator controls from that
-    animation, and the option is off by default. A Dicktator network is known by
-    the prefix its CSV sets on the GEN poses (`dk9`).
+    animation, and the option is off by default. New and repaired projects have
+    it saved (`_dicktator_changes` in material_utils.py); this covers the rest.
     """
     pose_asset = upstream_node(node, "daztohueposeasset")
     toggle = node.parm("export_gen_pose_asset_animation")
     if pose_asset is None or toggle is None:
         return None
-    prefix = pose_asset.parm("pose_asset_gen_global_prefix")
-    if prefix is None or prefix.evalAsString().strip().lower() != "dk9":
+    if not is_dicktator_network(pose_asset):
         return None
     if toggle.evalAsString() == "on":
         return None

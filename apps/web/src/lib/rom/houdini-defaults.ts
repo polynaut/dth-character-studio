@@ -107,9 +107,37 @@ export function formatFrameRange(start: number, end: number): string {
   return `${formatFrame(start)} – ${formatFrame(end)}`
 }
 
+/** One node value the scan found on a Dicktator network, and what it should be. */
+export interface DicktatorChange {
+  /** `<node path> <parm name>`. */
+  label: string
+  from: string
+  to: string
+}
+
+/** The parameters' names as Houdini shows them. */
+const DICKTATOR_PARMS: Record<string, string> = {
+  pose_asset_gen_global_prefix: 'GEN Morph Prefix',
+  pose_asset_gen_calculate_from: 'GEN Calculate From',
+  export_gen_pose_asset_animation: 'Export GEN Pose Asset Animation',
+}
+
+/** The Dicktator values on screen: `GEN Calculate From: Rest Pose`, each once —
+ *  a project with several networks usually needs the same on all of them. */
+export function formatDicktator(
+  changes: ReadonlyArray<DicktatorChange>,
+  side: 'from' | 'to',
+): string {
+  const lines = changes.map((change) => {
+    const parm = change.label.split(' ').pop() ?? ''
+    return `${DICKTATOR_PARMS[parm] ?? parm}: ${change[side]}`
+  })
+  return [...new Set(lines)].join(', ')
+}
+
 /** A per-project setting the studio can check, and sometimes repair. */
 export interface DefaultsRow {
-  key: 'job' | 'fps' | 'range' | 'csv'
+  key: 'job' | 'fps' | 'range' | 'dicktator' | 'csv'
   label: string
   /** What the scene carries today ('' when the scan could not read it). */
   current: string
@@ -169,6 +197,8 @@ export function defaultsRowsFor(
      *  stored before the field existed, which reads `unknown`, never
      *  `differs`. */
     timeline?: ScannedTimeline
+    /** Dicktator node values that still differ. Empty or absent = no row. */
+    dicktator?: ReadonlyArray<DicktatorChange>
     prefill?: { fillable: ReadonlyArray<string>; missing: ReadonlyArray<string> }
   },
   charFolder: string,
@@ -240,6 +270,22 @@ export function defaultsRowsFor(
       reason: timeline.abcKnown
         ? ''
         : 'Run the Daz export first — the range is read off the exported Alembic file.',
+    })
+  }
+  // Only when something differs: most projects have no Dicktator network, and a
+  // scan cannot tell "all set" from "none here".
+  const dicktator = scanned.dicktator ?? []
+  if (dicktator.length > 0) {
+    rows.push({
+      key: 'dicktator',
+      label: 'Dicktator 9 settings',
+      current: formatDicktator(dicktator, 'from'),
+      expected: formatDicktator(dicktator, 'to'),
+      status: 'differs',
+      verdict: 'differs',
+      matches: false,
+      actionable: true,
+      reason: '',
     })
   }
   // The PoseAsset CSV path — reported only once the scan has an opinion about
@@ -380,8 +426,8 @@ export function planRepath(
 }
 
 /**
- * The projects a repair would actually write — those whose `$JOB`, FPS or
- * playbar range differs.
+ * The projects a repair would actually write — those whose `$JOB`, FPS,
+ * playbar range or Dicktator node values differ.
  *
  * A project the scan could not read, or that reported no `$JOB`/no FPS/no
  * readable range at all, is never queued for THAT value: it is UNKNOWN, not
@@ -398,6 +444,7 @@ export function projectsNeedingRepair(
     job: string
     fps?: number
     timeline?: ScannedTimeline
+    dicktator?: ReadonlyArray<DicktatorChange>
   }>,
   charFolder: string,
 ): Array<string> {
@@ -407,7 +454,7 @@ export function projectsNeedingRepair(
       const staleJob = p.job.trim() !== '' && !sameFolder(p.job, charFolder)
       const staleFps = p.fps !== undefined && p.fps > 0 && !sameFps(p.fps)
       const staleRange = timelineRangeDiffers(p.timeline)
-      return staleJob || staleFps || staleRange
+      return staleJob || staleFps || staleRange || (p.dicktator ?? []).length > 0
     })
     .map((project) => project.hipPath)
 }

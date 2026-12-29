@@ -135,7 +135,14 @@
         "abcStart": 0.0,
         "abcEnd": 981.0,
         "abcKnown": true
-      }
+      },
+      "dicktator": [
+        {
+          "label": "/obj/DazToHue/DazToHuePoseAsset pose_asset_gen_calculate_from",
+          "from": "Rest Pose",
+          "to": "Animation Frame"
+        }
+      ]
     },
     {
       "hipPath": "D:/chars/Gone/houdini/Gone.hiplc",
@@ -167,7 +174,8 @@
         "abcStart": 0.0,
         "abcEnd": 0.0,
         "abcKnown": false
-      }
+      },
+      "dicktator": []
     }
   ],
   "targets": [
@@ -242,6 +250,13 @@
       "start": 0.0,
       "end": 981.0,
       "changedRange": true,
+      "dicktator": [
+        {
+          "label": "/obj/DazToHue/DazToHuePoseAsset pose_asset_gen_calculate_from",
+          "from": "Rest Pose",
+          "to": "Animation Frame"
+        }
+      ],
       "backupPath": "D:/chars/Ita/houdini/backup/Ita_dthbak.hiplc"
     },
     {
@@ -260,6 +275,7 @@
       "start": 0.0,
       "end": 981.0,
       "changedRange": false,
+      "dicktator": [],
       "backupPath": ""
     },
     {
@@ -278,6 +294,7 @@
       "start": 1.0,
       "end": 240.0,
       "changedRange": false,
+      "dicktator": [],
       "backupPath": "D:/chars/Ita/houdini/backup/Ita_Dance_dthbak.hiplc"
     }
   ],

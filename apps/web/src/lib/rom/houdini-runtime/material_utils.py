@@ -1036,6 +1036,76 @@ def _timeline_info():
     return info
 
 
+# --- Dicktator 9 -------------------------------------------------------------
+#
+# Three node values DazToHue needs for Dicktator that the PoseAsset CSV cannot
+# carry. The first two are the only node-wide GEN values in which DTH's four DK9
+# presets differ from its other presets (measured 2026-12-29, DTH 2.5.2); the
+# third sits on the export node, and Unreal builds the pose asset behind the
+# Dicktator controls from what it writes.
+
+#: One pose only Dicktator's block has, and one only Golden Palace's has.
+DICKTATOR_POSE = "ShaftRootBendUp"
+GOLDEN_PALACE_POSE = "MajoraPinch01"
+
+
+def _gen_pose_names(pose_asset):
+    """Every GEN pose name on a PoseAsset node."""
+    return set(
+        parm.evalAsString().strip()
+        for parm in pose_asset.parms()
+        if parm.name().startswith("pose_asset_gen_name")
+    )
+
+
+def _is_dicktator_network(pose_asset, names):
+    """By its poses, or by the prefix of DTH's own presets. Kept in step with
+    `is_dicktator_network` in 456.py."""
+    prefix = pose_asset.parm("pose_asset_gen_global_prefix")
+    if prefix is not None and prefix.evalAsString().strip().lower() == "dk9":
+        return True
+    return DICKTATOR_POSE in names
+
+
+def _dicktator_changes():
+    """`[(parm, value, {label, from, to})]`: what the open scene's Dicktator
+    networks still need. Empty for a scene without one, and for one whose poses
+    were never loaded (nothing there says what it carries).
+
+    The two node-wide values are left alone when the node carries Golden Palace
+    as well: they apply to every GEN pose, and its groups follow them. A prefix
+    the user typed is theirs, so only the node's default `gen` is replaced.
+    """
+    changes = []
+
+    def want(node, parm, value, before, after):
+        label = node.path() + " " + parm.name()
+        changes.append((parm, value, {"label": label, "from": before, "to": after}))
+
+    for node in hou.node("/").allSubChildren():
+        kind = node.type().name().lower()
+        if "daztohueposeasset" in kind:
+            names = _gen_pose_names(node)
+            if not _is_dicktator_network(node, names) or GOLDEN_PALACE_POSE in names:
+                continue
+            prefix = node.parm("pose_asset_gen_global_prefix")
+            if prefix is not None and prefix.evalAsString().strip() == "gen":
+                want(node, prefix, "dk9", "gen", "dk9")
+            calculate = node.parm("pose_asset_gen_calculate_from")
+            if calculate is not None and int(calculate.eval()) == 0:
+                want(node, calculate, 1, "Rest Pose", "Animation Frame")
+        elif "daztohueexport" in kind and "groom" not in kind:
+            pose_asset = _upstream_node(node, "daztohueposeasset")
+            if pose_asset is None:
+                continue
+            if not _is_dicktator_network(pose_asset, _gen_pose_names(pose_asset)):
+                continue
+            toggle = node.parm("export_gen_pose_asset_animation")
+            if toggle is not None and int(toggle.eval()) == 0:
+                want(node, toggle, 1, "off", "on")
+    return changes
+
+
 def _apply_alembic_timeline():
     """Run the vendor timeline routine on the first Import network that can
     answer: set the playbar to the Alembic's range, force-cook the cache,
@@ -1352,6 +1422,7 @@ def op_scan(request):
                 "abcEnd": 0.0,
                 "abcKnown": False,
             },
+            "dicktator": [],
         }
         try:
             _load(path)
@@ -1367,6 +1438,7 @@ def op_scan(request):
             entry["refs"] = _project_ref_info(export_dir)
             entry["prefill"] = _prefill_scan()
             entry["timeline"] = _timeline_info()
+            entry["dicktator"] = [change for _parm, _value, change in _dicktator_changes()]
         except Exception as exc:
             entry["ok"] = False
             entry["error"] = str(exc).strip() or exc.__class__.__name__
@@ -1984,8 +2056,16 @@ def _import_nodes_in(parent):
     return found
 
 
-def _upstream_import_node(node, limit=256):
-    """THIS node's own DazToHueImport, found by walking its inputs upstream.
+def _upstream_import_node(node):
+    """THIS node's own DazToHueImport (see `_upstream_node`)."""
+    # Same exclusion as everywhere else: `daztohuegroomimport` does NOT contain
+    # `daztohueimport`.
+    return _upstream_node(node, "daztohueimport")
+
+
+def _upstream_node(node, type_part, limit=256):
+    """THIS node's own DazToHueImport (or PoseAsset, by `type_part`), found by
+    walking its inputs upstream.
 
     The character name an export node writes under travels down the WIRE: the
     HDA reads a `character_name` GEOMETRY attribute that the import node put
@@ -2024,9 +2104,7 @@ def _upstream_import_node(node, limit=256):
             if key in seen:
                 continue
             seen.add(key)
-            # Same exclusion as everywhere else: `daztohuegroomimport` does NOT
-            # contain `daztohueimport`.
-            if "daztohueimport" in name:
+            if type_part in name:
                 return src
             queue.append(src)
     return None
@@ -3105,6 +3183,9 @@ def op_defaults(request):
     own routine (`_apply_alembic_timeline` — set the range, force-cook the
     cache, back to frame 0).
 
+    A Dicktator network's node values are the fourth (`_dicktator_changes`):
+    Unreal's Dicktator controls need them, and no CSV column carries them.
+
     They travel together because they are one file open, one backup, one save —
     and each is compared separately, so a project needing only one gets only
     that one written.
@@ -3145,6 +3226,7 @@ def op_defaults(request):
             "start": 0.0,
             "end": 0.0,
             "changedRange": False,
+            "dicktator": [],
             "backupPath": "",
         }
         if not want:
@@ -3202,8 +3284,13 @@ def op_defaults(request):
                 result["changedRange"] = True
                 result["start"] = timeline["abcStart"]
                 result["end"] = timeline["abcEnd"]
+            dicktator = _dicktator_changes()
+            result["dicktator"] = [change for _parm, _value, change in dicktator]
             result["changed"] = (
-                result["changedJob"] or result["changedFps"] or result["changedRange"]
+                result["changedJob"]
+                or result["changedFps"]
+                or result["changedRange"]
+                or bool(dicktator)
             )
             if not result["changed"]:
                 results.append(result)
@@ -3227,6 +3314,8 @@ def op_defaults(request):
                             abs(applied[0] - result["previousStart"]) >= FRAME_EPSILON
                             or abs(applied[1] - result["previousEnd"]) >= FRAME_EPSILON
                         )
+                for parm, value, _change in dicktator:
+                    parm.set(value)
                 hou.hipFile.save(path)
         except Exception as exc:
             result["ok"] = False
@@ -3234,6 +3323,7 @@ def op_defaults(request):
             result["changedJob"] = False
             result["changedFps"] = False
             result["changedRange"] = False
+            result["dicktator"] = []
             result["error"] = str(exc).strip() or exc.__class__.__name__
         results.append(result)
     return {"op": "defaults", "projects": [], "targets": [], "defaults": results, "dryRun": dry_run}

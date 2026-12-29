@@ -184,8 +184,8 @@ preset ROM** do nothing until you set a morph there.
 - **Dicktator's `PenisScale`** changes bone sizes, so Houdini needs a reference skeleton
   for it. DTH Export writes that file, fills in its path and updates the reference skeleton
   before each Houdini export. You only set **Blend Root Bone** to `dk9_root` once, in the
-  PoseAsset node. The pose animation Unreal needs for the Dicktator controls is exported
-  as well, without ticking *Export GEN Pose Asset Animation*.
+  PoseAsset node. New Houdini projects already have the other settings the Dicktator
+  controls need in Unreal; for an older project, use **Repair project settings** in its Utils.
 - Built your own pose asset for the graft? Switch GEN to **Custom**.
 
 </td></tr></table>

@@ -22,6 +22,7 @@ sit in the footer, in the order they have to be run.
 | **Project folder (`$JOB`)** | `$JOB` is saved *inside* each `.hip`, so a project keeps whatever it was created with. It is what reaches the character's **`export/`** folder, so a project carrying another character's `$JOB` aims its finals at that character's tree. | Repair project settings |
 | **Timeline (FPS)** | The ROM is one pose per frame at **30 fps**, the rate the CSV's frame numbers mean; Houdini's default is 24. DazToHue's import node sets this when it *loads* files, so this row is about projects where that never happened. | Repair project settings |
 | **Timeline (range)** | The playbar next to what the project's own Alembic says it should be. A scene left on Houdini's default 1–240 over a longer ROM puts part of it outside the timeline. | Repair project settings |
+| **Dicktator 9 settings** | Only shown when something is off: the node values Dicktator's controls need in Unreal (*Morph Prefix*, *Calculate From*, *Export GEN Pose Asset Animation*). The PoseAsset CSV can't carry them. | Repair project settings |
 | **PoseAsset CSV path** | A read-out: *filled in*, *not filled in*, or *your DazToHue has no such parameter*. | Fill network |
 | **Reference paths** / **Import references** | What is already written down, and whether it resolves. | Make paths portable |
 | **Baker textures** | Material baker layer textures whose file is no longer on disk. When the same file exists in your Daz library (a moved library, a path from another machine), **Make paths portable** repoints it; otherwise putting the file back is a reinstall — and when your DIM manifests list the file, the row names the product (and SKU) to reinstall. | Make paths portable |
@@ -34,7 +35,8 @@ sit in the footer, in the order they have to be run.
 
 ## Repair project settings
 
-Writes `$JOB` (to the character folder) and the timeline. Repointing `$JOB` fixes
+Writes `$JOB` (to the character folder), the timeline and, on a Dicktator 9 network,
+the node values its controls need. Repointing `$JOB` fixes
 what you pick **from now on** — measured with the call Houdini's own file picker
 uses:
 
@@ -45,7 +47,7 @@ uses:
 
 It does **not** rewrite references already stored absolute — that is *Make paths
 portable*. The button is enabled only when the project actually differs, and the
-two values are judged separately, so a project whose `$JOB` is fine and whose
+values are judged separately, so a project whose `$JOB` is fine and whose
 timeline is 24 gets its timeline written and nothing else. A value the scan
 couldn't read is never repaired: it is *unknown*, not wrong.
 

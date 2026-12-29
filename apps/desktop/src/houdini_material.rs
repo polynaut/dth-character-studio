@@ -165,6 +165,12 @@ pub struct MaterialScanProject {
     /// existed is a legitimate old entry, and "unknown" there is never a fault.
     #[serde(default)]
     pub timeline: TimelineInfo,
+    /// Node values a Dicktator 9 network still needs and no CSV column carries
+    /// (`from` = what the scene holds, `to` = what it should). Empty when
+    /// nothing differs, when the project has no Dicktator network, and on a
+    /// scan stored before this field existed.
+    #[serde(default)]
+    pub dicktator: Vec<RepairedRef>,
 }
 
 /// Both sides of the timeline-range check (per project, from the scan pass).
@@ -470,6 +476,9 @@ pub struct HoudiniDefaultsResult {
     /// back to frame 0).
     #[serde(default)]
     pub changed_range: bool,
+    /// The Dicktator node values this run set (or, in a dry run, would set).
+    #[serde(default)]
+    pub dicktator: Vec<RepairedRef>,
     /// Where the pre-repair state was backed up (empty for a dry run, and for
     /// a project that needed no change).
     pub backup_path: String,
