@@ -75,7 +75,10 @@ export const Route = createFileRoute('/settings')({
   validateSearch: (search: Record<string, unknown>): { from?: string; tab?: SettingsTab } => ({
     from: typeof search.from === 'string' ? search.from : undefined,
     tab:
-      search.tab === 'general' || search.tab === 'appdata' || search.tab === 'project'
+      search.tab === 'general' ||
+      search.tab === 'mcp' ||
+      search.tab === 'appdata' ||
+      search.tab === 'project'
         ? search.tab
         : undefined,
   }),
@@ -85,7 +88,7 @@ export const Route = createFileRoute('/settings')({
   component: SettingsPage,
 })
 
-type SettingsTab = 'general' | 'appdata' | 'project'
+type SettingsTab = 'general' | 'mcp' | 'appdata' | 'project'
 
 /**
  * The editable per-project `.dcsp` manifest fields, held on the Project tab as one
@@ -949,7 +952,7 @@ function SettingsPage() {
       />
 
       {/* In a project window the Project tab leads (and opens by default) —
-          matching the tab order; General/App Data are machine-wide. A `tab`
+          matching the tab order; the other tabs are machine-wide. A `tab`
           search param overrides (guarded: `project` without a project window
           falls back to the default). CONTROLLED by the param (not defaultValue),
           the Tools pattern: an uncontrolled Tabs ignores a `?tab=` change once
@@ -970,6 +973,7 @@ function SettingsPage() {
           {project && <TabsTrigger value="project">Project</TabsTrigger>}
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="appdata">App Data</TabsTrigger>
+          <TabsTrigger value="mcp">MCP server</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general" className="space-y-5">
@@ -1484,9 +1488,6 @@ function SettingsPage() {
           {/* Renders its own card, or nothing when no network drives are
               detected — see NetworkDrivesSection. */}
           <NetworkDrivesSection />
-          {/* Writes and applies each change itself — not behind the Save
-              button (see McpSection). */}
-          <McpSection />
         </TabsContent>
 
         {/* App Data — the app's own on-disk state: where it lives and how it's
@@ -1700,6 +1701,12 @@ function SettingsPage() {
             </Section>
           </TabsContent>
         )}
+
+        {/* Writes and applies each change itself — not behind the Save button
+            (see McpSection). */}
+        <TabsContent value="mcp" className="space-y-5">
+          <McpSection />
+        </TabsContent>
       </Tabs>
     </main>
   )
