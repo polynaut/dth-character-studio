@@ -1014,6 +1014,16 @@ Part of the domain reference — `.ai/domain.md` is the index.
   previous one while the run reads as this ROM reaching Unreal), and a ticked
   project with NO ticked export set refuses Start rather than starting a run
   whose Unreal leg silently does not exist.
+- **A re-import refreshes the pose assets too** (bridge v3, `_refresh_pose_assets`).
+  Unreal's Reimport on the mesh replaces its morphs only; a pose asset moves the
+  bones those correctives belong to, so the two went out of step. It is rebuilt IN
+  PLACE (`update_pose_from_animation`), so the anim blueprint keeps its reference,
+  and with a temporary COPY of DazToHue's pose pipeline: the importer's own way
+  saves the skeleton into the plugin's asset. Verified in UE 5.8, 2026-12-29. A
+  pose asset it can't find is a problem beside the landed mesh, not a failure.
+  **Textures follow too** (`_refresh_textures`): measured with a character whose
+  first import had baked black: every later send kept the black skin. Matched by
+  the asset's own source file, because every character has a `T_Skin_Colour_UV0`.
 - **The STUDIO decides where a re-import lands, not the bridge.** MEASURED
   2026-08-13, first real end-to-end run: the bridge's asset-registry lookup
   (`get_tag_value('AssetImportData')`) found nothing and imported a second copy

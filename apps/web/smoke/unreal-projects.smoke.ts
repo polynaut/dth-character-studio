@@ -38,29 +38,33 @@ test('the Utils drawer offers DTH content + the engine-matched plugin builds', a
   page,
 }) => {
   const bridge = 'D:/Unreal Plugins/DazToUnrealBridge'
-  await page.addInitScript(
-    installTauriMock,
-    buildSeed({
-      activeProjectFile: P.dcsp,
-      unrealProjects: [UPROJECT], // seeded with EngineAssociation 5.7
-      unrealPluginFolders: [bridge],
-      unrealPlugins: [
-        {
-          name: 'DazToUnreal',
-          path: `${bridge}/UE_5.7/Plugins/DazToUnreal`,
-          engineVersion: '5.7',
-          sourceFolder: bridge,
-        },
-        // The other build in the multi-build root — must NOT be offered.
-        {
-          name: 'DazToUnreal',
-          path: `${bridge}/UE_5.6/Plugins/DazToUnreal`,
-          engineVersion: '5.6',
-          sourceFolder: bridge,
-        },
-      ],
-    }),
-  )
+  const ue57 = 'C:/Program Files/Epic Games/UE_5.7'
+  const seed = buildSeed({
+    activeProjectFile: P.dcsp,
+    unrealEngineInstalls: [{ version: '5.7', path: ue57 }],
+    unrealProjects: [UPROJECT], // seeded with EngineAssociation 5.7
+    unrealPluginFolders: [bridge],
+    unrealPlugins: [
+      {
+        name: 'DazToUnreal',
+        path: `${bridge}/UE_5.7/Plugins/DazToUnreal`,
+        engineVersion: '5.7',
+        sourceFolder: bridge,
+      },
+      // The other build in the multi-build root — must NOT be offered.
+      {
+        name: 'DazToUnreal',
+        path: `${bridge}/UE_5.6/Plugins/DazToUnreal`,
+        engineVersion: '5.6',
+        sourceFolder: bridge,
+      },
+    ],
+  })
+  // The importer pipeline is added to the engine's own defaults.
+  seed.files[`${ue57}/Engine/Config/BaseEngine.ini`] = `[/Script/InterchangeEngine.InterchangeProjectSettings]
+ContentImportSettings=(PipelineStacks=(("Assets", (Pipelines=("/I/A.A")))))
+`
+  await page.addInitScript(installTauriMock, seed)
   await page.goto('/')
   await expect(page.getByText('DemoGame', { exact: true })).toBeVisible()
 
@@ -75,6 +79,13 @@ test('the Utils drawer offers DTH content + the engine-matched plugin builds', a
   const boxes = dialog.getByRole('checkbox')
   await expect(boxes).toHaveCount(3)
   for (const box of await boxes.all()) await expect(box).toBeChecked()
+
+  // The importer pipeline is a project setting with its own check and button;
+  // once written, the check reads it back and the button goes away.
+  const pipeline = dialog.getByRole('button', { name: 'Install DTH importer pipeline' })
+  await pipeline.click()
+  await expect(page.getByText(/DTH importer pipeline installed/)).toBeVisible()
+  await expect(pipeline).toHaveCount(0)
 
   await dialog.getByRole('button', { name: 'Install', exact: true }).click()
   // Success toast names every install; the drawer closes.

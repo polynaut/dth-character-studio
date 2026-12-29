@@ -1510,3 +1510,18 @@ v110 — the Dicktator block keeps the character's own DK shape (`holdGraftDials
       alembic (gotchas-daz.md); not measured on a graft. Live in Daz 2026-12-28: Remo confirmed the size
       stays constant.
       Regenerated scripts only - no migration.
+v111 — the Dicktator PenisScale frame (offset 53) exports a reference skeleton.
+      It scales bones, which the DTH guide covers by exporting `flaccid.fbx` by
+      hand. The frame now joins `dthRefFrames` and its CSV row names the file,
+      the same path a custom Bone scale pose takes. The node wipes and re-reads
+      its poses from the CSV on every project load (its own warning), so a path
+      picked by hand would not have survived. Live in Daz 2026-12-28 (FBX
+      written, CSV path resolved); NOT yet checked in Houdini.
+      Regenerated scripts only - no migration.
+v112 — the ROM build aligns the Dicktator bones to the shape (`adjustDk9Rigging`):
+      it runs the graft's own 5b/5c "Adjust Rigging" scripts, which the DTH guide
+      has the user double-click. Measured in DS4 2026-12-28 on a copy of Matt with
+      the alignment stripped: no window, under a second each, same 40 bone positions
+      as the user's hand-run in DS6, and a second run moves nothing. On Matt it
+      moves the bones by at most 0.9 mm. Missing or failing script = warning.
+      Regenerated scripts only - no migration.

@@ -14,6 +14,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '@dth/ui'
+import { ImporterPipelineSection } from '#/components/unreal-importer-pipeline.tsx'
 import unrealLogo from '#/assets/unreal-logo.svg'
 import {
   detectUnrealEngines,
@@ -306,6 +307,9 @@ function NoPluginsHint() {
  *   project's engine version. Pre-checked = what the project does NOT have yet
  *   (see {@link preselected}); a checked row always overwrites.
  *
+ * Above that list, {@link ImporterPipelineSection} checks the one project
+ * SETTING DazToHue needs, with its own button: the list only copies files.
+ *
  * The engine version is read from the `.uproject` when the drawer opens (never
  * stored — the user can retarget a project in Unreal at any time). An unknown
  * association (a source build's GUID) lists every build UNCHECKED instead:
@@ -321,7 +325,8 @@ export function UnrealUtilsPanel({
   open: boolean
   uprojectPath: string
   onClose: () => void
-  /** DTH content was (re)installed — the card's probe cache adopts it. */
+  /** Something was installed, so the card re-reads its state. `dthInstalled` =
+   *  DTH content was among it. */
   onInstalled: (dthInstalled: boolean) => void
 }) {
   const displayName = uprojectDisplayName(uprojectPath)
@@ -372,7 +377,7 @@ export function UnrealUtilsPanel({
     try {
       const outcome = await runChecked(uprojectPath, items, checked)
       toastOutcome(displayName, outcome)
-      if (outcome.dthInstalled) onInstalled(true)
+      if (outcome.installed.length > 0) onInstalled(outcome.dthInstalled)
       if (outcome.failed.length === 0) {
         onClose()
       } else {
@@ -440,8 +445,9 @@ export function UnrealUtilsPanel({
         </TabsList>
 
         <TabsContent value="install" className="space-y-4">
-          <p className="flex items-center gap-1 text-sm text-muted-foreground">
-            What this project is missing is ticked for you.
+          <ImporterPipelineSection uprojectPath={uprojectPath} />
+          <h3 className="flex items-center gap-1 text-base font-semibold">
+            Content and plugins
             <InfoPopup label="Install into Unreal project — more information">
               <div className="space-y-2">
                 <p>
@@ -467,7 +473,7 @@ export function UnrealUtilsPanel({
                 </p>
               </div>
             </InfoPopup>
-          </p>
+          </h3>
           {loadState === 'loading' && (
             <p className="text-sm text-muted-foreground">Reading the project…</p>
           )}
@@ -492,11 +498,11 @@ export function UnrealUtilsPanel({
                     this engine. DTH content is engine-independent.
                 </StatusIndicator>
               )}
-              {nothingMissing && (
-                <EmptyState size="sm">
-                  Everything listed is already installed — tick a row to install it again.
-                </EmptyState>
-              )}
+              <p className="text-sm text-muted-foreground">
+                {nothingMissing
+                  ? 'Everything is already installed. Tick an item to install it again.'
+                  : 'The ticked items will be copied into this project.'}
+              </p>
               <InstallChecklist
                 items={items}
                 checked={checked}

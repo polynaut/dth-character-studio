@@ -13,8 +13,12 @@ const unrealProjectState = vi.fn(async (_: { data: { uprojectPath: string } }) =
   engineAssociation: '5.7',
   dthPresent: false,
   installedPlugins: [] as Array<string>,
+  bridgeVersion: 0,
 }))
+const installUnrealBridge = vi.fn(async (_: { data: { uprojectPath: string } }) => 3)
 vi.mock('#/lib/rom/api.ts', () => ({
+  unrealImporterPipelineState: async () => 'installed',
+  installUnrealImporterPipeline: async () => 1,
   setUnrealProjects: (args: { data: { projectId: string; paths: Array<string> } }) =>
     setUnrealProjects(args),
   unrealDthContentPresent: (args: { data: { uprojectPath: string } }) =>
@@ -24,6 +28,7 @@ vi.mock('#/lib/rom/api.ts', () => ({
   detectUnrealEngines: async () => ({ installs: [] }),
   installUnrealDthContent: async () => 0,
   installUnrealPlugin: async () => 0,
+  installUnrealBridge: (args: { data: { uprojectPath: string } }) => installUnrealBridge(args),
   openScene: async () => {},
   revealPath: async () => {},
 }))
@@ -34,6 +39,7 @@ const invalidate = vi.fn()
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ invalidate }) }))
 
 import { UnrealProjectsBar } from './unreal-projects-field'
+import { UNREAL_BRIDGE_VERSION } from '#/lib/rom/unreal-jobs'
 
 import type { ProjectInfo } from '#/lib/rom/api.ts'
 
@@ -137,5 +143,27 @@ describe('UnrealProjectsBar mutations', () => {
     await waitFor(() => expect(unrealProjectState).toHaveBeenCalledTimes(1))
     fireEvent.click(mark)
     await waitFor(() => expect(unrealProjectState).toHaveBeenCalledTimes(2))
+  })
+
+  it('drops the outdated-Runner warning once ONLY the Runner was installed', async () => {
+    const project = (bridgeVersion: number) => ({
+      engineAssociation: '5.7',
+      dthPresent: true,
+      installedPlugins: ['DTHCharacterStudioRunner'],
+      bridgeVersion,
+    })
+    // The card's read, then the drawer's; after the install the card reads again.
+    unrealProjectState
+      .mockResolvedValueOnce(project(UNREAL_BRIDGE_VERSION - 1))
+      .mockResolvedValueOnce(project(UNREAL_BRIDGE_VERSION - 1))
+      .mockResolvedValueOnce(project(UNREAL_BRIDGE_VERSION))
+    render(<UnrealProjectsBar project={projectWith([A])} />)
+
+    fireEvent.click(await screen.findByLabelText(/Needs attention: bridge plugin out of date/))
+    // The stale Runner is the one row that opens ticked.
+    await screen.findByText('Plugins/DTHCharacterStudioRunner')
+    fireEvent.click(screen.getByRole('button', { name: /Install$/ }))
+    await waitFor(() => expect(installUnrealBridge).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.queryByLabelText(/Needs attention/)).toBeNull())
   })
 })

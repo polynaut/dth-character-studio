@@ -834,7 +834,7 @@ export async function abortExporterJobs({ data }: { data: unknown }): Promise<vo
     const scenes = Object.fromEntries(
       Object.entries(stored.scenes).filter(([key]) => !aborted.has(key)),
     )
-    await writeStamps(path, { version: 1, scenes })
+    await writeStamps(path, { ...stored, scenes })
   } catch {
     // stamp rollback is best-effort — the abort itself (the delete) succeeded
   }

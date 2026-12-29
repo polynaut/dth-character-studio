@@ -88,8 +88,10 @@ export const UNREAL_JOB_VERSION = 4
  *   instead of going quiet. No contract change (hence the same
  *   {@link UNREAL_JOB_VERSION}) — and exactly the kind of fix this number
  *   exists for: it has to reach every project already holding v1.
+ * - 3 — a re-import refreshes the set's pose assets and textures too, in place. Reimporting
+ *   the mesh alone left the old bone poses playing with the new correctives.
  */
-export const UNREAL_BRIDGE_VERSION = 2
+export const UNREAL_BRIDGE_VERSION = 3
 
 /**
  * The bridge's own `.uplugin`.

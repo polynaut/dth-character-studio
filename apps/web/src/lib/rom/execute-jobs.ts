@@ -197,6 +197,40 @@ export interface ExecuteStamps {
   version: 1
   /** Keyed by {@link normalizeSceneKey} of the scene path. */
   scenes: Record<string, ExecuteStamp>
+  /** Where each scene's motion history starts, same keys (see
+   *  {@link nextMotionBaselines}). Absent in files older builds wrote. */
+  motionBaselines?: Record<string, MotionBaseline>
+}
+
+/** The start of a scene's motion history: the handoff that first built its ROM
+ *  with this runtime version. */
+export interface MotionBaseline {
+  runtime: number
+  sinceMs: number
+}
+
+/**
+ * The motion baselines after handing off a run that BUILDS the ROM of `scenes`.
+ * A scene last built with another runtime starts its history over, because the
+ * motion gate compares moved-frame counts and a new runtime can move the same
+ * character differently. The same runtime keeps the older start, or every run
+ * would erase the history that catches a frozen export.
+ */
+export function nextMotionBaselines(
+  stored: Record<string, MotionBaseline> | undefined,
+  scenes: ReadonlyArray<string>,
+  linked: ReadonlyArray<string>,
+  runtime: number,
+  nowMs: number,
+): Record<string, MotionBaseline> {
+  const linkedKeys = new Set(linked.map(normalizeSceneKey))
+  const next = Object.fromEntries(
+    Object.entries(stored ?? {}).filter(([key]) => linkedKeys.has(key)),
+  )
+  for (const key of scenes.map(normalizeSceneKey)) {
+    if (next[key]?.runtime !== runtime) next[key] = { runtime, sinceMs: nowMs }
+  }
+  return next
 }
 
 /** The one scene-path normalization (trim, '/'-separators, lowercase) — the same
@@ -1297,7 +1331,17 @@ export function parseExecuteStamps(text: string): ExecuteStamps {
           scenes[key] = { mtimeMs: stamp.mtimeMs, size: stamp.size, signature: stamp.signature }
         }
       }
-      return { version: 1, scenes }
+      const motionBaselines: Record<string, MotionBaseline> = {}
+      for (const [key, baseline] of Object.entries(raw.motionBaselines ?? {})) {
+        if (typeof baseline?.runtime === 'number' && typeof baseline.sinceMs === 'number') {
+          motionBaselines[key] = { runtime: baseline.runtime, sinceMs: baseline.sinceMs }
+        }
+      }
+      return {
+        version: 1,
+        scenes,
+        ...(Object.keys(motionBaselines).length > 0 ? { motionBaselines } : {}),
+      }
     }
   } catch {
     // fall through — treat as empty

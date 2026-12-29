@@ -160,6 +160,14 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   before, the worst measured healthy follower is 61% of its best (Ita Tear
   290/484 vs 477/484) — the 0.5 bar splits the gap, ≥2 collapsed nodes =
   degraded, and a first-ever export has no history and gates nothing.
+  The history starts over when a new RUNTIME builds the scene's ROM
+  (`nextMotionBaselines`, stored per scene in the execute stamps): counts only
+  compare within one ROM behaviour. Measured 2026-12-28 on Matt: v110 stopped the
+  Dicktator graft from drifting in size, its count fell 336 → 83 of 383, and the
+  gate would have failed every later export (the best is a MAX over the log).
+  That count looks exactly like the frozen Golden Palace of the naked scene, so
+  no threshold tells them apart. The `.abc` did: the graft moved on the same
+  frames as the body copy under it.
   Calibration is pinned by unit tests against verbatim measured blocks from
   both incident logs (motion-summary.test.ts).
   **No summary is "unchecked", not a pass** (`motionGateOutcome`): an exporter

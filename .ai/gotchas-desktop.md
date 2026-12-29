@@ -387,7 +387,7 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   first network's `.dth`, and 456.py's `collect_targets` matched both export
   nodes on the first import's `.dth`. Resolve from the NODE — walk its inputs
   upstream to its own `daztohueimport` (`_upstream_import_node` /
-  `upstream_import_node`) — with the parent's sole import as a fallback and ''
+  `upstream_node`) — with the parent's sole import as a fallback and ''
   when a node is unwired in an ambiguous parent: a wrong name ticks the wrong
   row, a missing one only un-ticks a row. **The trap that hid it for four
   versions:** the docstring said "Verified against `3d-workflow_LaraCroft_G81.hiplc`

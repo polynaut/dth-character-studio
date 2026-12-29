@@ -13,7 +13,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @dth/web dev",
-    "dev:desktop": "pnpm --filter @dth/desktop tauri dev",
+    "dev:desktop": "node scripts/fetch-runner.mjs --optional && pnpm --filter @dth/desktop tauri dev",
     "build": "pnpm --filter @dth/web build",
     "build:desktop": "pnpm --filter @dth/desktop tauri build",
     "fetch:runner": "node scripts/fetch-runner.mjs",

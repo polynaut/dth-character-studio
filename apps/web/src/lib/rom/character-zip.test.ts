@@ -174,6 +174,9 @@ describe('meta-file repointers', () => {
         'd:/old projects/demo/kira/daz3d/primary/kira.duf': { mtimeMs: 1, size: 2, signature: 's' },
         'd:/elsewhere/scene.duf': { mtimeMs: 3, size: 4, signature: 't' },
       },
+      motionBaselines: {
+        'd:/old projects/demo/kira/daz3d/primary/kira.duf': { runtime: 110, sinceMs: 5 },
+      },
     })
     const fixed = repointExecuteStampsText(text, FROM, TO)
     expect(fixed).not.toBeNull()
@@ -181,6 +184,9 @@ describe('meta-file repointers', () => {
       'x:/projects/fresh/kira (2)/daz3d/primary/kira.duf',
       'd:/elsewhere/scene.duf',
     ])
+    expect(JSON.parse(fixed!).motionBaselines).toEqual({
+      'x:/projects/fresh/kira (2)/daz3d/primary/kira.duf': { runtime: 110, sinceMs: 5 },
+    })
   })
 
   it('repoints the run log’s per-scene paths and the product scans’ scenePath', () => {

@@ -111,6 +111,10 @@ function ApplyDTHWorkflow(options){
 	// by the ROM fails the gate — deliberately: that combination drifts.
 	applyFrameZeroMorphs(oNodeRoot, options.frameZeroMorphs);
 
+	// Dicktator bones follow the body shape (v112): after the frame-0 morphs, which
+	// are part of that shape, and before anything memorizes or keys the figure.
+	if(options.bIncludeDK) adjustDk9Rigging(oNodeDk9);
+
 	// Memorize node transforms before any ROM loading overwrites them
 	memorizeNodeTransforms(oNodeRoot, options.preserveNodeTransforms);
 

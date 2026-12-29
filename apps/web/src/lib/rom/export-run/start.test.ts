@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   fetchSceneDthPaths: vi.fn(),
   fetchUnrealSendPlan: vi.fn(),
   fileExists: vi.fn(),
+  generateCharacterFiles: vi.fn(),
   verifyDazExportsLanded: vi.fn(),
 }))
 vi.mock('#/lib/rom/api.ts', () => api)
@@ -83,6 +84,7 @@ beforeEach(() => {
   api.fileExists.mockResolvedValue(true)
   api.fetchUnrealSendPlan.mockResolvedValue({ sets: ['Lara'], located: { [UE]: { Lara: '/Game/Lara' } } })
   api.verifyDazExportsLanded.mockResolvedValue([])
+  api.generateCharacterFiles.mockResolvedValue({ scriptsError: null })
   api.executeCharacterJobs.mockResolvedValue({ scenes: [A], dazLaunched: true, dazWasRunning: false })
 })
 
@@ -207,6 +209,38 @@ describe('launchExportRun', () => {
     expect(run.begin).toHaveBeenCalledWith(
       expect.objectContaining({ scenes: [A], houdiniProjects: [HIP_A], dazLaunched: true }),
     )
+  })
+
+  it.each(['rom-export', 'rom-only'] as const)(
+    'writes the Daz scripts fresh before the handoff that builds a ROM (%s)',
+    async (mode) => {
+      await launchExportRun(controller(), { ...selection, mode })
+      expect(api.generateCharacterFiles).toHaveBeenCalledWith({
+        data: { projectId: PROJECT, id: 'lara-1' },
+      })
+      expect(api.generateCharacterFiles.mock.invocationCallOrder[0]).toBeLessThan(
+        api.executeCharacterJobs.mock.invocationCallOrder[0],
+      )
+    },
+  )
+
+  it.each(['export-only', 'hair-only', 'houdini-only'] as const)(
+    'leaves the files alone when no ROM is built (%s)',
+    async (mode) => {
+      await launchExportRun(controller(), { ...selection, mode })
+      expect(api.generateCharacterFiles).not.toHaveBeenCalled()
+    },
+  )
+
+  it('starts nothing when the scripts could not be written', async () => {
+    api.generateCharacterFiles.mockResolvedValue({ scriptsError: 'The library is offline' })
+    const run = controller()
+    expect(await launchExportRun(run, selection)).toMatchObject({
+      outcome: 'refused',
+      description: 'The library is offline',
+    })
+    expect(api.executeCharacterJobs).not.toHaveBeenCalled()
+    expect(run.begin).not.toHaveBeenCalled()
   })
 
   it('"Skip Houdini" names no Houdini leg in the handoff', async () => {

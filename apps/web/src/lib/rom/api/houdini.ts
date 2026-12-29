@@ -48,6 +48,7 @@ import houdiniRunnerScript from '../houdini-runtime/456.py?raw'
 // 456.py exactly once (its docstring carries the double-run story).
 import houdiniHeadlessRunner from '../houdini-runtime/headless_export.py?raw'
 import { characterScenesRoot } from './execute'
+import { readStamps, stampsPath } from './execute/primitives.ts'
 import { normalizeRelFolder } from '../library'
 import { DTH_FPS } from '../houdini-defaults.ts'
 import { normalizePathLower } from '#/lib/path.ts'
@@ -1237,6 +1238,7 @@ export async function verifyDazExportsLanded({
     const character = location ? await storage.getCharacter(lib, id, location.definitionAbs) : null
     if (!location || !character) return []
     const scenesRootAbs = characterScenesRoot(character, location, project.dazSubdir ?? 'daz3d')
+    const { motionBaselines } = await readStamps(stampsPath(project, location, id))
     const dead: Array<DeadExportScene> = []
     for (const scene of scenes) {
       if (!scene) continue
@@ -1286,7 +1288,11 @@ export async function verifyDazExportsLanded({
           // leaves an older run's block last in the file, and that block
           // must not be judged as this run's (`newestRunWroteMotionSummary`).
           const logText = logMtime >= sinceMs ? await readTextFile(logPath).catch(() => '') : ''
-          const motion = motionGateOutcome(logText)
+          // Only runs of the same runtime are comparable (`nextMotionBaselines`).
+          const motion = motionGateOutcome(
+            logText,
+            motionBaselines?.[normalizeSceneKey(scene)]?.sinceMs,
+          )
           if (motion.checked) {
             if (motion.verdict.degraded) {
               reason = `the exported meshes barely moved (${motion.verdict.reasons.join('; ')})`

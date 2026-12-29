@@ -249,6 +249,9 @@ export const ART_DIRECTION_CATALOG: Record<
     /** Offset of the last frame that keeps this frame's morphs. The poses after it
      *  build on this shape (DTH's guide copies it onto the fences around them). */
     holdThrough?: number
+    /** The preset scales bones on this frame, so the PoseAsset needs the figure's
+     *  skeleton exported in that state (a reference FBX, like a bone-scale pose). */
+    boneScale?: true
   }>
 > = {
   gp: [
@@ -294,7 +297,7 @@ export const ART_DIRECTION_CATALOG: Record<
     { frame: 48, name: 'PenisContraction', required: false },
     { frame: 50, name: 'AnusOpen', required: true, note: 'no keyframes in the preset ROM' },
     { frame: 51, name: 'AnusContraction', required: true, note: 'no keyframes in the preset ROM' },
-    { frame: 53, name: 'PenisScale', required: false },
+    { frame: 53, name: 'PenisScale', required: false, note: 'reference skeleton exported automatically', boneScale: true },
   ],
 }
 
@@ -868,7 +871,7 @@ export const CHARACTER_SCHEMA_VERSION = 38
  * step — is `.ai/schema-history.md`. Bumping this means adding the entry there,
  * in the same commit.
  */
-export const RUNTIME_VERSION = 110
+export const RUNTIME_VERSION = 112
 
 /**
  * DTH releases at which the generated **PoseAsset CSV** format changed in a
