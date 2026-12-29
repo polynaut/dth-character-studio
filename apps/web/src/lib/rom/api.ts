@@ -340,8 +340,8 @@ export {
   isRefreshNeeded,
   refreshAllAssets,
   resolvePresetFrames,
-  sceneWearables,
 } from './api/generate'
+export { sceneWearables } from './api/scene-wearables'
 export type {
   AssetVersionReport,
   CharacterAssetStatus,

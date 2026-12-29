@@ -14,6 +14,7 @@ import { characterSchema, dazJson, newId } from '@dth/rom'
 import * as storage from '../storage'
 import { normalizeRelFolder } from '../library'
 import { stripTrailingSeparators } from '#/lib/path.ts'
+import { shapeFromScan } from '#/lib/shape-scene.ts'
 import {
   activeDazInstallFolder,
   basename,
@@ -24,6 +25,7 @@ import {
   resolveProject,
 } from './core'
 import { copyTipImage, sceneBase } from './avatars'
+import { sceneWearables } from './scene-wearables'
 
 import type { Character } from '@dth/rom'
 
@@ -181,8 +183,9 @@ export async function copyDazScene({ data }: { data: unknown }): Promise<string>
 
 // --- Assets ---------------------------------------------------------------
 // Reusable Daz scenes ("assets") — bases to build characters on — live inside a
-// project's folder (its `.assets`). There is no global/shared asset library: a
-// project opts into the feature via its manifest's `assetsEnabled` flag.
+// project's folder (its `.assets`). There is no global/shared asset library. The
+// Attachments tab is opt-in via the manifest's `assetsEnabled` flag; shapes (the
+// Assets tab) are always there.
 
 /** The root a project's assets live under (its folder). */
 async function assetsBase(projectId: string): Promise<string> {
@@ -197,9 +200,10 @@ export async function listAssets({ data }: { data: unknown }): Promise<Array<sto
 const createAssetInput = z.object({
   /** The project the asset belongs to (its folder path). */
   projectId: z.string().min(1),
-  /** What this attachment is. A `houdini-project` is a TEMPLATE `.hip` the
-   *  Utils drawer copies setups from; it is always linked (see below). */
-  kind: z.enum(['daz-scene', 'houdini-project']).default('daz-scene'),
+  /** What this asset is. A `houdini-project` is a TEMPLATE `.hip` the Utils
+   *  drawer copies setups from; it is always linked (see below). A `shape` is a
+   *  Genesis 8 / 8.1 scene, checked against the file before anything is copied. */
+  kind: z.enum(['daz-scene', 'houdini-project', 'shape']).default('daz-scene'),
   /** Absolute path to the picked file — a `.duf`, or a `.hip` for a template. */
   scenePath: z.string().min(1),
   /** Display name; defaults to the scene's file name. */
@@ -222,6 +226,12 @@ export async function createAsset({ data }: { data: unknown }): Promise<storage.
   // a project's references is worse than not copying. Enforced at the api, not
   // just hidden in the form, so no caller can produce a broken copy.
   const copy = input.kind === 'houdini-project' ? false : (input.copy ?? true)
+  let shape: storage.ShapeInfo | undefined
+  if (input.kind === 'shape') {
+    const check = shapeFromScan(await sceneWearables({ data: { scenePath: input.scenePath } }))
+    if (!check.ok) throw new Error(check.reason)
+    shape = check.shape
+  }
   const now = new Date().toISOString()
   let scenePath = input.scenePath
   let linked = true
@@ -240,6 +250,7 @@ export async function createAsset({ data }: { data: unknown }): Promise<storage.
   return storage.addAsset(base, {
     id: newId(),
     kind: input.kind,
+    ...(shape && { shape }),
     name,
     scenePath,
     description: input.description?.trim() ?? '',

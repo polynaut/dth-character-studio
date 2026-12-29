@@ -58,7 +58,7 @@ import {
 import { copyTipImage, findTipImage, removeCharacterAvatars, writeAvatarBytes } from './avatars'
 import { carryStoredProductsToMeta, pruneProductScans } from './products'
 import { migrateExportRoot } from './export-root'
-import { sceneWearables } from './generate'
+import { sceneWearables } from './scene-wearables'
 import { seedSceneHair } from '#/lib/groom-detect.ts'
 import { primarySceneDerivation } from '#/lib/scene-compat.ts'
 import { avatarSourceName, parseAvatarName } from '../avatar-names'

@@ -32,6 +32,7 @@ import { ScenePreview } from '#/components/scene-preview.tsx'
 import { BulkDeleteDialog } from '#/components/bulk-delete-dialog.tsx'
 import { AssetsGrid } from '#/components/assets-grid.tsx'
 import { AssetForm } from '#/components/asset-form.tsx'
+import { ShapeForm } from '#/components/shape-form.tsx'
 import {
   FilterSelect,
   SelectCheckbox,
@@ -111,11 +112,13 @@ export const Route = createFileRoute('/projects/$projectId/')({
   component: ProjectCharactersPage,
 })
 
+type ListTab = 'characters' | 'assets' | 'attachments' | 'notes' | 'operations'
+
 function ProjectCharactersPage() {
   const { projectId } = Route.useParams()
   const { project, characters, scanProblems } = Route.useLoaderData()
-  // The reusable Daz-scene "assets" feature is opt-in per project (its manifest).
-  // Off → the project shows characters only (no Assets tab).
+  // ATTACHMENTS (reusable Daz scenes, Houdini templates) are opt-in per project (its
+  // manifest); off → no Attachments tab. The Assets tab (shapes) is always there.
   const assetsEnabled = project.assetsEnabled
   const router = useRouter()
   const [scenePath, setScenePath] = useState('')
@@ -150,14 +153,14 @@ function ProjectCharactersPage() {
   const [sceneScan, setSceneScan] = useState<SceneWearables | null>(null)
   const [createForce, setCreateForce] = useState(false)
   // The create-character form lives in a slide-in side panel now. The panel and the
-  // listing each carry a tab — "characters" (the existing flow) vs "assets" (reusable
-  // Daz scenes scoped to this project). `assetRefresh` reloads the grid after an add.
+  // listing each carry a tab — "characters" (the existing flow) vs "attachments" (reusable
+  // Daz scenes scoped to this project). `assetRefresh` reloads the grids after an add.
   const [panelOpen, setPanelOpen] = useState(false)
   const [panelTab, setPanelTab] = useState<'character' | 'asset'>('character')
-  const [listTab, setListTab] = useState<'characters' | 'assets' | 'notes' | 'operations'>(
-    'characters',
-  )
+  const [listTab, setListTab] = useState<ListTab>('characters')
   const [assetRefresh, setAssetRefresh] = useState(0)
+  // The Assets tab's own panel. `opened` keys the form, so every open starts fresh.
+  const [shapePanel, setShapePanel] = useState({ open: false, scenePath: '', opened: 0 })
   // "Delete original after copying" for an outside-the-project scene — the
   // panel's toggle beside Copy & Create (turns the copy into a move). The old
   // intermediate copy modal is Add-scene-only now; creating never detours.
@@ -274,17 +277,27 @@ function ProjectCharactersPage() {
     setPanelOpen(true)
   }
 
-  // Open the create panel straight on its Asset tab — the Assets grid's "Add".
+  // Open the create panel straight on its Attachment tab — the Attachments grid's "Add".
   function openAssetPanel() {
     setError('')
     setPanelTab('asset')
     setPanelOpen(true)
   }
 
-  // A Daz scene dropped anywhere on the page opens the panel, prefilled.
+  /** Open the Assets tab's "Add shape" panel, on `scenePath` when one was dropped. */
+  function openShapePanel(droppedScene = '') {
+    setShapePanel((p) => ({ open: true, scenePath: droppedScene, opened: p.opened + 1 }))
+  }
+
+  // A Daz scene dropped anywhere on the page opens the panel, prefilled — on the
+  // Assets tab that is the shape panel, everywhere else the create panel.
   function onDropScene(paths: Array<string>) {
     const dropped = paths[0]
     if (!dropped) return
+    if (listTab === 'assets') {
+      openShapePanel(dropped)
+      return
+    }
     applyScene(dropped)
     setPanelTab('character')
     setPanelOpen(true)
@@ -804,12 +817,28 @@ function ProjectCharactersPage() {
                 onCreated={() => {
                   setPanelOpen(false)
                   setAssetRefresh((k) => k + 1)
-                  setListTab('assets')
+                  setListTab('attachments')
                 }}
               />
             </TabsContent>
           )}
         </Tabs>
+      </SidePanel>
+
+      <SidePanel
+        open={shapePanel.open}
+        title="Add shape"
+        onClose={() => setShapePanel((p) => ({ ...p, open: false }))}
+      >
+        <ShapeForm
+          key={shapePanel.opened}
+          projectId={projectId}
+          initialScenePath={shapePanel.scenePath}
+          onCreated={() => {
+            setShapePanel((p) => ({ ...p, open: false }))
+            setAssetRefresh((k) => k + 1)
+          }}
+        />
       </SidePanel>
 
       {/* Linked Unreal projects: a footer bar docked to the bottom of the
@@ -819,12 +848,13 @@ function ProjectCharactersPage() {
       <UnrealProjectsBar project={project} />
 
       <Tabs
-        value={!assetsEnabled && listTab === 'assets' ? 'characters' : listTab}
-        onValueChange={(v) => setListTab(v as 'characters' | 'assets' | 'notes' | 'operations')}
+        value={!assetsEnabled && listTab === 'attachments' ? 'characters' : listTab}
+        onValueChange={(v) => setListTab(v as ListTab)}
       >
         <TabsList className="mb-6">
           <TabsTrigger value="characters">Characters</TabsTrigger>
-          {assetsEnabled && <TabsTrigger value="assets">Attachments</TabsTrigger>}
+          <TabsTrigger value="assets">Assets</TabsTrigger>
+          {assetsEnabled && <TabsTrigger value="attachments">Attachments</TabsTrigger>}
           <TabsTrigger value="notes">Notes</TabsTrigger>
           <TabsTrigger value="operations">Operations</TabsTrigger>
         </TabsList>
@@ -1011,9 +1041,22 @@ function ProjectCharactersPage() {
             </>
           )}
         </TabsContent>
+        <TabsContent value="assets">
+          <AssetsGrid
+            projectId={projectId}
+            shelf="assets"
+            refreshKey={assetRefresh}
+            onAdd={() => openShapePanel()}
+          />
+        </TabsContent>
         {assetsEnabled && (
-          <TabsContent value="assets">
-            <AssetsGrid projectId={projectId} refreshKey={assetRefresh} onAdd={openAssetPanel} />
+          <TabsContent value="attachments">
+            <AssetsGrid
+              projectId={projectId}
+              shelf="attachments"
+              refreshKey={assetRefresh}
+              onAdd={openAssetPanel}
+            />
           </TabsContent>
         )}
       </Tabs>
