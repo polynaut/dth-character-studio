@@ -1020,9 +1020,10 @@ function createExportRunController(
                       ? `Unreal; opening ${name} next to the Unreal editor already running — the import starts once it is up`
                       : outcome === 'target-open'
                         ? // Open and not claiming after the grace period: the
-                          // likeliest cause is a Runner installed after the
+                          // likeliest causes are Play mode (the Runner waits
+                          // for it to end) and a Runner installed after the
                           // editor started (Unreal loads plugins at startup).
-                          `Unreal; ${name} is open but hasn't picked the job up — if the Runner was just installed, restart the editor`
+                          `Unreal; ${name} is open but hasn't picked the job up — stop Play if it is running; if the Runner was just installed, restart the editor`
                         : `Unreal; an editor is running and the studio can't tell which project — if it isn't ${name}, open that project to start the import`
                 publishPipeline(progressRef.current, houdiniRef.current)
               })

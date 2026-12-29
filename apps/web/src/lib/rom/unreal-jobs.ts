@@ -90,8 +90,10 @@ export const UNREAL_JOB_VERSION = 4
  *   exists for: it has to reach every project already holding v1.
  * - 3 — a re-import refreshes the set's pose assets and textures too, in place. Reimporting
  *   the mesh alone left the old bone poses playing with the new correctives.
+ * - 4 — a job waits while the editor is in Play or Simulate. Unreal's asset
+ *   functions fail there, which sent a re-import down the first-import path.
  */
-export const UNREAL_BRIDGE_VERSION = 3
+export const UNREAL_BRIDGE_VERSION = 4
 
 /**
  * The bridge's own `.uplugin`.

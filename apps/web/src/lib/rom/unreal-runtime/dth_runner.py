@@ -60,6 +60,7 @@ POLL_SECONDS = 1.0
 
 _elapsed = 0.0
 _busy = False
+_play_logged = False
 _tick_handle = None
 
 
@@ -80,6 +81,31 @@ def _write_result(payload):
             json.dump(payload, handle, indent=2)
     except Exception:
         unreal.log_error("DTH Runner: could not write its result file\n" + traceback.format_exc())
+
+
+def _held_by_play():
+    """True while a job is waiting for the user to stop Play or Simulate.
+
+    MEASURED 2026-12-29 (UE 5.8): Unreal's asset functions refuse to work during
+    play, and refuse quietly. `does_asset_exist` answers False, so a character
+    the project holds looked absent, the first-import path ran over it and
+    crashed inside DazToHue. The job stays unclaimed and starts once play stops:
+    ending the user's session is not ours to do.
+    """
+    global _play_logged
+    if not os.path.isfile(_path(JOB_FILE)):
+        return False
+    try:
+        playing = bool(
+            unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor()
+        )
+    except Exception:
+        # No answer (the subsystem is not up yet) must not hold a job forever.
+        playing = False
+    if playing and not _play_logged:
+        unreal.log_warning("DTH Runner: an import is waiting. Stop Play to start it.")
+    _play_logged = playing
+    return playing
 
 
 def _claim():
@@ -654,6 +680,8 @@ def _tick(delta_seconds):
         return
     _elapsed = 0.0
     try:
+        if _held_by_play():
+            return
         job = _claim()
         if job is None:
             return
