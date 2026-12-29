@@ -112,11 +112,16 @@ if(aEntries.length == 0){
 	return;
 }
 
-var sName = String(oFigure.getName());
-if(sName.indexOf("Genesis8") != 0){
-	// Not refused - a renamed figure is common - but said out loud, because
-	// running this on a G9 would zero dials the transfer needs.
-	print("Prepare_For_Transfer: note - the selected figure's internal name is '" + sName + "', not Genesis8*. Proceeding anyway.");
+// The internal name survives relabelling. Refused, not warned: on a G9 this
+// would zero the very dials the transfer needs, and a selected garment is a
+// DzSkeleton too.
+if(String(oFigure.getName()).indexOf("Genesis8") != 0){
+	MessageBox.warning(
+		"'" + oFigure.getLabel() + "' is not a Genesis 8/8.1 figure (internal name: " + oFigure.getName() + ").\n\n" +
+		"Select the G8/G8.1 figure you are transferring FROM, then run this script again.\n\n" +
+		"Nothing was changed.",
+		"Prepare for transfer", "&OK");
+	return;
 }
 
 print("=== Prepare for transfer: zeroing G9-overlapping morphs on '" + oFigure.getLabel() + "' ===");

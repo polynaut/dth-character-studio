@@ -60,7 +60,8 @@ clean run.
 Transferring a G8/G8.1 character to G9 starts with removing the morphs that also
 exist on G9 — Areolae, Nipples, Navel, the Breasts dials, Voluptuous and the
 length morphs — or they apply twice on the other side. **`Prepare_For_Transfer`**
-zeroes them in one run: select the figure (any bone is fine) and run it. Dials a
+zeroes them in one run: select the figure (any bone is fine) and run it. Anything
+other than a G8/G8.1 figure is refused and left untouched. Dials a
 character's master dial still drives can't be removed there, so the summary names
 them instead of pretending — zero the controlling dial it points at. Morph assets
 on disk are never touched, and removing clothing, brows, lashes and geografts
