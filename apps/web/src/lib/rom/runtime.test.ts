@@ -35,6 +35,7 @@ const RUNTIME_FILES = [
   'Scan_Frames.dsa',
   'Fix_Graft_Shell_Surfaces.dsa',
   'Kill_Animation.dsa',
+  'Prepare_For_Transfer.dsa',
 ]
 
 // The visible scripts' Content Library artwork, installed beside them. Hashed as
@@ -50,12 +51,14 @@ const RUNTIME_ASSETS = [
   'Fix_Graft_Shell_Surfaces.tip.png',
   'Kill_Animation.png',
   'Kill_Animation.tip.png',
+  'Prepare_For_Transfer.png',
+  'Prepare_For_Transfer.tip.png',
 ]
 
 // Bump this together with RUNTIME_VERSION whenever a runtime file legitimately
 // changes (this run prints the new value in the failure message).
 const EXPECTED_RUNTIME_HASH =
-  '07cdd1b6f12f8ebf1843e1d956ac9c0a021c4241772a66b5af06ed95f075a081'
+  '18086dcc4393d106f3ed104607d148552b2625c5682594ed0d46a976a45c751e'
 
 function runtimeHash(): string {
   const dir = join(dirname(fileURLToPath(import.meta.url)), 'runtime')
