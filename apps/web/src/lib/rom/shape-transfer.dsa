@@ -1,0 +1,261 @@
+// DAZ Studio version 6.0.0+ filetype DAZ Script
+// DTH Character Studio - one Shape Transfer run (Genesis 8 / 8.1 -> Genesis 9).
+// Written per run by the studio (lib/rom/shape-transfer.ts), which starts Daz
+// Studio with it. It prepares a scene, opens Daz's own Shape Transfer dialog,
+// waits for the user to press Convert, saves the new morphs and reports through
+// the result file. It never saves a scene.
+(function(){
+
+var oJob = __DTH_SHAPE_TRANSFER_JOB__;
+
+var oResult = { runId: oJob.runId, stage: "preparing", error: "", cancelled: false, morphs: [],
+	resetDials: [], drivenDials: [], poseDials: [], posed: false, proportionHeight: 0 };
+
+function report(sStage){
+	oResult.stage = sStage;
+	var oFile = new DzFile(oJob.resultPath);
+	if(!oFile.open(DzFile.WriteOnly)) return;
+	// DzFile.write encodes in the system code page: keep the text ASCII.
+	oFile.write(JSON.stringify(oResult).replace(/[^\x00-\x7f]/g, function(sChar){
+		return "\\u" + ("000" + sChar.charCodeAt(0).toString(16)).slice(-4);
+	}));
+	oFile.close();
+}
+
+function normalize(s){
+	return String(s || "").toLowerCase().replace(/[\s_\-]/g, "");
+}
+
+// The same rule as Prepare_For_Transfer.dsa and transfer-morphs.ts: an entry
+// matches a dial whose name or label CONTAINS it.
+var aEntries = [];
+for(var e = 0; e < oJob.resetMorphs.length; e++){
+	var sEntry = normalize(oJob.resetMorphs[e]);
+	if(sEntry) aEntries.push(sEntry);
+}
+function isResetDial(oProp, oMod){
+	var aCandidates = [normalize(oProp.getLabel()), normalize(oProp.getName()), oMod ? normalize(oMod.getName()) : ""];
+	for(var i = 0; i < aCandidates.length; i++)
+		for(var j = 0; j < aEntries.length; j++)
+			if(aCandidates[i].indexOf(aEntries[j]) != -1) return true;
+	return false;
+}
+
+// Morph modifiers on the object, and the float dials the node itself owns.
+function forEachDial(oNode, fnVisit){
+	var oObj = oNode.getObject();
+	for(var i = 0; i < oObj.getNumModifiers(); i++){
+		var oMod = oObj.getModifier(i);
+		if(oMod.inherits("DzMorph")) fnVisit(oMod.getValueControl(), oMod);
+	}
+	for(var j = 0; j < oNode.getNumProperties(); j++){
+		var oProp = oNode.getProperty(j);
+		if(!oProp.inherits("DzFloatProperty")) continue;
+		var sPath = String(oProp.getPath());
+		if(sPath.indexOf("/Pose Controls") == 0 || sPath.indexOf("/Actor") == 0 || sPath.indexOf("/Shapes") == 0) fnVisit(oProp, null);
+	}
+}
+
+// A figure is a skeleton that follows nothing: a genital graft is a skeleton
+// named "Genesis8..." too, but it follows the character.
+function findFigure(rName){
+	var aFound = [];
+	for(var i = 0; i < Scene.getNumSkeletons(); i++){
+		var oSkeleton = Scene.getSkeleton(i);
+		if(!oSkeleton.getFollowTarget() && rName.test(String(oSkeleton.getName()))) aFound.push(oSkeleton);
+	}
+	return aFound.length == 1 ? aFound[0] : null;
+}
+
+function setZero(oProp){
+	var bLocked = oProp.isLocked();
+	if(bLocked) oProp.lock(false);
+	oProp.setValue(0);
+	if(bLocked) oProp.lock(true);
+}
+
+// Zero the reset dials. Only a dial's OWN value is recorded and cleared: what a
+// controller adds on top disappears with that controller, or stays in the shape.
+function resetDials(oFigure){
+	var aDials = [];
+	forEachDial(oFigure, function(oProp, oMod){
+		if(!isResetDial(oProp, oMod) || Math.abs(oProp.getValue()) < 1e-6) return;
+		aDials.push({ prop: oProp, name: String(oMod ? oMod.getName() : oProp.getName()), own: oProp.getRawValue() });
+	});
+	for(var i = 0; i < aDials.length; i++){
+		if(Math.abs(aDials[i].own) < 1e-6) continue;
+		oResult.resetDials.push({ name: aDials[i].name, label: String(aDials[i].prop.getLabel()), value: aDials[i].own });
+		setZero(aDials[i].prop);
+	}
+	for(var j = 0; j < aDials.length; j++)
+		if(Math.abs(aDials[j].prop.getValue()) > 1e-6) oResult.drivenDials.push(String(aDials[j].prop.getLabel()));
+}
+
+// The utility converts the figure as it stands: a bent arm ends up in the body
+// morph, a smile in the head morph. Scales stay, they are part of the shape.
+function zeroPose(oFigure){
+	forEachDial(oFigure, function(oProp){
+		if(String(oProp.getPath()).indexOf("/Pose Controls") != 0 || Math.abs(oProp.getRawValue()) < 1e-6) return;
+		oResult.poseDials.push(String(oProp.getLabel()));
+		setZero(oProp);
+	});
+	var aNodes = [oFigure].concat(oFigure.getAllBones());
+	for(var i = 0; i < aNodes.length; i++){
+		var oNode = aNodes[i];
+		var aTransforms = [oNode.getXRotControl(), oNode.getYRotControl(), oNode.getZRotControl(),
+			oNode.getXPosControl(), oNode.getYPosControl(), oNode.getZPosControl()];
+		for(var j = 0; j < aTransforms.length; j++){
+			if(Math.abs(aTransforms[j].getRawValue()) < 1e-6) continue;
+			oResult.posed = true;
+			setZero(aTransforms[j]);
+		}
+	}
+}
+
+// Everything that is not the figure itself. A geograft adds points to the mesh
+// the utility exports, and the conversion then fails.
+function stripFigure(oFigure){
+	var bRemoved = true;
+	while(bRemoved){
+		bRemoved = false;
+		var aNodes = Scene.getNodeList();
+		for(var i = 0; i < aNodes.length; i++){
+			var oNode = aNodes[i];
+			if(oNode == oFigure) continue;
+			if(oNode.inherits("DzBone") && oNode.getSkeleton() == oFigure) continue;
+			if(oNode.inherits("DzBone") && oNode.getSkeleton()) oNode = oNode.getSkeleton();
+			// Removing a node can take others along: start over on a fresh list.
+			if(Scene.removeNode(oNode)){ bRemoved = true; break; }
+		}
+	}
+}
+
+var KINDS = ["Body", "Head"];
+
+function morphFile(sName){
+	return oJob.libraryDir + "/data/Daz 3D/Genesis 9/Base/Morphs/" + oJob.vendor + "/" + oJob.product + "/" + sName + ".dsf";
+}
+
+function saveMorph(oFigure, sName){
+	var oIo = App.getAssetIOMgr();
+	var oFilter = oIo.getAssetFilter(oIo.findAssetFilterIndex("DzMorphSupportAssetFilter"));
+	var oSettings = new DzFileIOSettings();
+	oFilter.getDefaultOptions(oSettings);
+	oSettings.setStringValue("RootLabel", oFigure.getLabel());
+	oSettings.setStringValue("BaseDataPath", oJob.libraryDir);
+	oSettings.setStringValue("VendorName", oJob.vendor);
+	oSettings.setStringValue("ProductName", oJob.product);
+	var oNodes = oSettings.getSettingsValue("NodeNames") || oSettings.setSettingsValue("NodeNames");
+	oNodes.setSettingsValue("Genesis9").setStringValue("0", sName);
+	oSettings.setBoolValue("CompressOutput", false);
+	oSettings.setBoolValue("RunSilent", true);
+	oIo.doSaveWithOptions(oFilter, oSettings, false, "", oJob.libraryDir, "");
+	return new DzFileInfo(morphFile(sName)).exists();
+}
+
+// A morph of the same name from an earlier transfer would load with the new
+// Genesis 9. It steps aside for the run and comes back unless a new one is saved.
+function moveFile(sFrom, sTo){
+	if(!new DzFileInfo(sFrom).exists()) return;
+	new DzFile(sTo).remove();
+	new DzDir(oJob.libraryDir).move(sFrom, sTo);
+}
+function setOldMorphsAside(){
+	for(var i = 0; i < KINDS.length; i++){
+		var sFile = morphFile(oJob.morphName + " " + KINDS[i]);
+		moveFile(sFile, sFile + ".dthprev");
+	}
+}
+function settleOldMorphs(bSucceeded){
+	for(var i = 0; i < KINDS.length; i++){
+		var sFile = morphFile(oJob.morphName + " " + KINDS[i]);
+		if(bSucceeded && new DzFileInfo(sFile).exists()) new DzFile(sFile + ".dthprev").remove();
+		else moveFile(sFile + ".dthprev", sFile);
+	}
+}
+
+function run(){
+	var oAction = MainWindow.getActionMgr().findAction("DzShapeTransferAction");
+	if(!oAction) return "Daz Studio has no Shape Transfer utility. It comes with Daz Premier.";
+	var oContent = App.getContentMgr();
+	var sGenesis9 = oContent.findFile("People/Genesis 9/Genesis 9.duf", DzContentMgr.AllDirsAndCloud);
+	if(!sGenesis9) return "The Genesis 9 base figure was not found in your Daz libraries.";
+
+	// Merged into an EMPTY scene, a file still gives the scene its name, and a
+	// reflexive Ctrl+S would overwrite the shape with the stripped figure. This
+	// placeholder keeps the scene non-empty; stripFigure removes it.
+	Scene.addNode(new DzNode());
+	if(!oContent.openFile(oJob.scenePath, true)) return "Daz Studio could not open the shape scene.";
+	var oShape = findFigure(/^Genesis8(_1)?(Female|Male)$/);
+	if(!oShape) return "The shape scene does not hold exactly one Genesis 8 or 8.1 character.";
+	resetDials(oShape);
+	zeroPose(oShape);
+	stripFigure(oShape);
+	// The dialog names the morphs after the figure, and proposes the figure's
+	// resolution: at High it converts at a subdivision Genesis 9 can't take.
+	oShape.setLabel(oJob.morphName);
+	oShape.getObject().getCurrentShape().findProperty("lodlevel").setValue(0);
+
+	// After the shape: the utility takes the first figure in the scene as its source.
+	if(!oContent.openFile(sGenesis9, true)) return "Daz Studio could not load Genesis 9.";
+	var oTarget = findFigure(/^Genesis9$/);
+	if(!oTarget) return "Genesis 9 did not load.";
+
+	var oObj = oTarget.getObject(), oBefore = {};
+	for(var i = 0; i < oObj.getNumModifiers(); i++) oBefore[String(oObj.getModifier(i).getName())] = true;
+
+	Scene.selectAllNodes(false);
+	oShape.select(true);
+	oTarget.select(true);
+	// Presets the dialog's checkboxes: 2 = head morph, 4 = body morph.
+	var oSettings = new DzAppSettings("Shape Transfer");
+	var iFlags = oSettings.getIntValue("last_job_flags", 4);
+	oSettings.setIntValue("last_job_flags", oJob.headMorph ? 6 : 4);
+	report("waiting");
+	oAction.trigger(); // returns once the dialog is closed AND the conversion is done
+	oSettings.setIntValue("last_job_flags", iFlags);
+
+	var aNew = [];
+	for(var j = 0; j < oObj.getNumModifiers(); j++){
+		var oMod = oObj.getModifier(j);
+		if(oMod.inherits("DzMorph") && !oBefore[String(oMod.getName())]) aNew.push(oMod);
+	}
+	if(aNew.length == 0){
+		oResult.cancelled = true;
+		return "No morph was created: the conversion was cancelled, or Daz Studio reported an error.";
+	}
+
+	report("saving");
+	var aKinds = oJob.headMorph ? KINDS : ["Body"];
+	for(var k = 0; k < aKinds.length; k++){
+		var oMorph = null;
+		for(var m = 0; m < aNew.length; m++){
+			var sFound = String(aNew[m].getName());
+			// By the name the dialog proposes; a lone morph counts even when renamed.
+			if(sFound == oJob.morphName + " converted to G9 " + aKinds[k] || (aNew.length == 1 && aKinds.length == 1)) oMorph = aNew[m];
+		}
+		if(!oMorph) return "The " + aKinds[k].toLowerCase() + " morph was not created. Leave the names and checkboxes in Daz's dialog as they are.";
+		var sName = oJob.morphName + " " + aKinds[k];
+		oMorph.setName(sName);
+		oMorph.getValueControl().setLabel(sName);
+		if(!saveMorph(oTarget, sName)) return "Daz Studio could not save the morph " + sName + ".";
+		oResult.morphs.push({ kind: aKinds[k].toLowerCase(), name: sName, file: morphFile(sName) });
+	}
+	// Dialed by the utility on the figure, not stored in the morph.
+	var oHeight = oObj.findModifier("body_bs_ProportionHeight");
+	if(oHeight) oResult.proportionHeight = oHeight.getValueControl().getRawValue();
+	return "";
+}
+
+report("preparing");
+try {
+	setOldMorphsAside();
+	oResult.error = run();
+} catch(oError) {
+	oResult.error = "Unexpected error in Daz Studio: " + oError;
+}
+if(oResult.error) oResult.morphs = [];
+settleOldMorphs(!oResult.error);
+report(oResult.error ? "failed" : "done");
+
+})();

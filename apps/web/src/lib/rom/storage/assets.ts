@@ -6,10 +6,13 @@
 // on its own merits.
 /* oxlint-disable no-await-in-loop */
 import { exists, mkdir, readTextFile, remove } from '@tauri-apps/plugin-fs'
+import { z } from 'zod'
 
+import { shapeTransferSchema } from '../shape-transfer.ts'
 import { basename, join, writeTextFileAtomic } from './fs'
 
 import type { Gender, GenesisVersion } from '@dth/rom'
+import type { ShapeTransfer } from '../shape-transfer.ts'
 
 // --- Assets ---------------------------------------------------------------
 // A library of reusable Daz scenes ("assets") — starting points to build
@@ -45,6 +48,11 @@ export interface DazAsset {
   kind: AssetKind
   /** Set exactly when `kind` is `shape`. */
   shape?: ShapeInfo
+  /** A shape's own list of morphs to reset before its transfer. Unset = the list
+   *  in Settings. */
+  resetMorphs?: Array<string>
+  /** What a shape's last successful transfer to Genesis 9 produced. */
+  transfer?: ShapeTransfer
   /** Display name (defaults to the scene's file name; user-editable). */
   name: string
   /** Absolute path to the asset's Daz scene (.duf) — inside `.assets` when copied,
@@ -75,10 +83,15 @@ function readShapeInfo(raw: unknown): ShapeInfo | null {
 /** The kind fields of a registry entry. Anything unknown reads as a Daz scene —
  *  every registry written before Houdini templates existed held only those, and a
  *  shape without its generation and gender can't be offered as one. */
-function readKind(a: Partial<DazAsset>): Pick<DazAsset, 'kind' | 'shape'> {
+function readKind(
+  a: Partial<DazAsset>,
+): Pick<DazAsset, 'kind' | 'shape' | 'resetMorphs' | 'transfer'> {
   if (a.kind === 'houdini-project') return { kind: 'houdini-project' }
   const shape = a.kind === 'shape' ? readShapeInfo(a.shape) : null
-  return shape ? { kind: 'shape', shape } : { kind: 'daz-scene' }
+  if (!shape) return { kind: 'daz-scene' }
+  const resetMorphs = z.array(z.string()).safeParse(a.resetMorphs).data
+  const transfer = shapeTransferSchema.safeParse(a.transfer).data
+  return { kind: 'shape', shape, ...(resetMorphs && { resetMorphs }), ...(transfer && { transfer }) }
 }
 
 async function readAssetRegistry(base: string): Promise<Array<DazAsset>> {
@@ -139,6 +152,22 @@ export async function addAsset(base: string, asset: DazAsset): Promise<DazAsset>
     assets.push(asset)
     await writeAssetRegistry(base, assets)
     return asset
+  })
+}
+
+/** Change what is stored ABOUT an asset. An asset removed meanwhile stays removed. */
+export async function updateAsset(
+  base: string,
+  id: string,
+  patch: Partial<Pick<DazAsset, 'resetMorphs' | 'transfer'>>,
+): Promise<void> {
+  return queueAssetMutation(async () => {
+    const assets = await readAssetRegistry(base)
+    const updatedAt = new Date().toISOString()
+    await writeAssetRegistry(
+      base,
+      assets.map((a) => (a.id === id ? { ...a, ...patch, updatedAt } : a)),
+    )
   })
 }
 

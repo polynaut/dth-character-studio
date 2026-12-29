@@ -226,6 +226,13 @@ export const TRIGGERS = [
     anchor: 'A hidden runtime `.dsa` must never `include()` a sibling runtime by name',
   },
 
+  {
+    id: 'shape-transfer',
+    path: /apps\/web\/src\/lib\/rom\/(api\/)?shape-transfer\.(dsa|ts)$/,
+    doc: GOTCHAS_DAZ,
+    anchor: "**Driving Daz's Shape Transfer utility from script**",
+  },
+
   /* ---- the native boundary ------------------------------------------------ */
   {
     id: 'rust-command',

@@ -129,6 +129,13 @@ a plain browser with native features as no-ops):
   panel's Houdini list continues a Daz batch straight into Houdini (sequential
   multi-project queue: `startHoudiniQueue` in `lib/rom/export-run/controller.ts`;
   see `.ai/domain.md` § the Houdini export handoff).
+- **Shape Transfer is NOT a third job handoff.** `api/shape-transfer.ts` starts the
+  active Daz Studio 6 with a per-run, self-contained script (`shape-transfer.dsa`
+  with the job baked in, written to app data) and polls the one result file that
+  script rewrites per stage. The Runner is out on purpose: the user presses Convert
+  in Daz's modal dialog, and Runner scripts may not open one. The script includes no
+  runtime file, so it is outside `RUNTIME_VERSION`. The outcome is kept on the shape
+  in `.assets/assets.json` (`transfer`, plus `resetMorphs` when it has its own list).
 - `lib/rom/export-run/` — **the DTH Export run, driven from one place.**
   `controller.ts`: one run controller per character per window
   (`exportRunController(projectId, characterId)`) owns the whole lifecycle that

@@ -76,8 +76,28 @@ whose body you want to bring to a Genesis 9 character. Press **Add shape** and c
 the gender from the scene, and refuses one that isn't exactly one Genesis 8 or 8.1
 character. Copying and linking work as above; copies go to `.assets/shapes/`.
 
-For now the tab only collects shapes. Transferring one to Genesis 9 is not in the studio
-yet.
+### Transferring a shape to Genesis 9
+
+This uses Daz's own **Shape Transfer** utility. It comes with Daz Premier and needs
+Daz Studio 6 as the active installation (**Settings › General**).
+
+1. Open a Genesis 9 character of the same gender and press **Shape Transfer**, next to
+   **Add scene**. The button appears once the project has a matching shape.
+2. Choose the shape and name the morph. **Create a head morph too** is off, so you get the
+   body alone.
+3. Check **Reset before the transfer**. Genesis 9 has these dials itself, so they are set
+   to 0 first and their values are listed afterwards. The list comes from
+   **Settings › Daz scripts**; changes here count for this shape only.
+4. Close Daz Studio 6 if it is open, then press **Start Daz Studio**.
+5. When Daz shows its dialog, press **Convert** and change nothing else there.
+
+The studio removes clothing, hair and geografts and sets the pose to zero before the
+transfer, all in memory: your shape scene is never saved. The new morph is on Genesis 9
+under **Shape Transfer**, and the shape's card names it. Transferring again under the same
+name replaces the morph; if you cancel, the earlier one stays.
+
+The utility also sets **Proportion Height** on the converted figure. That is not part of
+the morph, and the studio does not apply it to your character yet.
 
 ## On disk
 

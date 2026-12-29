@@ -30,6 +30,7 @@ import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import type { SceneDockActions } from '#/components/character/scene-footer.tsx'
 import { DazSceneUtilsPanel } from '#/components/character/daz-scene-utils-panel.tsx'
 import { SceneCopyDialog } from '#/components/scene-copy-dialog.tsx'
+import { ShapeTransferButton } from '#/components/shape-transfer-button.tsx'
 import { CardReorderContext, SortableCard } from '#/components/sortable-cards.tsx'
 import dazLogo from '#/assets/daz-logo.png'
 import {
@@ -1591,15 +1592,19 @@ export function DazSceneField({
                 ))}
               </div>
             </CardReorderContext>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-3"
-              disabled={busy}
-              onClick={() => void onAddPick()}
-            >
-              <Plus /> {busy ? 'Adding…' : 'Add scene'}
-            </Button>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => void onAddPick()}
+              >
+                <Plus /> {busy ? 'Adding…' : 'Add scene'}
+              </Button>
+              {character.genesis === 'G9' && (
+                <ShapeTransferButton projectId={projectId} gender={character.gender} />
+              )}
+            </div>
           </>
         )
       ) : (
