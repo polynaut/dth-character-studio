@@ -1,0 +1,75 @@
+// DAZ Studio version 6.0.0+ filetype DAZ Script
+// DTH Character Studio - put a transferred shape on the Genesis 9 of one scene.
+// Written per run by the studio (lib/rom/apply-shape.ts), which starts Daz
+// Studio with it. It leaves the scene open and UNSAVED: the user checks the
+// figure and saves it, or doesn't.
+(function(){
+
+var oJob = __DTH_APPLY_SHAPE_JOB__;
+
+var oResult = { runId: oJob.runId, stage: "preparing", error: "", missingDials: [], otherShapes: [] };
+
+// __DTH_SHAPE_COMMON__
+
+function findDial(oFigure, sName){
+	var oMod = oFigure.getObject().findModifier(sName);
+	return oMod ? oMod.getValueControl() : oFigure.findProperty(sName);
+}
+
+// Shapes the figure already had: they add up with the new one, and only the
+// user knows whether they should.
+function listOtherShapes(oFigure, oSet){
+	forEachDial(oFigure, function(oProp, oMod){
+		if(oSet[String(oMod ? oMod.getName() : oProp.getName())] || oProp.isHidden()) return;
+		if(/^\/(Pose Controls|Hidden)/.test(String(oProp.getPath()))) return;
+		if(Math.abs(oProp.getRawValue() - oProp.getDefaultValue()) < 1e-4) return;
+		oResult.otherShapes.push({ label: String(oProp.getLabel()), value: oProp.getRawValue() });
+	});
+}
+
+function run(){
+	if(!App.getContentMgr().openFile(oJob.scenePath, false)) return "Daz Studio could not open the scene.";
+	var oFigure = findFigure(/^Genesis9/);
+	if(!oFigure) return "The scene does not hold exactly one Genesis 9 character.";
+
+	var oSet = {};
+	for(var i = 0; i < oJob.shape.length; i++){
+		var oDial = findDial(oFigure, oJob.shape[i].name);
+		if(!oDial) return "Genesis 9 has no dial " + oJob.shape[i].name + ". Is the morph in your Daz library?";
+		setDial(oDial, oJob.shape[i].value);
+		oSet[oJob.shape[i].name] = true;
+	}
+	// The rigging is fitted to the shape as it was transferred, before the reset
+	// dials come back: they bring their own bone positions along. On a posed
+	// figure the fit is up to 0.6 cm off, so the pose steps aside for it.
+	var aPose = zeroPose(oFigure);
+	Scene.update();
+	oFigure.update();
+	var oAdjuster = new DzShapeRiggingAdjuster();
+	oAdjuster.setFigure(oFigure);
+	if(!oAdjuster.doAdjustments()) return "Daz Studio could not adjust the rigging to the shape.";
+	for(var p = 0; p < aPose.length; p++) setDial(aPose[p].prop, aPose[p].value);
+
+	for(var j = 0; j < oJob.dials.length; j++){
+		var oReset = findDial(oFigure, oJob.dials[j].name);
+		if(!oReset){ oResult.missingDials.push(oJob.dials[j].name); continue; }
+		setDial(oReset, oJob.dials[j].value);
+		oSet[oJob.dials[j].name] = true;
+	}
+	listOtherShapes(oFigure, oSet);
+
+	Scene.selectAllNodes(false);
+	oFigure.select(true);
+	Scene.setPrimarySelection(oFigure);
+	return "";
+}
+
+report("preparing");
+try {
+	oResult.error = run();
+} catch(oError) {
+	oResult.error = "Unexpected error in Daz Studio: " + oError;
+}
+report(oResult.error ? "failed" : "done");
+
+})();

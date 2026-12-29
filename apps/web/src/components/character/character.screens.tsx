@@ -2,7 +2,7 @@ import { clickByName, scrollToText, typeInto, waitFor } from '../../../design-sy
 import { defineScreens } from '../../../design-system/screens.ts'
 
 import { P } from '../../../smoke/fixture-paths.ts'
-import { DAZ6, dazReport, playDaz, seedShape } from '../../../smoke/shape-transfer-fixture.ts'
+import { DAZ6, applyReport, dazReport, playDaz, seedShape } from '../../../smoke/shape-transfer-fixture.ts'
 import type { TauriMockState } from '../../../smoke/tauri-mock.ts'
 
 const route = `/projects/${encodeURIComponent(P.project)}/characters/${P.characterId}`
@@ -26,6 +26,15 @@ async function transferShape(root: HTMLElement, stage?: Parameters<typeof dazRep
   if (!stage) return
   await clickByName(document.body, /Start Daz Studio/)
   await waitFor(() => playDaz(dazReport(stage)))
+}
+/** An earlier transfer, on to the scene picker and, when asked, through the run. */
+async function applyTransfer(root: HTMLElement, run = false) {
+  await transferShape(root)
+  await clickByName(document.body, /Apply to a scene/)
+  if (!run) return
+  await clickByName(document.body, /Apply shape/)
+  await waitFor(() => playDaz(applyReport()))
+  await waitFor(() => document.body.textContent?.includes('not saved'))
 }
 const shapeTransferSeed = { demo: true, activeProjectFile: P.dcsp, dazInstallFolder: DAZ6 }
 
@@ -71,7 +80,7 @@ export default defineScreens('Character', [
   {
     id: 'shape-transfer-done',
     title: 'Shape Transfer: done',
-    description: 'Names the new morph and every dial that was reset, with its value.',
+    description: 'Goes on to the scene the new morph is applied to; see the next screens.',
     route,
     seed: shapeTransferSeed,
     tune: seedShape,
@@ -79,6 +88,33 @@ export default defineScreens('Character', [
       await transferShape(root, 'done')
       await waitFor(() => document.body.textContent?.includes('Transferred: Lara Croft Body'))
     },
+  },
+  {
+    id: 'shape-transfer-again',
+    title: 'Shape Transfer: transferred before',
+    description: 'Every earlier transfer of the shape can still be applied.',
+    route,
+    seed: shapeTransferSeed,
+    tune: (seed) => seedShape(seed, ['Lara Slim Body', 'Lara Croft Body']),
+    drive: (root) => transferShape(root),
+  },
+  {
+    id: 'apply-shape',
+    title: 'Apply shape: scene and values',
+    description: 'Each value before and after, and the ones Genesis 9 has no dial for.',
+    route,
+    seed: shapeTransferSeed,
+    tune: (seed) => seedShape(seed, ['Lara Croft Body']),
+    drive: (root) => applyTransfer(root),
+  },
+  {
+    id: 'apply-shape-done',
+    title: 'Apply shape: done',
+    description: 'The scene is open and unsaved; what to check on the figure is named.',
+    route,
+    seed: shapeTransferSeed,
+    tune: (seed) => seedShape(seed, ['Lara Croft Body']),
+    drive: (root) => applyTransfer(root, true),
   },
   {
     id: 'shape-transfer-failed',

@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { dazJson } from '@dth/rom'
 
+import common from './shape-common.dsa?raw'
 import source from './shape-transfer.dsa?raw'
 
 /**
@@ -27,14 +28,23 @@ export interface ShapeTransferJob {
   resetMorphs: Array<string>
 }
 
-/** The self-contained script for one run. */
-export function shapeTransferScript(job: ShapeTransferJob): string {
-  const literal = dazJson({ ...job, vendor: TRANSFER_VENDOR, product: TRANSFER_PRODUCT }).replace(
-    /[\u0080-￿]/g,
+/** One of the shape scripts with the shared part and this run's job filled in. */
+export function shapeScript(template: string, placeholder: string, job: object): string {
+  const literal = dazJson(job).replace(
+    /[\u0080-\uffff]/g,
     (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
   )
-  // A replacer function: a `$` in a path would be a replacement pattern.
-  return source.replace('__DTH_SHAPE_TRANSFER_JOB__', () => literal)
+  // Replacer functions: a `$` in a path would be a replacement pattern.
+  return template.replace('// __DTH_SHAPE_COMMON__', () => common).replace(placeholder, () => literal)
+}
+
+/** The self-contained script for one run. */
+export function shapeTransferScript(job: ShapeTransferJob): string {
+  return shapeScript(source, '__DTH_SHAPE_TRANSFER_JOB__', {
+    ...job,
+    vendor: TRANSFER_VENDOR,
+    product: TRANSFER_PRODUCT,
+  })
 }
 
 /** The names a transfer saves its morphs under. */
@@ -53,8 +63,11 @@ export function morphNameProblem(name: string): string {
   return ''
 }
 
-/** What a finished transfer leaves behind, kept with the shape. */
+/** What a finished transfer leaves behind, kept with the shape so that it can be
+ *  applied at any later time. */
 export const shapeTransferSchema = z.object({
+  /** When it finished, as an ISO date. */
+  at: z.string(),
   morphs: z.array(z.object({ kind: z.enum(['body', 'head']), name: z.string(), file: z.string() })),
   /** The reset dials as they stood on the source figure, before they were zeroed. */
   resetDials: z.array(z.object({ name: z.string(), label: z.string(), value: z.number() })),
@@ -63,7 +76,21 @@ export const shapeTransferSchema = z.object({
 })
 export type ShapeTransfer = z.infer<typeof shapeTransferSchema>
 
-export const transferResultSchema = shapeTransferSchema.extend({
+/** The transfer's name: its body morph's, which every transfer has. */
+export const transferName = (transfer: Pick<ShapeTransfer, 'morphs'>) =>
+  transfer.morphs[0]?.name ?? ''
+
+/** `transfers` with a new one in front. One of the same name goes: its morph
+ *  file was replaced, and on Windows a name in another case is the same file. */
+export function withTransfer(
+  transfers: ReadonlyArray<ShapeTransfer>,
+  added: ShapeTransfer,
+): Array<ShapeTransfer> {
+  const key = transferName(added).toLowerCase()
+  return [added, ...transfers.filter((t) => transferName(t).toLowerCase() !== key)]
+}
+
+export const transferResultSchema = shapeTransferSchema.omit({ at: true }).extend({
   runId: z.string(),
   stage: z.enum(['preparing', 'waiting', 'saving', 'done', 'failed']),
   error: z.string(),
@@ -78,9 +105,13 @@ export type TransferResult = z.infer<typeof transferResultSchema>
 export type TransferStage = TransferResult['stage']
 
 /** This run's result, or null for a missing, half-written or foreign file. */
-export function parseTransferResult(text: string, runId: string): TransferResult | null {
+export function parseRunResult<T extends { runId: string }>(
+  schema: z.ZodType<T>,
+  text: string,
+  runId: string,
+): T | null {
   try {
-    const result = transferResultSchema.parse(JSON.parse(text))
+    const result = schema.parse(JSON.parse(text))
     return result.runId === runId ? result : null
   } catch {
     return null

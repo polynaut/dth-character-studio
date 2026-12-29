@@ -809,6 +809,18 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
     figure the morph was off by up to 45 cm. Bones, figure transform and `/Pose Controls` dials at zero give the same morph to the
     last digit as a figure that never was posed.
   - `body_bs_ProportionHeight` is dialed on the target figure, not in the morph.
+- **"Adjust Rigging to Shape" from script** (measured 2026-12-29, DS 6.26; `apply-shape.dsa`):
+  `new DzShapeRiggingAdjuster()`, `setFigure(fig)`, `doAdjustments()`. It moved 138 bones by
+  up to 5.2 cm for one transferred body.
+  - The result is in the SCENE, not in the morph `.dsf`: it has to run once per scene, and
+    survives save and reopen. A second run on the same figure moves at most 0.05 cm.
+  - **On a posed figure the fit is up to 0.6 cm off.** Zero the pose, adjust, put it back:
+    then the bones match an unposed run exactly.
+- **The same G8.1 dial moves G9 by another amount** (0.5 on the stock figures, DS 6.26):
+  Legs Length 8.98 cm vs. 10.73, Torso Length 1.16 vs. 1.63, Shape Shift lengths equal.
+  The chest dials do about half (Up-Down 1.76 vs. 0.80 at most, Cleavage 2.39 vs. 1.52,
+  Voluptuous 2.69 vs. 1.45). Breasts Up-Down is a node-owned pose dial on G9
+  (`body_ctrl_BreastsUp-Down`), and `body_bs_Navel_HD3` stands at 1 by default.
 - **`openFile(scene, true)` into an EMPTY scene still names the scene** after that file,
   so a Ctrl+S overwrites it (measured 2026-12-29, DS 6.26). Add any node first and
   `Scene.getFilename()` stays empty.

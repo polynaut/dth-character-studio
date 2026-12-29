@@ -14,7 +14,16 @@ import type { DazAsset } from '#/lib/rom/storage.ts'
  * until the project has a shape of the character's gender; when this machine
  * can't transfer, the button stays off and says why.
  */
-export function ShapeTransferButton({ projectId, gender }: { projectId: string; gender: Gender }) {
+export function ShapeTransferButton({
+  projectId,
+  gender,
+  scenes,
+}: {
+  projectId: string
+  gender: Gender
+  /** The character's scenes, the primary first. */
+  scenes: Array<string>
+}) {
   const [all, setAll] = useState<Array<DazAsset>>([])
   const [setup, setSetup] = useState<ShapeTransferSetup | null>(null)
   const [open, setOpen] = useState(false)
@@ -40,7 +49,7 @@ export function ShapeTransferButton({ projectId, gender }: { projectId: string; 
         variant="outline"
         size="sm"
         disabled={setup.problem !== ''}
-        title={setup.problem || 'Turn a Genesis 8 or 8.1 shape into a Genesis 9 morph'}
+        title={setup.problem || 'Turn a Genesis 8 or 8.1 shape into a Genesis 9 morph and apply it'}
         onClick={() => setOpen(true)}
       >
         <PersonStanding /> Shape Transfer
@@ -50,6 +59,7 @@ export function ShapeTransferButton({ projectId, gender }: { projectId: string; 
           projectId={projectId}
           shapes={shapes}
           settingsMorphs={setup.resetMorphs}
+          scenes={scenes}
           onClose={() => {
             setOpen(false)
             load()

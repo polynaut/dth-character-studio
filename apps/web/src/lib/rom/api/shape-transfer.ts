@@ -1,6 +1,6 @@
-// A Shape Transfer run: start Daz Studio with a script made for this one run,
-// then follow the result file the script keeps rewriting. No Runner job: the
-// user presses Convert in Daz's own dialog, and the Runner may not open one.
+// Shape Transfer and Apply shape: start Daz Studio with a script made for this
+// one run, then follow the result file the script keeps rewriting. No Runner
+// jobs: the user presses Convert in Daz's own dialog, or goes on in the scene.
 /* oxlint-disable no-await-in-loop -- one ordered poll */
 import { exists, readTextFile, remove, rename } from '@tauri-apps/plugin-fs'
 import { invoke, isTauri } from '@tauri-apps/api/core'
@@ -8,15 +8,20 @@ import { z } from 'zod'
 
 import { newId } from '@dth/rom'
 import * as storage from '../storage'
+import { appliedDials, applyResultSchema, applyShapeScript, shapeDials } from '../apply-shape.ts'
 import {
   morphNameProblem,
-  parseTransferResult,
+  parseRunResult,
   shapeTransferScript,
   transferMorphNames,
   transferMorphPath,
+  transferName,
+  transferResultSchema,
+  withTransfer,
 } from '../shape-transfer.ts'
 import { activeDazInstallFolder, joinPath, projectPath } from './core'
 
+import type { ApplyResult } from '../apply-shape.ts'
 import type { TransferResult, TransferStage } from '../shape-transfer.ts'
 
 const POLL_MS = 1000
@@ -112,34 +117,81 @@ export async function runShapeTransfer({
   const own = JSON.stringify(input.resetMorphs) !== JSON.stringify(settings.prepareTransferMorphs)
   await storage.updateAsset(base, shape.id, { resetMorphs: own ? input.resetMorphs : undefined })
 
-  const runId = newId()
   const libraryDir = settings.dazLibraryFolder.trim().replaceAll('\\', '/')
-  const resultPath = await storage.dataPath('shape-transfer.json')
-  const scriptPath = await storage.dataPath('shape-transfer.dsa')
+  try {
+    const result = await runInDaz({
+      name: 'shape-transfer',
+      schema: transferResultSchema,
+      closed: 'Daz Studio was closed before the transfer finished.',
+      installFolder: settings.dazInstallFolder.trim(),
+      script: (run) =>
+        shapeTransferScript({
+          ...run,
+          scenePath: shape.scenePath.replaceAll('\\', '/'),
+          libraryDir,
+          morphName: input.morphName,
+          headMorph: input.headMorph,
+          resetMorphs: input.resetMorphs,
+        }),
+      signal,
+      onStage,
+    })
+    if (result.stage === 'done') {
+      const { morphs, resetDials, proportionHeight } = result
+      await storage.updateAsset(base, shape.id, {
+        transfers: withTransfer(shape.transfers ?? [], {
+          at: new Date().toISOString(),
+          morphs,
+          resetDials,
+          proportionHeight,
+        }),
+      })
+    }
+    return result
+  } catch (e) {
+    // Not after "Stop waiting": Daz Studio is still at work then.
+    if (!signal.aborted) await restoreOldMorphs(libraryDir, input.morphName)
+    throw e
+  }
+}
+
+/**
+ * Start the active Daz Studio with a script made for this one run and follow
+ * the result file it keeps rewriting, until that says `done` or `failed`.
+ */
+async function runInDaz<T extends { runId: string; stage: string }>({
+  name,
+  schema,
+  closed,
+  installFolder,
+  script,
+  signal,
+  onStage,
+}: {
+  /** File name of the script and its result in the app-data folder. */
+  name: string
+  schema: z.ZodType<T>
+  /** The error when Daz Studio goes away before the end. */
+  closed: string
+  installFolder: string
+  script: (run: { runId: string; resultPath: string }) => string
+  signal: AbortSignal
+  onStage?: (stage: T['stage']) => void
+}): Promise<T> {
+  const runId = newId()
+  const resultPath = await storage.dataPath(`${name}.json`)
+  const scriptPath = await storage.dataPath(`${name}.dsa`)
   if (await exists(resultPath)) await remove(resultPath)
   await storage.writeTextFileAtomic(
     scriptPath,
-    shapeTransferScript({
-      runId,
-      resultPath: resultPath.replaceAll('\\', '/'),
-      scenePath: shape.scenePath.replaceAll('\\', '/'),
-      libraryDir,
-      morphName: input.morphName,
-      headMorph: input.headMorph,
-      resetMorphs: input.resetMorphs,
-    }),
+    script({ runId, resultPath: resultPath.replaceAll('\\', '/') }),
   )
   // `launch_daz_studio`, not `run_daz_script`: that one hands the script to
   // whichever Daz is running, and this one is made for the active installation.
   z.string().parse(
-    await invoke('launch_daz_studio', {
-      installFolder: settings.dazInstallFolder.trim(),
-      scenePath: scriptPath,
-    }),
+    await invoke('launch_daz_studio', { installFolder, scenePath: scriptPath }),
   )
 
-  const readResult = async () =>
-    parseTransferResult(await readTextFile(resultPath).catch(() => ''), runId)
   const launched = Date.now()
   let seen = false
   for (;;) {
@@ -147,26 +199,67 @@ export async function runShapeTransfer({
     signal.throwIfAborted()
     const running = await transferDazRunning()
     // Read AFTER asking: a Daz that finished and closed in between has written it.
-    const result = await readResult()
-    if (result) onStage(result.stage)
-    if (result?.stage === 'failed') return result
-    if (result?.stage === 'done') {
-      const { morphs, resetDials, proportionHeight } = result
-      await storage.updateAsset(base, shape.id, {
-        transfer: { morphs, resetDials, proportionHeight },
-      })
-      return result
-    }
+    const text = await readTextFile(resultPath).catch(() => '')
+    const result = parseRunResult(schema, text, runId)
+    if (result) onStage?.(result.stage)
+    if (result?.stage === 'failed' || result?.stage === 'done') return result
     seen ||= running
-    if (!running && (seen || Date.now() - launched > START_TIMEOUT_MS)) {
-      await restoreOldMorphs(libraryDir, input.morphName)
-      throw new Error(
-        seen
-          ? 'Daz Studio was closed before the transfer finished.'
-          : 'Daz Studio did not start.',
-      )
-    }
+    if (!running && (seen || Date.now() - launched > START_TIMEOUT_MS))
+      throw new Error(seen ? closed : 'Daz Studio did not start.')
   }
+}
+
+const applyInput = z.object({
+  projectId: z.string().min(1),
+  assetId: z.string().min(1),
+  /** Which of the shape's transfers, by its name. */
+  transfer: z.string(),
+  /** The Genesis 9 scene to put it on. */
+  scenePath: z.string().min(1),
+})
+
+/**
+ * Open a scene in Daz Studio and put a transferred shape on its Genesis 9. The
+ * scene stays open there and is NOT saved. Errors and `signal` as in
+ * {@link runShapeTransfer}.
+ */
+export async function applyShape({
+  data,
+  signal,
+}: {
+  data: unknown
+  signal: AbortSignal
+}): Promise<ApplyResult> {
+  const input = applyInput.parse(data)
+  const settings = await storage.getSettings()
+  const problem = await setupProblem(settings)
+  if (problem) throw new Error(problem)
+  const asset = (await storage.listAssets(await projectPath(input.projectId))).find(
+    (a) => a.id === input.assetId,
+  )
+  const transfer = asset?.transfers?.find((t) => transferName(t) === input.transfer)
+  if (!asset?.shape || !transfer) throw new Error('This shape is not in the project any more.')
+  for (const file of [input.scenePath, ...transfer.morphs.map((m) => m.file)])
+    if (!(await exists(file))) throw new Error(`${file} is missing.`)
+  if (await transferDazRunning()) throw new Error('Close Daz Studio first.')
+
+  const dials = appliedDials(transfer, asset.shape.gender)
+  return runInDaz({
+    name: 'apply-shape',
+    schema: applyResultSchema,
+    closed: 'Daz Studio was closed before the shape was on the figure.',
+    installFolder: settings.dazInstallFolder.trim(),
+    script: (run) =>
+      applyShapeScript({
+        ...run,
+        scenePath: input.scenePath.replaceAll('\\', '/'),
+        shape: shapeDials(transfer),
+        dials: dials.flatMap(({ target }) =>
+          target ? [{ name: target.name, value: target.value }] : [],
+        ),
+      }),
+    signal,
+  })
 }
 
 /** The script sets morphs of the same name aside for the run and settles them at

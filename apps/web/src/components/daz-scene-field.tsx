@@ -1602,7 +1602,11 @@ export function DazSceneField({
                 <Plus /> {busy ? 'Adding…' : 'Add scene'}
               </Button>
               {character.genesis === 'G9' && (
-                <ShapeTransferButton projectId={projectId} gender={character.gender} />
+                <ShapeTransferButton
+                  projectId={projectId}
+                  gender={character.gender}
+                  scenes={linkedScenes}
+                />
               )}
             </div>
           </>

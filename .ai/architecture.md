@@ -135,7 +135,12 @@ a plain browser with native features as no-ops):
   script rewrites per stage. The Runner is out on purpose: the user presses Convert
   in Daz's modal dialog, and Runner scripts may not open one. The script includes no
   runtime file, so it is outside `RUNTIME_VERSION`. The outcome is kept on the shape
-  in `.assets/assets.json` (`transfer`, plus `resetMorphs` when it has its own list).
+  in `.assets/assets.json` (`transfers`, one per morph name with the latest first, plus
+  `resetMorphs` when it has its own list).
+  **Apply shape** runs the same way (`applyShape`, `apply-shape.dsa`) from one of those
+  records: it opens a character scene, sets the morph, height and mapped reset dials
+  (`apply-shape.ts`), adjusts the rigging and leaves the scene open, unsaved. Both
+  scripts include `shape-common.dsa` when they are written.
 - `lib/rom/export-run/` — **the DTH Export run, driven from one place.**
   `controller.ts`: one run controller per character per window
   (`exportRunController(projectId, characterId)`) owns the whole lifecycle that

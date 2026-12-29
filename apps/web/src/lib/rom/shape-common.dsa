@@ -1,0 +1,72 @@
+// Shared by shape-transfer.dsa and apply-shape.dsa, which include it where their
+// source says __DTH_SHAPE_COMMON__. Expects their oJob and oResult.
+
+function report(sStage){
+	oResult.stage = sStage;
+	var oFile = new DzFile(oJob.resultPath);
+	if(!oFile.open(DzFile.WriteOnly)) return;
+	// DzFile.write encodes in the system code page: keep the text ASCII.
+	oFile.write(JSON.stringify(oResult).replace(/[^\x00-\x7f]/g, function(sChar){
+		return "\\u" + ("000" + sChar.charCodeAt(0).toString(16)).slice(-4);
+	}));
+	oFile.close();
+}
+
+// Morph modifiers on the object, and the float dials the node itself owns.
+function forEachDial(oNode, fnVisit){
+	var oObj = oNode.getObject();
+	for(var i = 0; i < oObj.getNumModifiers(); i++){
+		var oMod = oObj.getModifier(i);
+		if(oMod.inherits("DzMorph")) fnVisit(oMod.getValueControl(), oMod);
+	}
+	for(var j = 0; j < oNode.getNumProperties(); j++){
+		var oProp = oNode.getProperty(j);
+		if(!oProp.inherits("DzFloatProperty")) continue;
+		var sPath = String(oProp.getPath());
+		if(sPath.indexOf("/Pose Controls") == 0 || sPath.indexOf("/Actor") == 0 || sPath.indexOf("/Shapes") == 0) fnVisit(oProp, null);
+	}
+}
+
+// A figure is a skeleton that follows nothing: a genital graft is a skeleton
+// named "Genesis8..." too, but it follows the character.
+function findFigure(rName){
+	var aFound = [];
+	for(var i = 0; i < Scene.getNumSkeletons(); i++){
+		var oSkeleton = Scene.getSkeleton(i);
+		if(!oSkeleton.getFollowTarget() && rName.test(String(oSkeleton.getName()))) aFound.push(oSkeleton);
+	}
+	return aFound.length == 1 ? aFound[0] : null;
+}
+
+// A dial's OWN value; what a controller adds stays on top. Daz clamps a value
+// outside the dial's limits, so those are switched off where they are too tight.
+function setDial(oProp, fValue){
+	var bLocked = oProp.isLocked();
+	if(bLocked) oProp.lock(false);
+	if(oProp.isClamped() && (fValue < oProp.getMin() || fValue > oProp.getMax())) oProp.setIsClamped(false);
+	oProp.setValue(fValue);
+	if(bLocked) oProp.lock(true);
+}
+
+// Zero every bone and pose dial, and return what they had. Scales stay, they are
+// part of the shape.
+function zeroPose(oFigure){
+	var aZeroed = [];
+	function zero(oProp, bDial){
+		var fValue = oProp.getRawValue();
+		if(Math.abs(fValue) < 1e-6) return;
+		aZeroed.push({ prop: oProp, value: fValue, dial: bDial });
+		setDial(oProp, 0);
+	}
+	forEachDial(oFigure, function(oProp){
+		if(String(oProp.getPath()).indexOf("/Pose Controls") == 0) zero(oProp, true);
+	});
+	var aNodes = [oFigure].concat(oFigure.getAllBones());
+	for(var i = 0; i < aNodes.length; i++){
+		var oNode = aNodes[i];
+		var aTransforms = [oNode.getXRotControl(), oNode.getYRotControl(), oNode.getZRotControl(),
+			oNode.getXPosControl(), oNode.getYPosControl(), oNode.getZPosControl()];
+		for(var j = 0; j < aTransforms.length; j++) zero(aTransforms[j], false);
+	}
+	return aZeroed;
+}

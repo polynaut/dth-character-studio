@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test'
 
 import { P, buildSeed } from './fixtures.ts'
-import { DAZ6, dazReport, playDaz, seedShape } from './shape-transfer-fixture.ts'
+import { DAZ6, applyReport, dazReport, playDaz, seedShape } from './shape-transfer-fixture.ts'
 import { installTauriMock } from './tauri-mock.ts'
 
 import type { Page } from '@playwright/test'
 import type { TauriMockSeed } from './tauri-mock.ts'
 
 // Shape Transfer from the character page: Daz Studio is started once, the dialog
-// follows the run, and the result stays with the shape.
+// follows the run, and the result stays with the shape, from where it can be applied
+// to a scene right away or later.
 
 async function openCharacter(page: Page, tune: (seed: TauriMockSeed) => void = () => {}) {
   const seed = buildSeed({ activeProjectFile: P.dcsp, dazInstallFolder: DAZ6 })
@@ -35,8 +36,8 @@ test('a shape is transferred, and the Assets tab says so', async ({ page }) => {
   await expect(dialog.getByText('Press Convert in Daz Studio')).toBeVisible()
   await daz(page, 'done')
   await expect(dialog.getByText('Transferred: Lara Croft Body')).toBeVisible()
-  await expect(dialog.getByText('Pelvic Length: 140 %')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(dialog.getByRole('button', { name: 'Apply shape' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close' }).last().click()
 
   const { launches, script } = await page.evaluate((appData) => {
     const mock = (window as any).__tauriMock
@@ -54,10 +55,54 @@ test('a shape is transferred, and the Assets tab says so', async ({ page }) => {
     (path) => (window as any).__tauriMock.files.get(path) as string,
     `${P.project}/.assets/assets.json`,
   )
-  expect(JSON.parse(registry)[0].transfer.morphs[0].name).toBe('Lara Croft Body')
+  expect(JSON.parse(registry)[0].transfers[0].morphs[0].name).toBe('Lara Croft Body')
   await page.evaluate(() => window.history.back())
   await page.getByRole('tab', { name: 'Assets', exact: true }).click()
   await expect(page.getByText('Transferred to Genesis 9: Lara Croft Body')).toBeVisible()
+})
+
+test('an earlier transfer is applied to one of the scenes', async ({ page }) => {
+  const seed = buildSeed({
+    demo: true, // the character with a second scene
+    extraScene: true,
+    activeProjectFile: P.dcsp,
+    dazInstallFolder: DAZ6,
+  })
+  seedShape(seed, ['Slim Body', 'Lara Croft Body'])
+  await page.addInitScript(installTauriMock, seed)
+  await page.goto('/')
+  await page.getByText('Kira', { exact: true }).first().click()
+  await page.getByRole('button', { name: 'Shape Transfer' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog
+    .getByRole('listitem')
+    .filter({ hasText: 'Lara Croft Body' })
+    .getByRole('button', { name: 'Apply to a scene' })
+    .click()
+
+  // What Genesis 9 gets, and what it doesn't, before anything is started.
+  const row = (name: string) => dialog.getByRole('row').filter({ hasText: name })
+  await expect(row('Pelvic Length')).toHaveText(/140 %\s*140 %/)
+  await expect(row('Legs Length')).toHaveText(/× 0\.83\s*50 %\s*42 %/)
+  await expect(row('Nipples Tip Adjust')).toContainText('not transferred')
+
+  await dialog.getByRole('combobox', { name: 'Apply to scene' }).click()
+  const second = P.scene2.slice(P.scene2.lastIndexOf('/') + 1).replace('.duf', '')
+  await page.getByRole('option', { name: second }).click()
+  await dialog.getByRole('button', { name: 'Apply shape' }).click()
+  await expect.poll(() => page.evaluate(playDaz, applyReport())).toBe(true)
+  await expect(dialog.getByText(`Lara Croft Body is on ${second}`)).toBeVisible()
+  await expect(dialog.getByText('not saved')).toBeVisible()
+  await expect(dialog.getByText(/no such dial: Pelvic Length/)).toBeVisible()
+  await expect(dialog.getByText(/add up with this one: Body Strong 50 %/)).toBeVisible()
+
+  const script = await page.evaluate(
+    (path) => (window as any).__tauriMock.files.get(path) as string,
+    `${P.appData}/apply-shape.dsa`,
+  )
+  expect(script).toContain(P.scene2)
+  await dialog.getByRole('button', { name: 'Another scene' }).click()
+  await expect(dialog.getByRole('button', { name: 'Apply shape' })).toBeVisible()
 })
 
 test('a cancelled conversion can be tried again', async ({ page }) => {

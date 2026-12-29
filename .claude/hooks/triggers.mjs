@@ -232,6 +232,12 @@ export const TRIGGERS = [
     doc: GOTCHAS_DAZ,
     anchor: "**Driving Daz's Shape Transfer utility from script**",
   },
+  {
+    id: 'apply-shape',
+    path: /apps\/web\/src\/lib\/rom\/(apply-shape|shape-common)\.(dsa|ts)$/,
+    doc: GOTCHAS_DAZ,
+    anchor: '**"Adjust Rigging to Shape" from script**',
+  },
 
   /* ---- the native boundary ------------------------------------------------ */
   {

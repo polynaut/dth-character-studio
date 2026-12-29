@@ -15,20 +15,21 @@ import {
   StatusIndicator,
   Switch,
 } from '@dth/ui'
+import { ApplyShapeStep } from '#/components/apply-shape-step.tsx'
 import { MorphIndexProvider } from '#/components/rom/morph-index-provider.tsx'
 import { ScenePreview } from '#/components/scene-preview.tsx'
 import { TransferMorphList } from '#/components/transfer-morph-list.tsx'
+import { useTransferDazOpen } from '#/components/use-transfer-daz-open.ts'
 import {
   existingTransferMorphs,
   fetchMorphIndex,
   runShapeTransfer,
-  transferDazRunning,
 } from '#/lib/rom/api.ts'
-import { morphNameProblem, transferMorphNames } from '#/lib/rom/shape-transfer.ts'
+import { morphNameProblem, transferMorphNames, transferName } from '#/lib/rom/shape-transfer.ts'
 import { shapeLabel } from '#/lib/shape-scene.ts'
 
 import type { MorphIndexEntry } from '#/lib/rom/api.ts'
-import type { TransferResult, TransferStage } from '#/lib/rom/shape-transfer.ts'
+import type { ShapeTransfer, TransferResult, TransferStage } from '#/lib/rom/shape-transfer.ts'
 import type { DazAsset } from '#/lib/rom/storage.ts'
 
 type Phase =
@@ -36,21 +37,26 @@ type Phase =
   | { name: 'running'; stage: TransferStage }
   | { name: 'done'; result: TransferResult }
   | { name: 'failed'; error: string }
+  /** Put an earlier transfer on a scene. */
+  | { name: 'apply'; transfer: ShapeTransfer }
 
 /** The name its morphs got last time, else the shape's own. */
 function suggestedName(shape: DazAsset): string {
-  return shape.transfer?.morphs[0]?.name.replace(/ (Body|Head)$/, '') ?? shape.name
+  const last = shape.transfers?.[0]
+  return last ? transferName(last).replace(/ Body$/, '') : shape.name
 }
 
 /**
  * Transfer one of the project's shapes to Genesis 9: pick it, name the morph,
  * start Daz Studio, press Convert there. The dialog follows the run and says
- * what came out of it.
+ * what came out of it. From there, or for an earlier transfer, the morph goes
+ * onto one of the character's scenes.
  */
 export function ShapeTransferDialog({
   projectId,
   shapes,
   settingsMorphs,
+  scenes,
   onClose,
 }: {
   projectId: string
@@ -58,6 +64,8 @@ export function ShapeTransferDialog({
   shapes: Array<DazAsset>
   /** The reset list from Settings, for every shape without one of its own. */
   settingsMorphs: Array<string>
+  /** The character's scenes, the primary first. */
+  scenes: Array<string>
   onClose: () => void
 }) {
   const [shape, setShape] = useState(shapes[0])
@@ -66,6 +74,7 @@ export function ShapeTransferDialog({
   const [resetMorphs, setResetMorphs] = useState(shapes[0].resetMorphs ?? settingsMorphs)
   const [editing, setEditing] = useState(false)
   const [phase, setPhase] = useState<Phase>({ name: 'form' })
+  const [applying, setApplying] = useState(false)
   const stop = useRef<AbortController | null>(null)
   useEffect(() => () => stop.current?.abort(), [])
 
@@ -73,23 +82,7 @@ export function ShapeTransferDialog({
   const nameProblem = morphNameProblem(name)
   const inForm = phase.name === 'form'
 
-  // Asked while the form is up, so the button frees itself once Daz is closed.
-  const [dazOpen, setDazOpen] = useState(false)
-  useEffect(() => {
-    if (!inForm) return
-    let current = true
-    const ask = () =>
-      void transferDazRunning().then(
-        (open) => current && setDazOpen(open),
-        () => {},
-      )
-    ask()
-    const timer = setInterval(ask, 1000)
-    return () => {
-      current = false
-      clearInterval(timer)
-    }
-  }, [inForm])
+  const dazOpen = useTransferDazOpen(inForm)
 
   // Keyed by what was asked, so an answer for an earlier name never shows.
   const [found, setFound] = useState<{ key: string; names: Array<string> }>({ key: '', names: [] })
@@ -141,12 +134,24 @@ export function ShapeTransferDialog({
     }
   }
 
+  const apply = (transfer: Omit<ShapeTransfer, 'at'>) =>
+    shape.shape && (
+      <ApplyShapeStep
+        projectId={projectId}
+        shape={{ ...shape, shape: shape.shape }}
+        transfer={transfer}
+        scenes={scenes}
+        onRunning={setApplying}
+        onClose={onClose}
+      />
+    )
+
   return (
     <Modal
       open
       onClose={onClose}
-      title="Transfer a shape to Genesis 9"
-      dismissible={phase.name !== 'running'}
+      title={phase.name === 'apply' ? 'Apply a transferred shape' : 'Transfer a shape to Genesis 9'}
+      dismissible={phase.name !== 'running' && !applying}
       className="max-w-2xl"
     >
       {phase.name === 'form' && (
@@ -192,6 +197,33 @@ export function ShapeTransferDialog({
               )}
             </div>
           </div>
+          {shape.transfers && shape.transfers.length > 0 && (
+            <section className="space-y-2">
+              <p className="text-sm">Already transferred</p>
+              <ul className="divide-y rounded-lg border">
+                {shape.transfers.map((transfer) => (
+                  <li
+                    key={transferName(transfer)}
+                    className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+                  >
+                    <span className="min-w-0 truncate">
+                      {transferName(transfer)}{' '}
+                      <span className="text-muted-foreground">
+                        {new Date(transfer.at).toLocaleDateString()}
+                      </span>
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPhase({ name: 'apply', transfer })}
+                    >
+                      Apply to a scene
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="space-y-2">
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm">
@@ -251,6 +283,9 @@ export function ShapeTransferDialog({
                 : 'Daz Studio is starting and preparing the shape…'}
             </p>
           )}
+          <p className="text-xs text-muted-foreground">
+            If you stop waiting, a morph Daz Studio still creates is not remembered here.
+          </p>
           <div className="flex justify-end">
             <Button variant="outline" onClick={onClose}>
               Stop waiting
@@ -266,14 +301,14 @@ export function ShapeTransferDialog({
           </StatusIndicator>
           <TransferNotes result={phase.result} />
           <p className="text-sm text-muted-foreground">
-            You can close Daz Studio without saving. A Genesis 9 scene that is already open shows the
-            morph after it is loaded again.
+            You can close Daz Studio without saving. Now you can put the shape on one of this
+            character’s scenes, or do that later from here.
           </p>
-          <div className="flex justify-end">
-            <Button onClick={onClose}>Done</Button>
-          </div>
+          {apply(phase.result)}
         </>
       )}
+
+      {phase.name === 'apply' && apply(phase.transfer)}
 
       {phase.name === 'failed' && (
         <>
@@ -328,18 +363,6 @@ function ResetMorphs({
 function TransferNotes({ result }: { result: TransferResult }) {
   return (
     <>
-      {result.resetDials.length > 0 && (
-        <div className="space-y-1 text-sm">
-          <p>Reset before the transfer, with the values they had:</p>
-          <ul className="list-disc pl-5 text-muted-foreground">
-            {result.resetDials.map((dial) => (
-              <li key={dial.name}>
-                {dial.label}: {Math.round(dial.value * 100)} %
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       {(result.posed || result.poseDials.length > 0) && (
         <StatusIndicator tone="info" className="flex">
           The shape was posed. The pose was set to zero so that it is not part of the morph
