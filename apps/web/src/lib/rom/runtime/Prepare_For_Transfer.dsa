@@ -127,6 +127,7 @@ if(String(oFigure.getName()).indexOf("Genesis8") != 0){
 print("=== Prepare for transfer: zeroing G9-overlapping morphs on '" + oFigure.getLabel() + "' ===");
 
 var iZeroed = 0, iAlreadyZero = 0;
+var aTouched = [];  // every dial set to 0, for the driven check below
 var aDriven = [];   // still show a value after zeroing - ERC-driven
 var aLocked = [];   // were locked; unlocked, zeroed, re-locked
 
@@ -143,18 +144,21 @@ forEachDial(oFigure, function(oProp, oMod){
 		aLocked.push(oProp.getLabel());
 	}
 	oProp.setValue(0);
-	var fAfter = oProp.getValue();
 	if(bWasLocked && typeof oProp.lock == "function") oProp.lock(true);
-	if(typeof fAfter == "number" && Math.abs(fAfter) > 1e-6){
-		// The raw value is 0 now, but a controller still shows a share - the
-		// dial cannot be removed HERE. Name it, with what still shows.
-		aDriven.push(oProp.getLabel() + " (still shows " + fAfter.toFixed(3) + ")");
-		print("Driven, not removable here: " + oProp.getLabel() + " - raw set to 0 but a controller still shows " + fAfter.toFixed(3));
-	} else {
-		print("Zeroed: " + oProp.getLabel() + " (was " + fValue.toFixed(3) + ")");
-	}
+	aTouched.push(oProp);
+	print("Zeroed: " + oProp.getLabel() + " (was " + fValue.toFixed(3) + ")");
 	iZeroed++;
 });
+
+// Only AFTER the whole walk: a dial's controller can be on the list too and come
+// later ("Breasts Up-Down" drives its Left and Right), and until that one is
+// zeroed the dial still shows its share.
+for(var d = 0; d < aTouched.length; d++){
+	var fLeft = aTouched[d].getValue();
+	if(typeof fLeft != "number" || Math.abs(fLeft) <= 1e-6) continue;
+	aDriven.push(aTouched[d].getLabel() + " (still shows " + fLeft.toFixed(3) + ")");
+	print("Driven, not removable here: " + aTouched[d].getLabel() + " - raw set to 0 but a controller still shows " + fLeft.toFixed(3));
+}
 
 print("=== Done: " + iZeroed + " dial(s) zeroed, " + iAlreadyZero + " matched but already 0. ===");
 if(aLocked.length) print("Unlocked to zero, re-locked after: " + aLocked.join(", "));
