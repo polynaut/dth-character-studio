@@ -58,7 +58,7 @@ const RUNTIME_ASSETS = [
 // Bump this together with RUNTIME_VERSION whenever a runtime file legitimately
 // changes (this run prints the new value in the failure message).
 const EXPECTED_RUNTIME_HASH =
-  '18086dcc4393d106f3ed104607d148552b2625c5682594ed0d46a976a45c751e'
+  '37b3f26a5c32842e21325c9031c178fc52690c8b80b38326e415a0dd7a9e4648'
 
 function runtimeHash(): string {
   const dir = join(dirname(fileURLToPath(import.meta.url)), 'runtime')

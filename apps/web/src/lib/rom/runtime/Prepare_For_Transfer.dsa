@@ -51,17 +51,19 @@ function shouldZero(oProp, oMod){
 	return false;
 }
 
-// The figure to work on: the selection (a bone selects its skeleton), else a
-// scene with exactly ONE Genesis 8 figure.
+// The figure to work on: the selection (a bone selects its skeleton, a fitted
+// item the character it follows), else a scene with exactly ONE Genesis 8 figure.
+// A genital graft is a skeleton named "Genesis8..." too; only its follow target
+// tells it from the character.
 function resolveFigure(){
 	var oNode = Scene.getPrimarySelection();
 	if(oNode && oNode.inherits("DzBone")) oNode = oNode.getSkeleton();
-	if(oNode && oNode.inherits("DzSkeleton")) return oNode;
+	if(oNode && oNode.inherits("DzSkeleton")) return oNode.getFollowTarget() || oNode;
 	var aFigures = [];
 	var aAll = Scene.getNodeList();
 	for(var i = 0; i < aAll.length; i++){
 		var o = aAll[i];
-		if(!o.inherits("DzSkeleton")) continue;
+		if(!o.inherits("DzSkeleton") || o.getFollowTarget()) continue;
 		if(String(o.getName()).indexOf("Genesis8") == 0) aFigures.push(o);
 	}
 	if(aFigures.length == 1) return aFigures[0];
@@ -113,8 +115,7 @@ if(aEntries.length == 0){
 }
 
 // The internal name survives relabelling. Refused, not warned: on a G9 this
-// would zero the very dials the transfer needs, and a selected garment is a
-// DzSkeleton too.
+// would zero the very dials the transfer needs.
 if(String(oFigure.getName()).indexOf("Genesis8") != 0){
 	MessageBox.warning(
 		"'" + oFigure.getLabel() + "' is not a Genesis 8/8.1 figure (internal name: " + oFigure.getName() + ").\n\n" +

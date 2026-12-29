@@ -28,15 +28,24 @@ class Dial {
   }
 }
 
-function run(dials: Array<Dial>, entries: Array<string>): string {
-  const figure = {
-    getName: () => 'Genesis8_1Female',
-    getLabel: () => 'Genesis 8.1 Female',
+function skeleton(name: string, dials: Array<Dial>, followTarget: object | null = null) {
+  return {
+    getName: () => name,
+    getLabel: () => name,
     inherits: (type: string) => type === 'DzSkeleton',
+    getFollowTarget: () => followTarget,
     getObject: () => null,
     getNumProperties: () => dials.length,
     getProperty: (i: number) => dials[i],
   }
+}
+
+function run(
+  dials: Array<Dial>,
+  entries: Array<string>,
+  scene?: { getPrimarySelection: () => object | null; getNodeList: () => Array<object> },
+): string {
+  const figure = skeleton('Genesis8_1Female', dials)
   let summary = ''
   const box = (text: string) => {
     summary = text
@@ -48,7 +57,7 @@ function run(dials: Array<Dial>, entries: Array<string>): string {
     'MessageBox',
     'print',
     SCRIPT.replace('__DTH_TRANSFER_MORPHS__', JSON.stringify(entries)),
-  )({ getPrimarySelection: () => figure }, { information: box, warning: box }, () => {})
+  )(scene ?? { getPrimarySelection: () => figure }, { information: box, warning: box }, () => {})
   return summary
 }
 
@@ -69,5 +78,22 @@ describe('Prepare_For_Transfer', () => {
     const summary = run([nipples, character], ['Nipples'])
     expect(character.getValue()).toBe(1)
     expect(summary).toContain('Nipples (still shows 1.000)')
+  })
+
+  // The female genitalia graft is a skeleton named "Genesis8..." as well.
+  it.each([
+    ['nothing', () => null],
+    ['the graft', (graft: object) => graft],
+  ])('works on the character, not its genital graft, with %s selected', (_, select) => {
+    const nipples = new Dial('Nipples', 0.5)
+    const grafted = new Dial('Nipples', 0.5)
+    const figure = skeleton('Genesis8_1Female', [nipples])
+    const graft = skeleton('Genesis8FemaleGenitalia', [grafted], figure)
+    const summary = run([], ['Nipples'], {
+      getPrimarySelection: () => select(graft),
+      getNodeList: () => [figure, graft],
+    })
+    expect(summary).toContain("1 morph dial(s) zeroed on 'Genesis8_1Female'")
+    expect([nipples, grafted].map((d) => d.getValue())).toEqual([0, 0.5])
   })
 })
