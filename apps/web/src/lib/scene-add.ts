@@ -164,6 +164,56 @@ export async function addScenePatch(
   return patch
 }
 
+/** A GEN section the new primary's geograft switched, said out loud. */
+function noticeGen(
+  before: Character,
+  sections: Character['sections'],
+  onNotice?: (message: string) => void,
+) {
+  const genEnabled = sections.GEN.enabled
+  if (genEnabled === before.sections.GEN.enabled) return
+  onNotice?.(
+    genEnabled
+      ? 'Genitalia section enabled — the scene contains a GP/DK geograft.'
+      : 'Genitalia section disabled — no GP/DK geograft in the scene.',
+  )
+}
+
+/**
+ * The replace-the-primary patch: ANOTHER scene takes the primary's place (a
+ * relink re-points to the SAME scene, see {@link primaryLinkPatch}). The new
+ * primary decides the GEN section; gender stays baked, like every non-first
+ * link; an unreadable scene keeps the stored values. Only offered while the
+ * character has no extra scenes — each was validated against the old primary's
+ * geograft.
+ */
+export async function primaryReplacePatch(
+  scenePath: string,
+  character: Character,
+  onNotice?: (message: string) => void,
+): Promise<Partial<Character>> {
+  const patch: Partial<Character> = {
+    scenePath,
+    extraScenes: extrasWithoutPrimary(character.extraScenes, scenePath),
+  }
+  const scan = await sceneWearables({ data: { scenePath } })
+  const derived = primarySceneDerivation(scan, character)
+  if (derived.sections) {
+    patch.sections = derived.sections
+    noticeGen(character, derived.sections, onNotice)
+  }
+  // …and pre-selects its own hair, the one shared rule (`seedSceneHair`),
+  // exactly like creation, the first primary link and an added scene. A
+  // REPLACEMENT is a different scene with different hair: without this the
+  // new primary arrived with an empty hair list, and hair the studio is
+  // meant to keep out rode straight into the FBX. The old primary's record
+  // is left alone — it is inert once its scene is gone
+  // (`activeSceneOverrides`), and a curated list is never clobbered.
+  const seeded = seedSceneHair(scenePath, scan, character.sceneOverrides)
+  if (seeded) patch.sceneOverrides = seeded
+  return patch
+}
+
 /**
  * The primary link/relink patch. The very FIRST link (a character created
  * without a scene) completes what creation couldn't derive — gender, genesis,
@@ -191,14 +241,7 @@ export async function primaryLinkPatch(
   const derived = primarySceneDerivation(scan, character)
   if (derived.sections) {
     patch.sections = derived.sections
-    const genEnabled = derived.sections.GEN.enabled
-    if (genEnabled !== character.sections.GEN.enabled) {
-      onNotice?.(
-        genEnabled
-          ? 'Genitalia section enabled — the scene contains a GP/DK geograft.'
-          : 'Genitalia section disabled — no GP/DK geograft in the scene.',
-      )
-    }
+    noticeGen(character, derived.sections, onNotice)
   }
   if (firstLink) {
     if (derived.gender) patch.gender = derived.gender

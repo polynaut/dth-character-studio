@@ -517,7 +517,7 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   Runner that claimed it, logged one line and died with the closing Daz is the
   orphaned-claim strand itself — standing down over it would strand the batch,
   while relaunching repeats nothing. **Every road out of that modal is
-  bounded** (`WaitForDazCloseModal`, tested loop-side in
+  bounded** (`daz-close-wait.ts`, tested in
   `wait-for-daz-close.test.tsx`): it relaunches when the launched process dies
   unclaimed (single-instance forward into a not-quite-dead Daz) but only every
   5th tick and at most 5 times, then says so rather than spawning a Daz per

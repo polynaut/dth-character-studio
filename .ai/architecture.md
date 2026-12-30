@@ -422,7 +422,9 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
   `Origin`, loopback `Host` — the DNS-rebinding one) and the JSON-RPC envelope.
   It answers `initialize`/`ping` itself and forwards `tools/list` + `tools/call`
   to ONE window as an `mcp-request` event; the window answers with
-  `mcp_respond`. The tool table exists once, in `lib/mcp/tools.ts`.
+  `mcp_respond`. The tool table exists once: `lib/mcp/tools.ts`, with
+  `tools-scenes.ts` and `tools-houdini.ts` spread into it and what they share
+  (arguments, `saveDefinition`, the busy-editor guard) in `tool-kit.ts`.
 - **Which window answers**: the one showing the project the call's `project`
   argument names (`windows::window_showing_project_dir`), else any window whose
   bridge announced itself (`mcp_bridge_ready`). A closing window fails what it
@@ -454,8 +456,11 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
   what would be lost: `confirmClearExports` (rename), `confirm` (delete),
   `confirmMoveCharacters` (`charactersSubdir`). `delete_character` keeps the
   Daz-scenes and Houdini subfolders unless told otherwise — the reverse of
-  asking, because scenes are the one thing that cannot be regenerated. There is
-  deliberately no `delete_project`.
+  asking, because scenes are the one thing that cannot be regenerated.
+- **There is no `delete_project`, and there will be none** — decided by Remo
+  2026-12-30 (#1049): a project folder holds the scenes and the Houdini work of
+  every character in it, so only a person deletes one, in the app. The overview
+  tells the agent not to do it by other means. Don't re-propose it.
 - **A tool leaves a page before removing what it shows.** Deleting the open
   character, or moving the characters root under it, first navigates that
   window to the project page: a mounted editor of a gone or moved character
@@ -488,9 +493,15 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
   window would be invisible there, and — INFERRED from `fetchExportRunProgress`'s
   sidecar restore, not measured — taken a second time by the project's window
   as "a run a reload left behind". Nothing is sent to
-  Unreal unless the call names a project. Not reachable headless: the
-  wait-for-Daz-close dialog (a running Daz that never claims the job) — the
-  status says so and points at `show_character`.
+  Unreal unless the call names a project.
+- **A running Daz that never claims the job needs no page.** The wait for it to
+  exit, and the fresh start afterwards, is `lib/rom/daz-close-wait.ts`, driven by
+  the run controller; `view.dazClosing` is its state, which the page's dialog
+  renders and `get_export_status` reports as `waitingForDazToClose`. It ends on
+  abort, on a new run and on closing the dialog. The scene tab's ROM build has
+  no controller and drives the same loop from its own dialog
+  (`WaitForDazCloseModal`). NOT run against a closing Daz since it moved
+  (unit + smoke only).
 - **Live-run state of the export tools (2026-12-07):** start → status → abort,
   a finish with the page closed, and the page picking up an agent-started run
   were run under the isolated `tauri dev` against a stand-in `DAZStudio.exe`
@@ -529,6 +540,37 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
   and a clean rescan of the result. NOT run: a multi-scene character, the
   nothing-exported refusal, a failed link, and a call under unsaved edits
   (unit only).
+- **`link_scene` is the scene card's dialogs as a call**: the checks of
+  `lib/scene-compat.ts`, the copy, and the patch builders of `lib/scene-add.ts`
+  (hair, GEN, gender, generation) that the card and the detected-files wizard
+  use — `primaryReplacePatch` moved there from the card for it. Two differences,
+  both on purpose: it never deletes a file (the card removes a replaced
+  primary's own files, the tool says where the old one is), and an unreachable
+  primary is asked about, not re-pointed (a disconnected drive looks the same
+  as a moved file).
+- **The other Houdini tools are the card's file actions and the drawer's
+  transfer tabs.** `link_` / `rename_` / `unlink_houdini_project` keep the card's
+  limits (rename only inside the character folder, delete only directly in its
+  Houdini folder) but unlink BEFORE deleting. `transfer_houdini_setup` is a dry
+  run by default; its two gates (bakers without the UV channels they read,
+  another figure) are the drawer's own functions in `houdini-material-merge.ts`.
+  Targets must be linked to the character, the source may be any `.hip`.
+  `restore_houdini_backup` / `discard_houdini_backups` take only
+  `<dir>/backup/<name>_dthbak…` of a linked project (`isBackupOf`), and discard
+  leaves the refresh copies to the Python's own pruning.
+- **A tool that copies or renames a file reads the definition AGAIN before
+  saving it** — a copy takes a while, and a Save in the app in between must
+  survive. It checks that the definition can be saved BEFORE touching the disk,
+  and a save that fails afterwards answers with the file's new path.
+- **`get_rom_frames` with `includePresetPoses`** itemises the preset blocks by
+  parsing the rows `toPoseAssetCsv` emits (`presetPoses` in `@dth/rom`), so it
+  cannot disagree with the CSV. Null, with a note, where no validated template
+  applies.
+- **NOT live-run (2026-12-30), unit tests against a fake api only:**
+  `link_scene`, `link_` / `rename_` / `unlink_houdini_project`,
+  `get_houdini_nodes`, `transfer_houdini_setup`, the two backup tools,
+  `includePresetPoses` and the missing-texture answers of
+  `get_houdini_project_status`.
 - **Knowledge travels two ways.** `INSTRUCTIONS` in `mcp.rs` is what a client
   shows its model before any call — and what a client that loads tools on
   demand decides on — so it lists the TOPICS the server is for and stays under

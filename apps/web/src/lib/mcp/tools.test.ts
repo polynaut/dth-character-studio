@@ -22,6 +22,8 @@ const api = vi.hoisted(() => ({
   saveCharacter: vi.fn(),
   generateCharacterFiles: vi.fn(),
   resolvePresetFrames: vi.fn(),
+  fetchPoseAssetsCurrent: vi.fn(),
+  findDimTextureOwners: vi.fn(),
   openProject: vi.fn(),
   fetchCharacterRenameImpact: vi.fn(),
   applyCharacterRenameCleanup: vi.fn(),
@@ -114,6 +116,7 @@ describe('listTools', () => {
       'get_export_status',
       'create_character',
       'update_character',
+      'link_scene',
       'rename_character',
       'delete_character',
       'update_project_settings',
@@ -124,6 +127,13 @@ describe('listTools', () => {
       'get_houdini_project_status',
       'repair_houdini_project',
       'generate_houdini_project',
+      'link_houdini_project',
+      'rename_houdini_project',
+      'unlink_houdini_project',
+      'get_houdini_nodes',
+      'transfer_houdini_setup',
+      'restore_houdini_backup',
+      'discard_houdini_backups',
       'dth_guide',
       'open_project',
       'show_character',
@@ -238,6 +248,31 @@ describe('character references', () => {
 })
 
 describe('get_rom_frames', () => {
+  beforeEach(() => api.fetchPoseAssetsCurrent.mockResolvedValue({ version: '2.5.2', error: null }))
+
+  it('itemises the preset poses only when asked', async () => {
+    api.fetchCharacter.mockResolvedValue(character())
+    api.resolvePresetFrames.mockResolvedValue({ base: 328, gp: 0, dk: 0, phys: 0 })
+    const args = { project: PROJECT, character: 'lara-1' }
+    expect((await call('get_rom_frames', args)).json).not.toHaveProperty('presetPoses')
+    const { json } = await call('get_rom_frames', { ...args, includePresetPoses: true })
+    expect(json.presetPoses).toHaveLength(328)
+    expect(json.presetPoses[0]).toEqual({ frame: 0, section: 'RET', group: '', name: 'RestPose' })
+    expect(json).not.toHaveProperty('presetPosesNote')
+  })
+
+  it('says so when the preset poses are not known, instead of returning none', async () => {
+    api.fetchCharacter.mockResolvedValue(character())
+    api.resolvePresetFrames.mockResolvedValue({ base: 330, gp: 0, dk: 0, phys: 0 })
+    const { json } = await call('get_rom_frames', {
+      project: PROJECT,
+      character: 'lara-1',
+      includePresetPoses: true,
+    })
+    expect(json.presetPoses).toBeNull()
+    expect(json.presetPosesNote).toContain('no validated PoseAsset template')
+  })
+
   it('places custom poses after the measured preset blocks', async () => {
     const lara = characterSchema.parse({
       id: 'lara-1',
@@ -632,7 +667,7 @@ describe('the export run tools', () => {
         pipeline: null,
         interrupting: false,
         interrupted: false,
-        dazClosing: false,
+        dazClosing: null,
         ...view,
       }),
       loadHipSets: vi.fn(async () => {}),
@@ -663,6 +698,19 @@ describe('the export run tools', () => {
   })
 
   const args = { project: PROJECT, character: 'lara-1' }
+
+  it.each([
+    ['waiting', /nothing to do/],
+    ['stalled', /start it by hand/],
+  ])('says what a run waiting for Daz to close (%s) needs', async (phase, text) => {
+    api.fetchExecuteScenes.mockResolvedValue([])
+    api.fetchRomRunLog.mockResolvedValue(null)
+    const problem = { stage: 'launch', detail: 'not found' }
+    runs.liveExportRun.mockReturnValue(liveRun({ pending: true, dazClosing: { phase, problem } }))
+    const { json } = await call('get_export_status', args)
+    expect(json.run.waitingForDazToClose).toMatch(text)
+    expect(json.run.waitingProblem).toContain('not found')
+  })
 
   it('start_export plans, passes the app’s gates and arms the run', async () => {
     const result = await call('start_export', { ...args, scenes: [SCENE] })
@@ -850,6 +898,7 @@ describe('the Houdini project tools', () => {
       poseAssets: [],
       exportDirs: [`${FOLDER}/export`],
       exportSets: [],
+      refs: { missingTextures: [], rehomable: [] },
       ...overrides,
     }
   }
@@ -897,6 +946,25 @@ describe('the Houdini project tools', () => {
         'project-settings',
         'rewire',
         null,
+      ])
+    })
+
+    it('names what brings each missing baker texture back', async () => {
+      const [moved, lost, unknown] = ['X:/old/a.jpg', 'X:/old/b.jpg', 'X:/old/c.jpg']
+      api.fetchHoudiniProjectReports.mockResolvedValue(
+        reports({
+          scan: scan({ refs: { missingTextures: [moved, lost, unknown], rehomable: [moved] } }),
+          problems: [{ code: 'missing-textures', label: '3 baker textures are missing.' }],
+        }),
+      )
+      api.findDimTextureOwners.mockResolvedValue([{ path: lost, productName: 'Skin 9', sku: '123' }])
+      const { json } = await call('get_houdini_project_status', { project: PROJECT, character: 'lara-1' })
+      expect(api.findDimTextureOwners).toHaveBeenCalledWith([lost, unknown])
+      expect(json.projects[0].problems[0].repair).toBe('paths-portable')
+      expect(json.projects[0].missingTextures).toEqual([
+        { path: moved, repair: 'paths-portable' },
+        { path: lost, repair: null, product: 'Skin 9', sku: '123' },
+        { path: unknown, repair: null },
       ])
     })
 

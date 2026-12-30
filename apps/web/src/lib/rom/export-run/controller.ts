@@ -57,6 +57,7 @@ import {
   scriptFailureLines,
   tidyRunErrors,
 } from '#/lib/rom/execute-jobs.ts'
+import { DAZ_CLOSE_WAIT_START, waitForDazClose } from '#/lib/rom/daz-close-wait.ts'
 import { HOUDINI_CONSOLE_FILE } from '#/lib/rom/houdini-jobs.ts'
 
 import {
@@ -69,6 +70,7 @@ import {
 } from './toasts.ts'
 
 import type { ExportRunProgress } from '#/lib/rom/api.ts'
+import type { DazCloseWait } from '#/lib/rom/daz-close-wait.ts'
 import type { UnrealTarget } from '#/lib/rom/export-cards.ts'
 import type {
   ExportPipelineView,
@@ -123,8 +125,10 @@ export interface ExportRunView {
   unrealSince: number
   pipeline: ExportPipelineView | null
   /** A handoff written against a SHUTTING-DOWN Daz (running process, batch
-   *  never claimed) — the page's modal waits out the exit and relaunches. */
-  dazClosing: boolean
+   *  never claimed): this run is waiting out the exit and starts a fresh one
+   *  (`daz-close-wait.ts`). null = no such wait. The page shows it as a dialog;
+   *  it goes on without one. */
+  dazClosing: DazCloseWait | null
 }
 
 /** One thing the run SAID — the finish report, a warning, a refusal. Kept so
@@ -195,8 +199,8 @@ export interface ExportRunController {
   interrupt: () => Promise<{ ok: boolean; message: string }>
   /** Delete a job file Daz has not claimed yet. */
   abort: () => Promise<{ ok: boolean; message: string }>
-  /** The wait-for-Daz-close modal resolved / was closed. */
-  dazCloseSettled: (started: boolean) => void
+  /** The wait-for-Daz-close dialog was closed: stop waiting, keep the batch
+   *  queued. */
   dazCloseCancelled: () => void
   /** A handoff just went out — called with the scenes whose previous ROM
    *  findings it retires (see `scenesRetiredByRun`). Returns the unsubscribe. */
@@ -344,7 +348,7 @@ function createExportRunController(
     unrealRun: null,
     unrealSince: 0,
     pipeline: null,
-    dazClosing: false,
+    dazClosing: null,
   }
   let snapshot: ExportRunView = { ...view }
   const listeners = new Set<() => void>()
@@ -381,7 +385,29 @@ function createExportRunController(
   const setInterrupting = (value: boolean) => put('interrupting', value)
   const setPipeline = (value: ExportPipelineView | null) => put('pipeline', value)
   const setUnrealRun = (value: UnrealImportState | null) => put('unrealRun', value)
-  const setDazClosing = (value: boolean) => put('dazClosing', value)
+
+  /** Stops the wait for a closing Daz, while one is running. */
+  let stopDazCloseWait: (() => void) | null = null
+  /** Bumped per run start and abort: a claim wait that resolves after its run
+   *  was replaced must not start a wait for the new one. */
+  let runEpoch = 0
+  function endDazCloseWait() {
+    stopDazCloseWait?.()
+    stopDazCloseWait = null
+    put('dazClosing', null)
+  }
+  function startDazCloseWait() {
+    endDazCloseWait()
+    put('dazClosing', DAZ_CLOSE_WAIT_START)
+    stopDazCloseWait = waitForDazClose({
+      onChange: (wait) => put('dazClosing', wait),
+      onDone: (launched) => {
+        endDazCloseWait()
+        if (launched) toast.success('Daz Studio started — the export begins now.')
+        void refreshStatusCoalesced()
+      },
+    })
+  }
 
   // What the run says goes to the toasts AND into the record a caller without
   // a screen reads. The names below shadow the toast helpers on purpose, so
@@ -2179,6 +2205,8 @@ function createExportRunController(
     setAborting(true)
     try {
       await abortExporterJobs({ data: { projectId, id: characterId } })
+      runEpoch += 1
+      endDazCloseWait()
       setPending(false)
       clearPipeline()
       const message = 'Pending export jobs aborted — the job file was deleted.'
@@ -2208,6 +2236,8 @@ function createExportRunController(
     // A new run supersedes the previous outcome (see dismissFinishToasts).
     dismissFinishToasts()
     said.length = 0
+    runEpoch += 1
+    endDazCloseWait()
     start()
   }
 
@@ -2260,12 +2290,14 @@ function createExportRunController(
     // Only for a Daz that was ALREADY up — one we launched ourselves has its
     // own startup to get through and is not late by being slow.
     if (run.dazWasRunning) {
+      const epoch = runEpoch
       void awaitBatchPickup().then((claimed) => {
-        // Never claimed: that "running" Daz is most likely shutting down. The
-        // page's modal waits for the process to go and starts a fresh one; the
+        // Never claimed: that "running" Daz is most likely shutting down. Wait
+        // for the process to go and start a fresh one — here, not in the
+        // page's dialog, so a run nobody is looking at gets there too. The
         // job file stayed pending, so it is still abortable and the new Daz's
         // Runner can claim it.
-        if (!claimed) setDazClosing(true)
+        if (!claimed && epoch === runEpoch) startDazCloseWait()
       })
     }
   }
@@ -2347,12 +2379,7 @@ function createExportRunController(
     beginUnrealOnly,
     interrupt: onInterrupt,
     abort: onAbort,
-    dazCloseSettled: (launched) => {
-      setDazClosing(false)
-      if (launched) toast.success('Daz Studio started — the export begins now.')
-      void refreshStatusCoalesced()
-    },
-    dazCloseCancelled: () => setDazClosing(false),
+    dazCloseCancelled: endDazCloseWait,
     onRunStarted: (listener) => {
       runStartedListeners.add(listener)
       return () => {

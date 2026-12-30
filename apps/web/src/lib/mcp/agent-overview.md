@@ -40,10 +40,14 @@ alignment is the point of the app.
 | Find out what is installed and which projects exist | `studio_info`, `list_characters` |
 | Read a character, its ROM timeline, its export state | `get_character`, `get_rom_frames`, `get_export_status` |
 | Create or change a character (saved and generated like pressing Save) | `create_character`, `update_character`, `generate_character_files` |
+| Link a Daz scene: the primary one, or a further outfit (checked, copied in, hair pre-selected) | `link_scene` |
 | Rename or delete a character, change project settings | `rename_character`, `delete_character`, `update_project_settings`, `rename_project` |
 | Run the pipeline (launches Daz Studio / Houdini on the user's machine) | `start_export`, `get_export_status`, `stop_export` |
 | Create a Houdini project for a character (needs its Daz export on disk first) | `generate_houdini_project` |
+| Link, rename or unlink an existing Houdini project | `link_houdini_project`, `rename_houdini_project`, `unlink_houdini_project` |
 | Check a Houdini project and repair what the checks find | `get_houdini_project_status`, `repair_houdini_project` |
+| Copy a material, skeleton, occlusion or groom-occlusion setup from one Houdini project to another | `get_houdini_nodes`, `transfer_houdini_setup` |
+| Undo a repair or a transfer, or clear the backups it left | `restore_houdini_backup`, `discard_houdini_backups` |
 | Show the user something in the app | `open_project`, `show_character` |
 | Look something up in the user guide | `dth_guide` |
 
@@ -52,13 +56,22 @@ alignment is the point of the app.
 - Start with `studio_info`. It names the recent projects and the tool paths.
 - A write is refused while that character has unsaved edits in the app — ask the
   user to save or discard there; do not work around it.
-- Anything that removes files happens only when the call says so explicitly
-  (the `confirm…` arguments). When in doubt, ask the user first.
-- `start_export`, `generate_houdini_project` and a `repair_houdini_project` /
-  `get_houdini_project_status` call that runs hython start real programs and take from tens of seconds to
-  many minutes. Say so before you start one.
-- `repair_houdini_project` is a dry run unless you pass `dryRun: false`. Read
-  the dry run, tell the user what it would change, then run it for real.
+- Anything that removes or overwrites files happens only when the call says so
+  explicitly (the `confirm…` and `deleteFile` arguments). When in doubt, ask the
+  user first.
+- There is no tool that deletes a project, on purpose: the user does that in the
+  app. Do not remove a project folder by other means either.
+- Daz scenes are linked with `link_scene`, never by writing `scenePath` or
+  `extraScenes` with `update_character` — that skips the checks, the hair and the
+  GEN section.
+- `start_export`, `generate_houdini_project` and every call that runs hython
+  (`repair_houdini_project`, `transfer_houdini_setup`, and
+  `get_houdini_project_status` / `get_houdini_nodes` on a project without a
+  current scan) start real programs and take from tens of seconds to many
+  minutes. Say so before you start one.
+- `repair_houdini_project` and `transfer_houdini_setup` are dry runs unless you
+  pass `dryRun: false`. Read the dry run, tell the user what it would change,
+  then run it for real. The project must be closed in Houdini.
 - Exports are re-creatable from the definition and the Daz scene. The
   definition, the Daz scenes and the Houdini projects are what is precious.
 - The Daz and Houdini automation is Windows-only; defining characters and

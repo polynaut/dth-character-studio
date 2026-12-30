@@ -58,7 +58,6 @@ import { romAnimationPath } from '#/lib/rom/execute-jobs.ts'
 import { SceneValidationTable } from '#/components/scene-compat.tsx'
 import {
   charactersLinkedScenes,
-  primarySceneDerivation,
   sceneCompatFailed,
   sceneCompatHardFailed,
   sceneCompatRows,
@@ -72,9 +71,8 @@ import {
   sceneSubfolderConflict,
   suggestSceneSubfolder,
 } from '#/lib/scene-subfolder.ts'
-import { browseStart, displayDirOf, displayPath, extrasWithoutPrimary, normalizePath, parentDir } from '#/lib/path.ts'
-import { addScenePatch, primaryLinkPatch } from '#/lib/scene-add.ts'
-import { seedSceneHair } from '#/lib/groom-detect.ts'
+import { browseStart, displayDirOf, displayPath, normalizePath, parentDir } from '#/lib/path.ts'
+import { addScenePatch, primaryLinkPatch, primaryReplacePatch } from '#/lib/scene-add.ts'
 
 import type { CharacterLocation, SceneWearables } from '#/lib/rom/api.ts'
 import type { PersistCharacterPatch } from '#/lib/use-character-draft.ts'
@@ -888,36 +886,9 @@ export function DazSceneField({
             })
           : scene
         newPrimary = finalScene
-        const patch: Partial<Character> = {
-          scenePath: finalScene,
-          extraScenes: extrasWithoutPrimary(character.extraScenes, finalScene),
-        }
-        // The NEW primary decides the GEN section — the same rule as a relink
-        // (`primarySceneDerivation`); gender stays baked, like every non-first
-        // link. Unreadable scene → keep the stored values.
-        const scan = await sceneWearables({ data: { scenePath: finalScene } })
-        const derived = primarySceneDerivation(scan, character)
-        if (derived.sections) {
-          patch.sections = derived.sections
-          const genEnabled = derived.sections.GEN.enabled
-          if (genEnabled !== character.sections.GEN.enabled) {
-            toast.info(
-              genEnabled
-                ? 'Genitalia section enabled — the scene contains a GP/DK geograft.'
-                : 'Genitalia section disabled — no GP/DK geograft in the scene.',
-            )
-          }
-        }
-        // …and pre-selects its own hair, the one shared rule (`seedSceneHair`),
-        // exactly like creation, the first primary link and an added scene. A
-        // REPLACEMENT is a different scene with different hair: without this the
-        // new primary arrived with an empty hair list, and hair the studio is
-        // meant to keep out rode straight into the FBX. The old primary's record
-        // is left alone — it is inert once its scene is gone
-        // (`activeSceneOverrides`), and a curated list is never clobbered.
-        const seeded = seedSceneHair(finalScene, scan, character.sceneOverrides)
-        if (seeded) patch.sceneOverrides = seeded
-        return patch
+        // GEN derivation + hair seeding live in the shared builder
+        // (lib/scene-add.ts), like every other scene-linking path.
+        return primaryReplacePatch(finalScene, character, (m) => toast.info(m))
       },
       {
         toast: 'Replaced the primary Daz scene',

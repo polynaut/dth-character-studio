@@ -235,15 +235,21 @@ locks out every client set up with the old one.
   the same run the **DTH Export** panel starts, shown on the character's page
   like any other. The project has to be open in the studio, the character
   saved, and nothing is sent to Unreal unless the agent names the project.
+- An agent can link a Daz scene to a character, with the same checks the scene
+  card runs. A scene from outside is copied into the character folder, and your
+  original stays.
 - An agent can generate a Houdini project for a character, like **Generate
   project** does. The Daz export has to be on disk first, and an existing
   project of the same name is never overwritten.
 - An agent can read what the **Utils** checks say about a Houdini project and
   run their repairs. A repair is a dry run unless the agent's call says to
   write, and a written one leaves the same backup beside the project.
+- An agent can link, rename and unlink Houdini projects, copy node setups between
+  them, and undo a run from its backup. Deleting a project file or
+  overwriting it with a backup takes an explicit yes in the call.
 - The server also hands an agent this guide, so it can look up how DazToHue
   and the studio work instead of guessing.
-- Agents cannot delete a project.
+- Agents cannot delete a project. Only you can, in the app.
 
 Changes here apply at once — they don't wait for **Save**.
 

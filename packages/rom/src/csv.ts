@@ -446,6 +446,57 @@ export function templateBakedPoseNames(character: Character): Array<string> {
   return names
 }
 
+/** One pose inside a preset block, at the frame both artifacts have it on. */
+export interface PresetPose {
+  frame: number
+  section: 'RET' | 'JCM' | 'FAC' | 'GEN' | 'PHY'
+  /** The group's label — the bone of a JCM or physics group; '' where the
+   *  block names none (RET, FAC, most GEN groups). */
+  group: string
+  /** The resolved Unreal morph name: the pose name with its group's `_l`/`_r`
+   *  suffix applied, as {@link templateBakedPoseNames} spells it. */
+  name: string
+}
+
+/**
+ * The poses of the character's PRESET blocks, itemised — read off the rows
+ * {@link toPoseAssetCsv} emits, so the answer is the CSV Houdini imports and
+ * cannot disagree with it. Null when no validated template applies: the CSV then
+ * carries the custom sections only, and nothing here knows what the preset
+ * assets key on which frame.
+ */
+export function presetPoses(
+  character: Character,
+  frames: PresetFrames,
+  era: PoseAssetCsvEra,
+): Array<PresetPose> | null {
+  if (!poseAssetCsvValidated(character, era, frames.base, frames.gp, frames.phys, frames.dk)) {
+    return null
+  }
+  const lastPresetFrame = presetEndFrame(character.sections, character.gender, frames)
+  const poses: Array<PresetPose> = []
+  let group = ''
+  let token = ''
+  for (const line of toPoseAssetCsv(character, frames, era).content.split('\n')) {
+    const cols = line.split(',')
+    const type = cols[0]
+    if (type === 'JCMGROUP' || type === 'PHYGROUP') {
+      token = SUFFIX_TOKEN_BY_INDEX[Number(cols[2])] ?? ''
+      group = cols[3] ?? ''
+    } else if (type === 'FACGROUP' || type === 'GENGROUP') {
+      token = SUFFIX_TOKEN_BY_INDEX[Number(cols[3])] ?? ''
+      group = cols[4] ?? ''
+    } else if (
+      (type === 'RET' || type === 'JCM' || type === 'FAC' || type === 'GEN' || type === 'PHY') &&
+      // The custom rows of these sections start one frame later.
+      Number(cols[1]) <= lastPresetFrame
+    ) {
+      poses.push({ frame: Number(cols[1]), section: type, group, name: `${cols[2]}${token}` })
+    }
+  }
+  return poses
+}
+
 /**
  * Splices the character's custom sections (and the fixed PHY preset block, when
  * enabled) into a ground-truth PoseAsset template at its CUSTOM_SECTIONS sentinel.

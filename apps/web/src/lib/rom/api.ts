@@ -25,6 +25,7 @@ export { ProjectUnreachableError } from './storage'
 // --- core: active-project state + the session pose-asset catalog -----------
 export {
   fetchPoseAssets,
+  fetchPoseAssetsCurrent,
   getActiveProjectDir,
   rescanPoseAssets,
   setActiveProjectDir,
@@ -273,6 +274,7 @@ export {
   rewireHoudiniNetwork,
   refreshHoudiniAssets,
   houdiniUtilsReady,
+  isStudioBackup,
   repairHoudiniDefaults,
   repathHoudiniReferences,
   restoreHoudiniBackup,
