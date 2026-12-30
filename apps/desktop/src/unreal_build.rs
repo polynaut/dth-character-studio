@@ -8,7 +8,8 @@
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
@@ -30,6 +31,53 @@ const BUILD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 /// One build at a time: two would share the cache folder and fight over UBT.
 static BUILD_LOCK: Mutex<()> = Mutex::new(());
 
+/// How often a waiting or compiling call looks whether it should stop.
+const POLL: Duration = Duration::from_millis(250);
+
+const CANCELLED: &str = "Compiling the plugin was cancelled.";
+
+/// Every call of [`build_unreal_interact`] that has not returned yet — the one
+/// compiling and the ones waiting for their turn — with its "stop" flag.
+static RUNS: Mutex<Vec<(String, Arc<AtomicBool>)>> = Mutex::new(Vec::new());
+
+/// One call's entry in [`RUNS`], removed again when the call returns.
+struct Run(Arc<AtomicBool>);
+
+impl Run {
+    fn start(uproject_path: &str) -> Self {
+        let flag = Arc::new(AtomicBool::new(false));
+        runs().push((uproject_path.to_string(), flag.clone()));
+        Self(flag)
+    }
+
+    fn cancelled(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+impl Drop for Run {
+    fn drop(&mut self) {
+        runs().retain(|(_, flag)| !Arc::ptr_eq(flag, &self.0));
+    }
+}
+
+fn runs() -> MutexGuard<'static, Vec<(String, Arc<AtomicBool>)>> {
+    RUNS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Asks every running or waiting compile for this project to stop. `false`
+/// when there was none.
+fn cancel_runs(uproject_path: &str) -> bool {
+    let mut any = false;
+    for (path, flag) in runs().iter() {
+        if same_path(path, uproject_path) {
+            flag.store(true, Ordering::SeqCst);
+            any = true;
+        }
+    }
+    any
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct UnrealInteractBuildRequest {
@@ -39,10 +87,30 @@ pub(crate) struct UnrealInteractBuildRequest {
 }
 
 /// Compile the plugin for the project's engine and install it into
-/// `Plugins/DTHCharacterStudioInteract`. Returns the number of files copied.
+/// `Plugins/DTHCharacterStudioInteract`. Returns the number of files copied,
+/// or `None` when [`cancel_unreal_interact_build`] stopped it first.
 /// The project is only touched after the build succeeded.
 #[tauri::command(async)]
-pub fn build_unreal_interact(request: UnrealInteractBuildRequest) -> Result<u64, String> {
+pub fn build_unreal_interact(request: UnrealInteractBuildRequest) -> Result<Option<u64>, String> {
+    let run = Run::start(&request.uproject_path);
+    match build_and_install(&request, &run) {
+        // Whatever it failed on, the user had already asked for it to stop.
+        Err(_) if run.cancelled() => Ok(None),
+        result => result.map(Some),
+    }
+}
+
+/// Stop the compile for this project, whether it is running or still waiting
+/// behind another one. `false` when none was. The project is not touched by a
+/// stopped compile; one that is already past the compile and copying into the
+/// project finishes.
+#[tauri::command]
+pub fn cancel_unreal_interact_build(uproject_path: String) -> bool {
+    cancel_runs(&uproject_path)
+}
+
+fn build_and_install(request: &UnrealInteractBuildRequest, run: &Run) -> Result<u64, String> {
+    let stop = || run.cancelled();
     let project_dir = uproject_dir(&request.uproject_path)?;
     check_files(&request.files)?;
     if !cfg!(windows) {
@@ -54,14 +122,33 @@ pub fn build_unreal_interact(request: UnrealInteractBuildRequest) -> Result<u64,
     })?;
     refuse_while_open(&request.uproject_path)?;
 
-    let _guard = BUILD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = wait_for_turn(&stop)?;
     // Short on purpose: UnrealBuildTool nests deep below it and fails on MAX_PATH.
     let root = std::env::temp_dir().join("dthue");
-    let built = cached_build(&root, &engine_dir, &build_id, &request.files)?;
+    let built = cached_build(&root, &engine_dir, &build_id, &request.files, &stop)?;
+    if stop() {
+        return Err(CANCELLED.into());
+    }
     // The compile took minutes and this call may have waited on another one
     // before it: look again right before the project is touched.
     refuse_while_open(&request.uproject_path)?;
     install_built(&built, &project_dir.join("Plugins").join(PLUGIN))
+}
+
+/// [`BUILD_LOCK`], waited for in steps so that a call queued behind another
+/// project's compile can still be cancelled.
+fn wait_for_turn(stop: &dyn Fn() -> bool) -> Result<MutexGuard<'static, ()>, String> {
+    loop {
+        match BUILD_LOCK.try_lock() {
+            Ok(guard) => return Ok(guard),
+            Err(TryLockError::Poisoned(e)) => return Ok(e.into_inner()),
+            Err(TryLockError::WouldBlock) => {}
+        }
+        if stop() {
+            return Err(CANCELLED.into());
+        }
+        std::thread::sleep(POLL);
+    }
 }
 
 fn refuse_while_open(uproject_path: &str) -> Result<(), String> {
@@ -127,6 +214,7 @@ fn cached_build(
     engine_dir: &Path,
     build_id: &str,
     files: &BTreeMap<String, String>,
+    stop: &dyn Fn() -> bool,
 ) -> Result<PathBuf, String> {
     let cache = root.join(cache_key(build_id, engine_dir, files));
     if !build_id.is_empty() && cache.join(manifest_name()).is_file() {
@@ -139,7 +227,7 @@ fn cached_build(
     let work = root.join("w");
     let out = root.join("o");
     for dir in [&work, &out, &cache] {
-        remove_dir(dir)?;
+        clear_build_dir(dir)?;
     }
     let source = work.join(PLUGIN);
     for (rel, text) in files {
@@ -151,7 +239,18 @@ fn cached_build(
     }
 
     let log = root.join("build.log");
-    let ok = run_uat(&uat, &source.join(manifest_name()), &out, &log)?;
+    let ended = run_uat(&uat, &source.join(manifest_name()), &out, &log, stop);
+    let ok = match ended {
+        Ok(ok) => ok,
+        // Stopped: half a build is of no use to anyone. It is cleared here,
+        // patiently, so that the next compile does not meet it.
+        Err(e) => {
+            for dir in [&work, &out] {
+                let _ = clear_build_dir(dir);
+            }
+            return Err(e);
+        }
+    };
     let _ = std::fs::remove_dir_all(&work);
     if !ok || !out.join("Binaries").join("Win64").join("UnrealEditor.modules").is_file() {
         let text = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).into_owned();
@@ -174,7 +273,13 @@ fn cached_build(
     Ok(cache)
 }
 
-fn run_uat(uat: &Path, manifest: &Path, out: &Path, log: &Path) -> Result<bool, String> {
+fn run_uat(
+    uat: &Path,
+    manifest: &Path,
+    out: &Path,
+    log: &Path,
+    stop: &dyn Fn() -> bool,
+) -> Result<bool, String> {
     let file = std::fs::File::create(log).map_err(|e| e.to_string())?;
     let file_err = file.try_clone().map_err(|e| e.to_string())?;
     let mut command = std::process::Command::new(uat);
@@ -193,31 +298,66 @@ fn run_uat(uat: &Path, manifest: &Path, out: &Path, log: &Path) -> Result<bool, 
         command.creation_flags(CREATE_NO_WINDOW);
     }
     let mut child = command.spawn().map_err(|e| format!("Could not start RunUAT: {e}"))?;
+    match wait_or_stop(&mut child, BUILD_TIMEOUT, stop)? {
+        Ended::Exited(ok) => Ok(ok),
+        Ended::Cancelled => Err(CANCELLED.into()),
+        Ended::TimedOut => Err(format!(
+            "Compiling the plugin did not finish within {} minutes and was stopped. Log: {}",
+            BUILD_TIMEOUT.as_secs() / 60,
+            log.display()
+        )),
+    }
+}
+
+/// How a build process ended.
+#[derive(Debug, PartialEq)]
+enum Ended {
+    /// On its own; `true` for exit code 0.
+    Exited(bool),
+    /// It ran past the limit and was ended.
+    TimedOut,
+    /// `stop` said so and it was ended.
+    Cancelled,
+}
+
+/// Waits for `child`, and ends it with everything it started when `stop`
+/// answers `true` or `limit` has passed.
+fn wait_or_stop(
+    child: &mut std::process::Child,
+    limit: Duration,
+    stop: &dyn Fn() -> bool,
+) -> Result<Ended, String> {
     // RunUAT is a batch file that starts dotnet, UnrealBuildTool and the
     // compilers. The job ties all of them to this app: they stop when the
     // build is given up on AND when the app exits or crashes mid-build —
     // without it they would keep compiling and hold the work folder, and the
     // next install would fail at "Could not clear".
     #[cfg(windows)]
-    let mut job = job::KillOnClose::adopt(&child);
-    let deadline = Instant::now() + BUILD_TIMEOUT;
-    loop {
+    let job = job::KillOnClose::adopt(child);
+    let deadline = Instant::now() + limit;
+    let ended = loop {
         if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-            return Ok(status.success());
+            return Ok(Ended::Exited(status.success()));
+        }
+        if stop() {
+            break Ended::Cancelled;
         }
         if Instant::now() >= deadline {
-            #[cfg(windows)]
-            drop(job.take());
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(format!(
-                "Compiling the plugin did not finish within {} minutes and was stopped. Log: {}",
-                BUILD_TIMEOUT.as_secs() / 60,
-                log.display()
-            ));
+            break Ended::TimedOut;
         }
-        std::thread::sleep(Duration::from_millis(250));
+        std::thread::sleep(POLL);
+    };
+    // Before this returns the processes have to be gone, not only told to
+    // go: the caller clears the folders they worked in, and a compile started
+    // right after a cancelled one failed there with "Access is denied"
+    // (measured on UE 5.7, 2026-12-30).
+    #[cfg(windows)]
+    if let Some(job) = job {
+        job.end();
     }
+    let _ = child.kill();
+    let _ = child.wait();
+    Ok(ended)
 }
 
 /// A Windows job object that ends every process in it when it is closed.
@@ -225,12 +365,19 @@ fn run_uat(uat: &Path, manifest: &Path, out: &Path, log: &Path) -> Result<bool, 
 mod job {
     use std::os::windows::io::AsRawHandle;
 
+    use std::time::{Duration, Instant};
+
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
     use windows_sys::Win32::System::JobObjects::{
         AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-        SetInformationJobObject,
+        JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JobObjectBasicAccountingInformation, JobObjectExtendedLimitInformation,
+        QueryInformationJobObject, SetInformationJobObject, TerminateJobObject,
     };
+
+    /// How long [`KillOnClose::end`] waits for the processes to be gone.
+    /// CHOSEN, not measured. Past it the job is closed anyway.
+    const END_WAIT: Duration = Duration::from_secs(20);
 
     pub(super) struct KillOnClose(HANDLE);
 
@@ -260,6 +407,36 @@ mod job {
                 let assigned =
                     limited && AssignProcessToJobObject(job.0, child.as_raw_handle() as HANDLE) != 0;
                 assigned.then_some(job)
+            }
+        }
+    }
+
+    impl KillOnClose {
+        /// Ends every process in the job and waits until none is left.
+        pub(super) fn end(self) {
+            // SAFETY: plain Win32 calls on the job handle this owns.
+            unsafe { TerminateJobObject(self.0, 1) };
+            let until = Instant::now() + END_WAIT;
+            while self.active().is_some_and(|n| n > 0) && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+        }
+
+        /// How many processes of the job are still running, if Windows says.
+        pub(super) fn active(&self) -> Option<u32> {
+            // SAFETY: `info` is a zeroed plain-data struct of the size passed,
+            // and it outlives the call that fills it.
+            unsafe {
+                let mut info: JOBOBJECT_BASIC_ACCOUNTING_INFORMATION = std::mem::zeroed();
+                let size = std::mem::size_of::<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>() as u32;
+                let ok = QueryInformationJobObject(
+                    self.0,
+                    JobObjectBasicAccountingInformation,
+                    (&raw mut info).cast(),
+                    size,
+                    std::ptr::null_mut(),
+                ) != 0;
+                ok.then_some(info.ActiveProcesses)
             }
         }
     }
@@ -300,6 +477,25 @@ fn failure_message(log_text: &str, log: &Path) -> String {
             "Compiling the plugin failed: {reason} It needs the Visual Studio C++ build tools. Log: {}",
             log.display()
         )
+    }
+}
+
+/// How long [`clear_build_dir`] keeps trying. CHOSEN, not measured: a UE 5.7
+/// compile stopped after 25 s was ended and cleared 0.41 s later, once
+/// (`unreal_cancel_here`, 2026-12-30).
+const CLEAR_WAIT: Duration = Duration::from_secs(20);
+
+/// Removes a folder of the build cache, trying again while Windows refuses.
+/// Right after a compile was stopped it does refuse: its processes were gone
+/// (the job counted none) and the folder they wrote to still answered "Access
+/// is denied" (measured on UE 5.7, 2026-12-30).
+fn clear_build_dir(dir: &Path) -> Result<(), String> {
+    let until = Instant::now() + CLEAR_WAIT;
+    loop {
+        match remove_dir(dir) {
+            Err(_) if Instant::now() < until => std::thread::sleep(Duration::from_millis(100)),
+            result => return result,
+        }
     }
 }
 
@@ -438,6 +634,7 @@ mod tests {
             .unwrap();
         let job = job::KillOnClose::adopt(&child).expect("a job object");
         assert!(child.try_wait().unwrap().is_none(), "still running while the job is open");
+        assert!(job.active().is_some_and(|n| n > 0), "{:?}", job.active());
         drop(job);
         let ended = Instant::now() + Duration::from_secs(10);
         while child.try_wait().unwrap().is_none() {
@@ -446,13 +643,73 @@ mod tests {
         }
     }
 
-    /// Compiles the plugin in this repo with a real engine, through the same
-    /// code the app runs:
-    /// `DTH_UE_BUILD=<engine dir> cargo test unreal_build_here -- --ignored --nocapture`
-    /// (`<engine dir>|<plugin dir>` compiles another copy of the sources).
+    #[cfg(windows)]
+    fn ping(seconds: u32) -> std::process::Child {
+        std::process::Command::new("cmd")
+            .args(["/c", &format!("ping -n {seconds} 127.0.0.1")])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap()
+    }
+
+    #[cfg(windows)]
     #[test]
-    #[ignore = "machine-dependent: compiles a plugin with a real engine"]
-    fn unreal_build_here() {
+    fn a_running_build_process_is_ended_on_cancel_and_on_the_time_limit() {
+        // Cancelled after the first look: the process is gone when it returns.
+        let looks = std::cell::Cell::new(0);
+        let stop = || {
+            looks.set(looks.get() + 1);
+            looks.get() > 1
+        };
+        let mut child = ping(120);
+        let started = Instant::now();
+        assert_eq!(wait_or_stop(&mut child, Duration::from_secs(60), &stop), Ok(Ended::Cancelled));
+        assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
+        // `cmd` AND the `ping` it started are gone, not only told to go.
+        assert!(child.try_wait().unwrap().is_some(), "the process outlived the cancel");
+
+        let mut child = ping(120);
+        assert_eq!(wait_or_stop(&mut child, Duration::ZERO, &|| false), Ok(Ended::TimedOut));
+        assert!(child.try_wait().unwrap().is_some(), "the process outlived the limit");
+
+        // One that ends on its own reports how.
+        let mut child = std::process::Command::new("cmd").args(["/c", "exit 3"]).spawn().unwrap();
+        assert_eq!(wait_or_stop(&mut child, Duration::from_secs(60), &|| false), Ok(Ended::Exited(false)));
+    }
+
+    #[test]
+    fn a_cancel_reaches_only_the_runs_of_its_project() {
+        // Paths no other test uses: RUNS is shared by every test in the binary.
+        let mine = Run::start("X:/CancelTest/Mine.uproject");
+        let same = Run::start("x:\\canceltest\\Mine.uproject");
+        let other = Run::start("X:/CancelTest/Other.uproject");
+        assert!(cancel_runs("X:/CancelTest/Mine.uproject"));
+        assert!(mine.cancelled() && same.cancelled() && !other.cancelled());
+        // A returned call is forgotten: nothing is left to cancel for it, and
+        // the next call for that project starts without the old flag.
+        drop(mine);
+        drop(same);
+        assert!(!cancel_runs("X:/CancelTest/Mine.uproject"));
+        assert!(!Run::start("X:/CancelTest/Mine.uproject").cancelled());
+        drop(other);
+        assert!(!cancel_runs("X:/CancelTest/Other.uproject"));
+    }
+
+    #[test]
+    fn a_call_waiting_for_its_turn_can_be_cancelled() {
+        let held = BUILD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        assert_eq!(wait_for_turn(&|| true).err().as_deref(), Some(CANCELLED));
+        drop(held);
+        // The lock is shared with nothing else in the tests but this, so a
+        // free one is taken at once.
+        assert!(wait_for_turn(&|| true).is_ok());
+    }
+
+    /// The engine and the plugin sources `DTH_UE_BUILD` names:
+    /// `<engine dir>`, or `<engine dir>|<plugin dir>` for another copy of the
+    /// sources than this repo's.
+    fn engine_and_sources() -> (PathBuf, String, BTreeMap<String, String>) {
         let arg = std::env::var("DTH_UE_BUILD").unwrap();
         let repo = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/src/lib/rom/unreal-interact-plugin");
         let (engine, src) = arg.split_once('|').unwrap_or((&arg, repo));
@@ -470,10 +727,47 @@ mod tests {
             }
         }
         check_files(&files).unwrap();
-        let root = std::env::temp_dir().join("dthue");
         // The engine's own BuildId, so this build is the one the app reuses.
         let build_id = crate::unreal_install::engine_build_id(Path::new(engine));
-        let built = cached_build(&root, Path::new(engine), &build_id, &files).unwrap();
+        (PathBuf::from(engine), build_id, files)
+    }
+
+    /// Compiles the plugin in this repo with a real engine, through the same
+    /// code the app runs:
+    /// `DTH_UE_BUILD=<engine dir> cargo test unreal_build_here -- --ignored --nocapture`
+    #[test]
+    #[ignore = "machine-dependent: compiles a plugin with a real engine"]
+    fn unreal_build_here() {
+        let (engine, build_id, files) = engine_and_sources();
+        let root = std::env::temp_dir().join("dthue");
+        let built = cached_build(&root, &engine, &build_id, &files, &|| false).unwrap();
         println!("built: {} (engine BuildId {build_id:?})", built.display());
+    }
+
+    /// Stops a real compile part-way and starts the next one at once, which is
+    /// what someone does who stopped it by mistake. In a folder of its own, so
+    /// the app's build cache is left alone:
+    /// `DTH_UE_BUILD=<engine dir> cargo test unreal_cancel_here -- --ignored --nocapture`
+    /// (`DTH_UE_CANCEL_AFTER=<seconds>` moves the moment, 25 by default).
+    #[test]
+    #[ignore = "machine-dependent: compiles a plugin with a real engine"]
+    fn unreal_cancel_here() {
+        let (engine, build_id, files) = engine_and_sources();
+        let after = std::env::var("DTH_UE_CANCEL_AFTER").ok().and_then(|s| s.parse().ok()).unwrap_or(25);
+        let root = std::env::temp_dir().join("dthuec");
+        let _ = std::fs::remove_dir_all(&root);
+        let started = Instant::now();
+        let stop = || started.elapsed() >= Duration::from_secs(after);
+        let stopped = cached_build(&root, &engine, &build_id, &files, &stop);
+        let ending = started.elapsed().saturating_sub(Duration::from_secs(after));
+        println!("asked to stop after {after} s, returned {ending:?} later: {stopped:?}");
+        assert_eq!(stopped.err().as_deref(), Some(CANCELLED));
+        for left in ["w", "o"] {
+            assert!(!root.join(left).exists(), "{left} was left behind");
+        }
+        let again = Instant::now();
+        let built = cached_build(&root, &engine, &build_id, &files, &|| false).unwrap();
+        println!("built right after it in {:?}: {}", again.elapsed(), built.display());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

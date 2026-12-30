@@ -1,5 +1,6 @@
 #include "AnimGraphNode_DTHShaftGuide.h"
 #include "DTHInteractEditorLibrary.h"
+#include "DTHInteractGuides.h"
 
 #include "AnimGraphNode_LinkedAnimGraph.h"
 #include "AnimGraphNode_LinkedInputPose.h"
@@ -24,8 +25,10 @@
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/PackageName.h"
 #include "Modules/ModuleManager.h"
+#include "ObjectTools.h"
 #include "Rendering/SkeletalMeshLODModel.h"
 #include "Rendering/SkeletalMeshModel.h"
+#include "ToolMenus.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "UObject/UObjectIterator.h"
@@ -147,30 +150,76 @@ namespace
 	}
 
 	// The guides in the folder, and of those the ones no skeletal mesh of the
-	// project maps to any more: its mesh was renamed, moved or deleted. A
-	// guide is found from its mesh, never the other way round, so every mesh
-	// the asset registry knows is asked for the name its guide would have.
-	// Reads the registry only and loads nothing.
-	void FindGuides(IAssetRegistry& Registry, TArray<FName>& OutLive, TArray<FName>& OutOrphaned)
+	// project maps to any more. Reads the registry only and loads nothing.
+	void FindGuides(IAssetRegistry& Registry, TArray<FAssetData>& OutLive, TArray<FAssetData>& OutOrphaned)
 	{
 		TArray<FAssetData> Guides;
 		Registry.GetAssetsByPath(FName(DTHInteract::GuideFolder), Guides, true);
 		TArray<FAssetData> Meshes;
 		Registry.GetAssetsByClass(USkeletalMesh::StaticClass()->GetClassPathName(), Meshes, true);
-		TSet<FName> Wanted;
-		for (const FAssetData& Mesh : Meshes)
-		{
-			Wanted.Add(FName(*DTHInteract::GuidePackageName(Mesh.AssetName.ToString(), Mesh.GetObjectPathString())));
-		}
-		for (const FAssetData& Guide : Guides)
-		{
-			if (!Guide.AssetName.ToString().StartsWith(TEXT("ABP_DTH_Guide_"))) continue;
-			// No mesh at all means the registry could not be read, not that
-			// every guide lost its mesh. Leaving a guide out of a cook by
-			// mistake turns guidance off in the game, so the doubt keeps it.
-			(Meshes.IsEmpty() || Wanted.Contains(Guide.PackageName) ? OutLive : OutOrphaned).AddUnique(Guide.PackageName);
-		}
+		DTHInteractEditor::SplitGuides(Guides, Meshes, OutLive, OutOrphaned);
 	}
+
+	IAssetRegistry& GetRegistry()
+	{
+		return FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+	}
+}
+
+void DTHInteractEditor::SplitGuides(const TArray<FAssetData>& Guides, const TArray<FAssetData>& Meshes, TArray<FAssetData>& OutLive, TArray<FAssetData>& OutOrphaned)
+{
+	// A guide is found from its mesh, never the other way round, so every
+	// mesh is asked for the name its guide would have.
+	TSet<FName> Wanted;
+	for (const FAssetData& Mesh : Meshes)
+	{
+		Wanted.Add(FName(*DTHInteract::GuidePackageName(Mesh.AssetName.ToString(), Mesh.GetObjectPathString())));
+	}
+	TSet<FName> Seen;
+	for (const FAssetData& Guide : Guides)
+	{
+		if (!Guide.AssetName.ToString().StartsWith(TEXT("ABP_DTH_Guide_")) || Seen.Contains(Guide.PackageName)) continue;
+		Seen.Add(Guide.PackageName);
+		// No mesh at all means the registry could not be read, not that
+		// every guide lost its mesh. Leaving a guide out of a cook by
+		// mistake turns guidance off in the game, and offering it for
+		// deletion would be worse, so the doubt keeps it.
+		(Meshes.IsEmpty() || Wanted.Contains(Guide.PackageName) ? OutLive : OutOrphaned).Add(Guide);
+	}
+}
+
+TArray<FAssetData> UDTHInteractEditorLibrary::FindOrphanedShaftGuides()
+{
+	TArray<FAssetData> Live, Orphaned;
+	IAssetRegistry& Registry = GetRegistry();
+	// Half a registry knows half the meshes, and every guide of the other
+	// half would look orphaned.
+	if (!Registry.IsLoadingAssets()) FindGuides(Registry, Live, Orphaned);
+	return Orphaned;
+}
+
+int32 UDTHInteractEditorLibrary::CleanUpShaftGuides()
+{
+	if (!GEditor || IsRunningCommandlet()) return 0;
+	if (GEditor->PlayWorld)
+	{
+		Notify(LOCTEXT("CleanUpInPlay", "Stop Play before cleaning up shaft guides."));
+		return 0;
+	}
+	if (GetRegistry().IsLoadingAssets())
+	{
+		Notify(LOCTEXT("CleanUpLoading", "Unreal is still reading the project's assets. Clean up shaft guides when it is done."));
+		return 0;
+	}
+	const TArray<FAssetData> Orphaned = FindOrphanedShaftGuides();
+	if (Orphaned.IsEmpty())
+	{
+		Notify(LOCTEXT("CleanUpNothing", "Every shaft guide still belongs to a skeletal mesh. Nothing to clean up."));
+		return 0;
+	}
+	// The editor's own delete dialog: it lists the guides and what still
+	// refers to them, and deletes nothing until it is confirmed there.
+	return ObjectTools::DeleteAssets(Orphaned, true);
 }
 
 float UDTHInteractEditorLibrary::MeasureShaftDiameter(USkeletalMesh* Mesh)
@@ -290,22 +339,26 @@ public:
 		// The runtime loads guides by path, so nothing else pulls them into a cook.
 		CookHandle = FGameDelegates::Get().GetModifyCookDelegate().AddLambda([](TConstArrayView<const ITargetPlatform*>, TArray<FName>& Packages, TArray<FName>&)
 		{
-			IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+			IAssetRegistry& Registry = GetRegistry();
 			// The meshes decide which guides are still wanted, so the whole
 			// registry has to be there, not only the guide folder.
 			Registry.WaitForCompletion();
 			Registry.ScanPathsSynchronous({FString(DTHInteract::GuideFolder)});
-			TArray<FName> Live, Orphaned;
+			TArray<FAssetData> Live, Orphaned;
 			FindGuides(Registry, Live, Orphaned);
-			for (const FName& Guide : Live) Packages.AddUnique(Guide);
+			for (const FAssetData& Guide : Live) Packages.AddUnique(Guide.PackageName);
 			// A guide without a mesh would drag its skeleton and the old
 			// post-process blueprint into the cook for nothing.
-			for (const FName& Guide : Orphaned)
+			for (const FAssetData& Guide : Orphaned)
 			{
-				UE_LOG(LogDTHInteractEditor, Warning, TEXT("%s is left out of the cook: no skeletal mesh in the project maps to it any more. Delete it."), *Guide.ToString());
+				UE_LOG(LogDTHInteractEditor, Warning, TEXT("%s is left out of the cook: no skeletal mesh in the project maps to it any more. Tools > Clean Up Shaft Guides in the editor lists it for deletion."), *Guide.PackageName.ToString());
 			}
 		});
 		if (IsRunningCommandlet()) return;
+		if (GIsEditor)
+		{
+			UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FDTHInteractEditorModule::RegisterMenus));
+		}
 		TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FDTHInteractEditorModule::Tick), 2.f);
 		PieHandle = FEditorDelegates::PreBeginPIE.AddLambda([this](bool) { Prepare(); });
 	}
@@ -315,9 +368,24 @@ public:
 		FGameDelegates::Get().GetModifyCookDelegate().Remove(CookHandle);
 		FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
 		FEditorDelegates::PreBeginPIE.Remove(PieHandle);
+		UToolMenus::UnRegisterStartupCallback(this);
+		UToolMenus::UnregisterOwner(this);
 	}
 
 private:
+	void RegisterMenus()
+	{
+		FToolMenuOwnerScoped Owner(this);
+		UToolMenu* Menu = UToolMenus::Get()->ExtendMenu("LevelEditor.MainMenu.Tools");
+		FToolMenuSection& Section = Menu->FindOrAddSection("DTHCharacterStudio", LOCTEXT("MenuSection", "DTH Character Studio"));
+		Section.AddMenuEntry(
+			"DTHCleanUpShaftGuides",
+			LOCTEXT("CleanUpLabel", "Clean Up Shaft Guides..."),
+			LOCTEXT("CleanUpTooltip", "Lists the generated shaft guides whose skeletal mesh was renamed, moved or deleted, and asks before it deletes any of them."),
+			FSlateIcon(),
+			FUIAction(FExecuteAction::CreateLambda([] { UDTHInteractEditorLibrary::CleanUpShaftGuides(); })));
+	}
+
 	bool Tick(float)
 	{
 		Prepare();
@@ -354,18 +422,23 @@ private:
 	}
 
 	// Once a session, as soon as the asset registry has read the project:
-	// name the guides whose mesh is gone. They are never deleted from here.
+	// name the guides whose mesh is gone, and say where they can be cleaned
+	// up. They are never deleted from here.
 	void ReportOrphans()
 	{
 		if (bOrphansReported) return;
-		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+		IAssetRegistry& Registry = GetRegistry();
 		if (Registry.IsLoadingAssets()) return;
 		bOrphansReported = true;
-		TArray<FName> Live, Orphaned;
+		TArray<FAssetData> Live, Orphaned;
 		FindGuides(Registry, Live, Orphaned);
-		for (const FName& Guide : Orphaned)
+		for (const FAssetData& Guide : Orphaned)
 		{
-			UE_LOG(LogDTHInteractEditor, Warning, TEXT("%s belongs to no skeletal mesh in the project any more. It is left out of cooks and can be deleted."), *Guide.ToString());
+			UE_LOG(LogDTHInteractEditor, Warning, TEXT("%s belongs to no skeletal mesh in the project any more. It is left out of cooks. Tools > Clean Up Shaft Guides lists it for deletion."), *Guide.PackageName.ToString());
+		}
+		if (!Orphaned.IsEmpty())
+		{
+			Notify(FText::Format(LOCTEXT("OrphansFound", "{0} {0}|plural(one=shaft guide belongs,other=shaft guides belong) to no skeletal mesh any more. Tools > Clean Up Shaft Guides lists them."), FText::AsNumber(Orphaned.Num())));
 		}
 	}
 

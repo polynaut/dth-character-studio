@@ -199,6 +199,7 @@ pub fn run() {
             unreal_install::unreal_project_state,
             unreal_install::install_unreal_plugin,
             unreal_build::build_unreal_interact,
+            unreal_build::cancel_unreal_interact_build,
             drives::unc_for_path,
             drives::ensure_network_drives,
             elevation::elevated_session,

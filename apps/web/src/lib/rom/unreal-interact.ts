@@ -43,11 +43,14 @@ export const UNREAL_INTERACT_UPLUGIN = `${UNREAL_INTERACT_NAME}.uplugin`
  * - 7 — rewritten as a C++ runtime plugin. A component pairs the figures and
  *   drives the morph, the DTH Shaft Guide anim node bends the shaft along a
  *   smooth curve, and the diameter is measured once in the editor.
- * - 8 — the first version in a release. The shaft no longer waits on a
+ * - 8 — never released. The shaft no longer waits on a
  *   Golden Palace figure that is attached to it (a tick cycle), a graph that
  *   already holds the guide node keeps the generated guide off, the editor
  *   says when it creates a guide asset, and guides without a mesh stay out
  *   of cooks.
+ * - 9 — the first version in a release. Tools → Clean Up Shaft Guides in the
+ *   Unreal editor lists the guides without a mesh in the editor's delete
+ *   dialog; nothing is deleted without that confirmation.
  */
 export const UNREAL_INTERACT_VERSION = bridgeVersionFrom(manifest)
 

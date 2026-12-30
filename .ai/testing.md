@@ -538,8 +538,8 @@ as "Compiling the plugin failed". What CI does hold:
   `Version`. Any edit under `Source/` fails it until the pin is renewed, and
   its comment sends you here.
 - The `unreal_build.rs` unit tests cover the file allow-list, the cache key,
-  the open-editor rule, the failure text and the job object (a real child
-  process, Windows only).
+  the open-editor rule, the failure text, the job object and the stop (real
+  child processes, Windows only), and which calls a cancel reaches.
 
 An edit to the C++ owes, on a machine with the engines (run from
 `apps/desktop`; Git Bash syntax):
@@ -550,7 +550,8 @@ An edit to the C++ owes, on a machine with the engines (run from
    compiler output. About a minute per engine (measured 2026-12-30). It keeps
    one build, so the last engine you compile for is the one left in the cache.
 2. **Run the `DTHInteract.*` automation tests.** They cover the engine-free
-   math in `DTHInteractCore.h` and the guide name, nothing that needs a level.
+   math in `DTHInteractCore.h`, the guide name, which guides count as orphaned
+   and that the Tools menu holds the clean-up entry. Nothing that needs a level.
    Headless, without touching a real project (measured 2026-12-30 on UE 5.7,
    about 30 s): make an empty folder with a `Scratch.uproject` holding
    `{"FileVersion":3,"EngineAssociation":"5.7","Plugins":[{"Name":"DTHCharacterStudioInteract","Enabled":true}]}`,
@@ -564,4 +565,12 @@ An edit to the C++ owes, on a machine with the engines (run from
    line in `unreal-interact.ts`, renew the pin. Without the bump a project
    that already has the plugin is never offered the new one.
 4. Say in the PR which engines compiled and what ran in an editor. A compile
-   is not a run: pairing, the guide and a cook are only verified by hand.
+   is not a run: pairing, the guide, a cook and the clean-up's delete dialog
+   are only verified by hand.
+
+A change to how a compile is stopped (`wait_or_stop`, the job, the clearing)
+owes `DTH_UE_BUILD='<engine dir>' cargo test --locked unreal_cancel_here -- --ignored --nocapture`:
+it stops a real compile after 25 s and compiles again at once, in
+`%TEMP%/dthuec` so the app's cache is left alone. The unit tests cannot stand
+in for it: with a `ping` child everything passed while the real compile left
+its folder locked (see `gotchas-desktop.md`).

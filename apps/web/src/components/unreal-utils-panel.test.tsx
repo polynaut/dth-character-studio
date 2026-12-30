@@ -62,7 +62,17 @@ const installUnrealPlugin = vi.fn(
   async (_: { data: { pluginPath: string; uprojectPath: string; overwrite: boolean } }) => 5,
 )
 const installUnrealBridge = vi.fn(async (_: { data: { uprojectPath: string } }) => 3)
-const installUnrealInteract = vi.fn(async (_: { data: { uprojectPath: string } }) => 3)
+const installUnrealInteract = vi.fn(
+  async (_: { data: { uprojectPath: string } }): Promise<number | null> => 3,
+)
+const cancelUnrealInteractBuild = vi.fn(async (_: { data: { uprojectPath: string } }) => true)
+const toast = vi.hoisted(() => ({
+  success: vi.fn(),
+  warning: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+}))
+vi.mock('sonner', () => ({ toast }))
 const installUnrealImporterPipeline = vi.fn(async (_: { data: { uprojectPath: string } }) => 1)
 const unrealImporterPipelineState = vi.fn(async (): Promise<string> => 'installed')
 const detectUnrealEngines = vi.fn(async () => ({
@@ -81,6 +91,8 @@ vi.mock('#/lib/rom/api.ts', () => ({
   }) => installUnrealPlugin(args),
   installUnrealBridge: (args: { data: { uprojectPath: string } }) => installUnrealBridge(args),
   installUnrealInteract: (args: { data: { uprojectPath: string } }) => installUnrealInteract(args),
+  cancelUnrealInteractBuild: (args: { data: { uprojectPath: string } }) =>
+    cancelUnrealInteractBuild(args),
   installUnrealImporterPipeline: (args: { data: { uprojectPath: string } }) =>
     installUnrealImporterPipeline(args),
   unrealImporterPipelineState: () => unrealImporterPipelineState(),
@@ -152,6 +164,66 @@ describe('UnrealUtilsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Install$/ }))
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(installUnrealInteract.mock.calls[0][0].data).toEqual({ uprojectPath: UPROJECT })
+  })
+
+  it('stops the compile on request, and with it the rest of the run', async () => {
+    const onClose = vi.fn()
+    const onInstalled = vi.fn()
+    // The compile runs until it is told to stop, then answers "stopped".
+    let answer: (files: number | null) => void = () => {}
+    installUnrealInteract.mockImplementationOnce(
+      () => new Promise<number | null>((resolve) => (answer = resolve)),
+    )
+    cancelUnrealInteractBuild.mockImplementationOnce(async () => {
+      answer(null)
+      return true
+    })
+    render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={onClose} onInstalled={onInstalled} />)
+    const row = (await screen.findByText('Plugins/DTHCharacterStudioInteract')).closest('label')!
+    fireEvent.click(row.querySelector('input')!)
+    // Nothing to stop before the run, and nothing while the copies before
+    // the compile run.
+    expect(screen.queryByRole('button', { name: 'Stop compiling' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Install$/ }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop compiling' }))
+    await waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1))
+    expect(cancelUnrealInteractBuild.mock.calls[0][0].data).toEqual({ uprojectPath: UPROJECT })
+    // What ran before the compile is installed and reported; the two plugin
+    // builds behind it never started.
+    const text = toast.info.mock.calls[0][0] as string
+    expect(text).toContain('Compiling was stopped')
+    expect(text).toContain('DTH content (12 files)')
+    expect(text).toContain('2 more items were not started')
+    expect(installUnrealPlugin).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(onInstalled).toHaveBeenCalledWith(true)
+    // The drawer stays, with what the stop kept from installing still ticked.
+    expect(onClose).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Install$/ })).toBeTruthy())
+    const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
+    expect(boxes.map((box) => box.checked)).toEqual([false, false, true, true, true])
+  })
+
+  it('goes on with the run when there was no compile left to stop', async () => {
+    const onClose = vi.fn()
+    let answer: (files: number | null) => void = () => {}
+    installUnrealInteract.mockImplementationOnce(
+      () => new Promise<number | null>((resolve) => (answer = resolve)),
+    )
+    // Too late: the compile had finished and the copy into the project ran.
+    cancelUnrealInteractBuild.mockResolvedValueOnce(false)
+    render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={onClose} onInstalled={() => {}} />)
+    const row = (await screen.findByText('Plugins/DTHCharacterStudioInteract')).closest('label')!
+    fireEvent.click(row.querySelector('input')!)
+    fireEvent.click(screen.getByRole('button', { name: /Install$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop compiling' }))
+    await waitFor(() => expect(cancelUnrealInteractBuild).toHaveBeenCalledTimes(1))
+    answer(48)
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(installUnrealPlugin).toHaveBeenCalledTimes(2)
+    expect(toast.info).not.toHaveBeenCalled()
+    expect(toast.success.mock.calls[0][0]).toContain('DTH Character Studio Interact (48 files)')
   })
 
   it('pre-ticks an outdated contact plugin', async () => {

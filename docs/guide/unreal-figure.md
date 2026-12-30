@@ -92,8 +92,10 @@ written in C++ so that it can also run in a packaged game. So far it has only
 been tested in the editor (Simulate, Unreal Engine 5.8), not in a packaged
 game. Close Unreal and tick the plugin in the project's
 [Utils drawer](./03-first-project.md#linking-unreal-projects). The studio
-compiles it for the project's engine, which takes a minute or more. This needs
-Windows, an engine from the Epic launcher and the Visual Studio C++ build tools.
+compiles it for the project's engine, which takes a minute or more. **Stop
+compiling** in the drawer ends it; the project is then left as it was. This
+needs Windows, an engine from the Epic launcher and the Visual Studio C++ build
+tools.
 After the project moves to another engine version, the drawer offers the plugin
 again, because it has to be compiled for that engine.
 
@@ -119,8 +121,11 @@ before you package.
 The editor saves these assets without asking and does not add them to source
 control. Add them yourself: on a machine without them the game runs with
 guidance off. When a mesh is renamed, moved or deleted, its old asset stays
-behind. The plugin leaves it out of cooks and names it in the Output Log;
-delete it by hand.
+behind. The plugin leaves it out of cooks, names it in the Output Log and
+shows a notice when the editor starts. **Tools → Clean Up Shaft Guides…** in
+Unreal lists these assets in Unreal's own delete dialog. Nothing is deleted
+until you confirm there. This clean-up has been tested without a window only;
+the dialog itself has not been run yet.
 
 <details>
 <summary><strong>Settings and manual setup</strong></summary>

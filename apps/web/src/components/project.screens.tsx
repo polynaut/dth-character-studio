@@ -110,6 +110,36 @@ export default defineScreens('Project', [
     },
   },
   {
+    id: 'unreal-utils-compiling',
+    title: 'Unreal Utils: compiling the contact plugin',
+    description: 'The row says it is compiling, and the footer offers to stop it.',
+    route,
+    seed: {
+      activeProjectFile: P.dcsp,
+      unrealProjects: [UPROJECT],
+      unrealEngineInstalls: [{ version: '5.7', path: 'C:/Program Files/Epic Games/UE_5.7' }],
+    },
+    // The compile never answers, so the drawer stays in this state.
+    tune: (seed) => {
+      seed.unrealInteractCompileHangs = true
+    },
+    drive: async (root) => {
+      await clickByName(root, /Utils for DemoGame/)
+      await waitFor(() => document.body.textContent?.includes('DTH Character Studio Interact'))
+      // The row is opt-in, and its checkbox is a plain input. The drawer's
+      // one tab is also named Install, so the button is picked by hand too.
+      const row = [...document.body.querySelectorAll('label')].find((label) =>
+        label.textContent?.includes('DTH Character Studio Interact'),
+      )
+      row?.querySelector('input')?.click()
+      const install = [...document.body.querySelectorAll('button:not([role="tab"])')].find(
+        (button) => button.textContent?.trim() === 'Install',
+      )
+      ;(install as HTMLElement | undefined)?.click()
+      await waitFor(() => document.body.textContent?.includes('Stop compiling'))
+    },
+  },
+  {
     id: 'unreal-utils-importer-pipeline-missing',
     title: 'Unreal Utils: importer pipeline missing',
     description: 'The project cannot import a .dth file yet; the drawer offers the setting.',

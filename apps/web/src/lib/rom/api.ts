@@ -171,6 +171,7 @@ export {
   fetchUnrealImportProgress,
   installUnrealBridge,
   installUnrealInteract,
+  cancelUnrealInteractBuild,
   openUnrealForPendingJob,
   startUnrealImport,
   unrealExportSets,

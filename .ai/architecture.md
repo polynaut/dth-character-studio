@@ -152,7 +152,13 @@ a plain browser with native features as no-ops):
   project's engine with `RunUAT BuildPlugin`, caches the newest build in
   `%TEMP%/dthue` and replaces the installed folder as a whole.
   - The compile runs in a Windows job object, so its process tree ends when
-    the build is given up on (a chosen 30-minute limit) or the app exits.
+    the build is given up on (a chosen 30-minute limit), stopped, or the app
+    exits.
+  - `cancel_unreal_interact_build` stops it: every call of
+    `build_unreal_interact` carries a flag (`RUNS`), looked at while it waits
+    for its turn, while RunUAT runs and before the install. A stopped call
+    answers `null` (not an error), and the drawer's **Stop compiling** ends
+    the rest of the run with it. The project is not touched.
   - It refuses while an editor has the project open OR an editor's project
     cannot be read (`UnrealOpenProjects.unknown`), before the compile and
     again right before the install.
@@ -175,7 +181,11 @@ a plain browser with native features as no-ops):
     measured diameter. The runtime finds it by a path derived from the mesh
     and sets it as post-process override; a `ModifyCook` hook adds the guides
     to cooks, minus those no skeletal mesh maps to any more. It never deletes
-    a guide, and shows an editor notice when it creates one.
+    a guide on its own, and shows an editor notice when it creates one.
+    **Tools → Clean Up Shaft Guides…** (`CleanUpShaftGuides`) hands the
+    orphaned ones to the editor's delete dialog, which is the preview and the
+    confirmation. `SplitGuides` decides what is orphaned, for the cook and for
+    the clean-up alike.
 - `lib/rom/export-run/` — **the DTH Export run, driven from one place.**
   `controller.ts`: one run controller per character per window
   (`exportRunController(projectId, characterId)`) owns the whole lifecycle that
@@ -295,7 +305,7 @@ Renaming a project
 (`storage.renameManifestFile`) and calls `sync_renamed_project_window` to
 live-re-title + re-pin every open window on the old file (no close/reopen).
 
-**FFI surface: 64 commands** (count re-verified 2026-12-30 by counting the
+**FFI surface: 65 commands** (count re-verified 2026-12-30 by counting the
 `generate_handler!` entries — it has drifted twice before; count it, don't
 trust it) registered in
 `generate_handler!` — installs
@@ -304,8 +314,8 @@ plus `install_unreal_plugin` and `install_dth_plugins_elevated` — the same plu
 copy, run by an elevated helper process; see elevate.rs), the Unreal side (`unreal_engine_installs` — HKLM
 Epic-launcher registry, `scan_unreal_plugins` — the configured plugin-source
 folders, `unreal_project_state` — a `.uproject`'s engine association + what it
-already carries; see unreal_install.rs; `build_unreal_interact` in
-unreal_build.rs),
+already carries; see unreal_install.rs; `build_unreal_interact` and
+`cancel_unreal_interact_build` in unreal_build.rs),
 scans (`list_daz_assets`, `scan_duf_files`, `pose_asset_frames`,
 `scene_wearables`, `find_dim_owners` — which installed product a DIM install
 manifest claims a PATH for, the Utils drawer's missing-texture product lookup;

@@ -80,16 +80,31 @@ export async function installUnrealBridge({ data }: { data: unknown }): Promise<
 /**
  * Compile the C++ contact plugin for the project's engine and install it.
  * Takes minutes the first time for an engine build; later installs reuse the
- * cached build. Returns how many files were installed.
+ * cached build. Returns how many files were installed, or `null` when
+ * {@link cancelUnrealInteractBuild} stopped it — the project is then untouched.
  */
-export async function installUnrealInteract({ data }: { data: unknown }): Promise<number> {
+export async function installUnrealInteract({ data }: { data: unknown }): Promise<number | null> {
   const { uprojectPath } = z.object({ uprojectPath: z.string().min(1) }).parse(data)
   if (!isTauri()) throw new Error('Installing the contact plugin needs the desktop app.')
-  return z.number().parse(
-    await invoke('build_unreal_interact', {
-      request: { uprojectPath, files: interactPluginFiles() },
-    }),
-  )
+  return z
+    .number()
+    .nullable()
+    .parse(
+      await invoke('build_unreal_interact', {
+        request: { uprojectPath, files: interactPluginFiles() },
+      }),
+    )
+}
+
+/**
+ * Stop the contact plugin's compile for this project, running or still
+ * queued behind another project's. `false` when there was none to stop — it
+ * had finished, or was already copying into the project.
+ */
+export async function cancelUnrealInteractBuild({ data }: { data: unknown }): Promise<boolean> {
+  const { uprojectPath } = z.object({ uprojectPath: z.string().min(1) }).parse(data)
+  if (!isTauri()) return false
+  return z.boolean().parse(await invoke('cancel_unreal_interact_build', { uprojectPath }))
 }
 
 const importInput = charScopeInput.extend({
