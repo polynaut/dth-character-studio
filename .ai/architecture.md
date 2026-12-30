@@ -504,10 +504,10 @@ and applied at once by `api/mcp.ts`, NOT through the page's Save).
   `ok: null`, never healthy). `repair_houdini_project` calls the drawer's api
   functions for ONE linked `.hip`; `dryRun` defaults to TRUE (the drawer's two
   buttons, with the safe one as the default). The `$JOB` gate on
-  paths-portable / fill-network / rewire lives in the drawer's `useMemo`s, not
+  paths-portable / fill-network / rewire lives in `houdini-checklist.ts`, not
   in the api — the tool re-states it (`sameFolder` on a CURRENT scan), because
   for fill-network nothing below it refuses. A change to those gates in
-  `houdini-utils-panel.tsx` has to be made in `tools.ts` too. Live run
+  `houdini-checklist.ts` has to be made in `tools.ts` too. Live run
   2026-12-23 (isolated `tauri dev`, a COPY of a real two-network project in a
   throwaway folder, Houdini 22.0.508): rescan, the three refusals, the dry runs
   of all but refresh-assets, and real writes of project-settings and rewire —
@@ -611,6 +611,17 @@ Three consequences worth knowing before touching this:
   serialized per file and fold into a fresh read (`queueScanStoreWrite`): a scan
   holds no store open across its hython run, so two workers finishing together
   append instead of last-writer-wins.
+- **The General tab is a checklist, computed in one pure module.**
+  `lib/rom/houdini-checklist.ts` turns a scan into rows (`checklistFor`), applies
+  the user's ticks and the `$JOB` dependency (`resolveChecklist`), groups them into
+  ordered steps (`planFixes`) and runs those (`runFixes`), stopping at the first
+  failure. A failing check preselects itself; the user can tick a passing one.
+  Rows map onto the Python ops through the request's `only`. Two fields exist for
+  the chain: `keepBackup` keeps the first step's rolling copy, so **Undo this run**
+  goes back to before the whole run and not to before its last step, and
+  `assumeJob` lets a dry run preview the steps behind a `$JOB` fix it did not save.
+  Every kind of work an op does must preselect a row, or the card flags a project
+  whose drawer has nothing ticked.
 - **The Utils drawer is scoped to ONE project** — the card its button was pressed
   on, passed as the required `targetHip`. Utils are per project (that is why the
   button is on the card, not the section header), so `targets` is `[targetHip]`

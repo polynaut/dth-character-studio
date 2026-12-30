@@ -151,6 +151,7 @@ export default defineScreens('Character', [
   {
     id: 'houdini-utils-general',
     title: 'Houdini Utils: General',
+    description: 'The checklist: the stale $JOB is selected on its own, the passing checks are not.',
     route,
     seed: { demo: true, activeProjectFile: P.dcsp },
     tune: (seed) => {
@@ -184,7 +185,7 @@ export default defineScreens('Character', [
     id: 'houdini-utils-general-rewire',
     title: 'Houdini Utils: General, a project copied in from another one',
     description:
-      'The Network wiring row lists what the card flags (a foreign import, the wrong PoseAsset CSV, a stray export directory) and Rewire to this character is enabled.',
+      'The Network wiring row lists what the card flags (a foreign import, the wrong PoseAsset CSV, a stray export directory) and is selected, with the options of its fix beneath.',
     route,
     seed: { demo: true, activeProjectFile: P.dcsp },
     tune: (seed) => {
@@ -207,6 +208,38 @@ export default defineScreens('Character', [
     drive: async (root) => {
       await clickByName(root, /^Utils/)
       await waitFor(() => document.body.textContent?.includes('Network wiring'))
+    },
+  },
+  {
+    id: 'houdini-utils-general-run',
+    title: 'Houdini Utils: General, a run that stopped',
+    description:
+      'A Fix issues run whose first step failed: its reason, and the step after it that was not run.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp },
+    tune: (seed) => {
+      withHoudini(seed.files)
+      seed.materialScan = { [P.houdini]: [] }
+      seed.materialJob = { [P.houdini]: P.charFolder }
+      seed.materialFps = { [P.houdini]: 24 }
+      seed.materialRefresh = {
+        [P.houdini]: {
+          ok: false,
+          error: 'No "Refresh Assets" tool was found on the DazToHue shelf.',
+          availableTools: ['DazToHue', 'Open Documentation'],
+        },
+      }
+    },
+    drive: async (root) => {
+      await clickByName(root, /^Utils/)
+      const refresh = () => document.querySelector<HTMLElement>('[aria-label="Refresh assets"]')
+      await waitFor(refresh)
+      refresh()?.click()
+      const fix = () =>
+        [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Fix issues')
+      await waitFor(() => fix()?.disabled === false)
+      fix()?.click()
+      await waitFor(() => document.body.textContent?.includes('Stopped at a failed step'))
     },
   },
   {

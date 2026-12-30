@@ -493,7 +493,7 @@ can be acted on — the failure they exist for. The Houdini Utils drawer is the
 worked example: `material_utils.py` takes one rolling backup before every save,
 four report components used to print "· backup written" on every success, and
 the line trained the eye to skip exactly the case that mattered. It now appears
-once, as **Undo this run** beside a failed entry, wired to
+once, as **Undo this run** under a failed run, wired to
 `restore_houdini_backup` (a plain Rust file copy — never a Houdini round trip,
 which would be another chance to damage what is being rescued). A report that
 narrates the net on every happy path is noise; one that offers it on the

@@ -909,7 +909,7 @@ async function fixImportedHoudiniPaths(
     }
   } catch (e) {
     problems.push(
-      `Houdini project paths were not adjusted (${e instanceof Error ? e.message : String(e)}). Fix them later via the character's Houdini Utils drawer: Repair project settings, then Make paths portable.`,
+      `Houdini project paths were not adjusted (${e instanceof Error ? e.message : String(e)}). Fix them later via the character's Houdini Utils drawer, with Fix issues.`,
     )
   }
   return problems

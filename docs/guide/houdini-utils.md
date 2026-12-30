@@ -121,7 +121,7 @@ would overwrite the transfer.
 
 > **Every run that writes takes a backup first** — one rolling
 > `backup/<name>_dthbak.hiplc`, replaced each run. It surfaces only when something
-> **fails**: that report entry grows an **Undo this run** button.
+> **fails**: the report then has an **Undo this run** button.
 > **Refresh assets** is the exception: it keeps a new dated copy per run
 > (`_dthbak_refresh_<date-time>`, the newest five), never replaced and never
 > removed on close.

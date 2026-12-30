@@ -350,7 +350,7 @@ describe('validateHoudiniProject', () => {
     expect(health.problems.map((p) => p.code)).toEqual(['hip-relative'])
     expect(health.summary).toContain('$JOB')
     // The badge is only useful if it says where the repair lives.
-    expect(health.summary).toContain('Make paths portable')
+    expect(health.summary).toContain('Fix issues')
   })
 
   it('foreign references alone are not a fault', () => {
@@ -395,7 +395,7 @@ describe('validateHoudiniProject', () => {
     expect(health.summary).toContain('reports success')
   })
 
-  it('points a missing texture at Make paths portable when it exists in the library', () => {
+  it('points a missing texture at Fix issues when it exists in the library', () => {
     // The moved-library case: the scan found the file's library-relative tail
     // under $DAZ3D_LIB (`rehomable`), so this one HAS a button — the wording
     // must say so instead of sending the user off to reinstall a product they
@@ -419,7 +419,7 @@ describe('validateHoudiniProject', () => {
     expect(health.ok).toBe(false)
     expect(health.summary).toContain('reports success')
     expect(health.summary).toContain('1 of them exist in your Daz library')
-    expect(health.summary).toContain('Make paths portable')
+    expect(health.summary).toContain('Fix issues')
   })
 
   it('keeps the reinstall wording when nothing rehomes', () => {
@@ -436,7 +436,7 @@ describe('validateHoudiniProject', () => {
       }),
       CHAR,
     )
-    expect(health.summary).not.toContain('Make paths portable')
+    expect(health.summary).not.toContain('Fix issues')
   })
 
   it('caps the texture list so one uninstalled product cannot flood the tooltip', () => {

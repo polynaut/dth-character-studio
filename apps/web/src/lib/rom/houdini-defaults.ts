@@ -294,8 +294,8 @@ export function defaultsRowsFor(
   // hasn't got it" are different answers and only one of them is actionable.
   const prefill = scanned.prefill
   if (prefill) {
-    const missing = prefill.missing.includes(CSV_PARM)
-    const fillable = prefill.fillable.includes(CSV_PARM)
+    const fillable = prefill.fillable.some(isCsvParm)
+    const missing = !fillable && prefill.missing.some(isCsvParm)
     rows.push({
       key: 'csv',
       label: 'PoseAsset CSV path',
@@ -322,139 +322,12 @@ export function defaultsRowsFor(
  *  CSV-path-driven release — `PREFILL_PARMS` in material_utils.py). */
 export const CSV_PARM = 'pose_asset_csv_file_path'
 
-/** What the scan reports about a project's stored file references. */
-export interface ScannedRefs {
-  collapsible: number
-  foreign: number
-  broken: ReadonlyArray<string>
-  /** Pre-v63 `$HIP/../…` paths — they RESOLVE, but leave the houdini folder,
-   *  so the repath re-anchors them on `$JOB`. Counted separately by the scan
-   *  (`_project_ref_info` puts a path in one bucket or the other), and folded
-   *  back into the plan's `collapsible` because the run treats them the same. */
-  hipRelative: ReadonlyArray<string>
-  /** Paths under a FOREIGN library root whose library-relative tail exists
-   *  under `$DAZ3D_LIB` — unique paths, not per-parm counts, so the number
-   *  reads "N files", the same unit `missingTextures` uses. The run rewrites
-   *  them (`_lib_rehome`); a path here is fixable, not `foreign`. */
-  rehomable: ReadonlyArray<string>
+/** The parm name of a prefill label. The scan reports `<node path> <parm>`
+ *  (`_prefill_scan` in material_utils.py). */
+export function prefillParm(label: string): string {
+  return label.split(' ').pop() ?? label
 }
 
-/** A project as the General tab sees it. */
-export interface ScannedProject {
-  hipPath: string
-  ok: boolean
-  job: string
-  refs: ScannedRefs
-}
-
-/**
- * What a repath would do across the selected projects, and whether it may run.
- *
- * **Gated on `$JOB` being correct**, and that is not a formality: a path is
- * collapsed against whatever `$JOB` the scene currently carries, so repathing a
- * project whose `$JOB` is still the pre-v0.64 `houdini/houdini-project` would
- * store every export path relative to the wrong folder. Measured on a real
- * project: with the stale `$JOB` the scan reports 0 collapsible references and
- * 2 foreign ones; after the `$JOB` repair the same file reports 2 collapsible
- * and 0 foreign. Same file, opposite answer — so the order is load-bearing, and
- * the row says so rather than letting the user find out.
- *
- * The Python refuses a mismatch too; this is what stops the user reaching it.
- *
- * **Everything the run can fix must be counted here**, because this is also the
- * gate: the button is disabled on an empty `targets`. Two separate bugs came
- * from counting less than the run does — a `$HIP/../` project (flagged by the
- * card, nothing else to do) and a project whose export root MOVED (every import
- * broken, nothing absolute left) both reported "nothing to do" while their own
- * badges told the user to press the button.
- */
-export function planRepath(
-  projects: ReadonlyArray<ScannedProject>,
-  charFolder: string,
-): {
-  /** Projects a run would be sent — readable, `$JOB` correct, something to do. */
-  targets: Array<string>
-  /** References the run will rewrite so they sit under a root: the absolute ones
-   *  it can collapse PLUS the pre-v63 `$HIP/../…` it re-anchors on `$JOB`. One
-   *  number because `op_repath` does one thing to both and reports them as one
-   *  `collapsed` count — and because leaving the second out is what made the
-   *  button refuse the very projects the card's `hip-relative` badge sends here. */
-  collapsible: number
-  broken: number
-  /** Unique files under a foreign library root the run will repoint at
-   *  `$DAZ3D_LIB`. Its own number, not folded into `collapsible`: the dialog
-   *  must say which rewrites change WHICH file the scene reads. */
-  rehomable: number
-  foreign: number
-  /** Projects held back because their `$JOB` still differs. */
-  blockedByJob: Array<string>
-  reason: string
-} {
-  const readable = projects.filter((project) => project.ok)
-  const blockedByJob = readable
-    .filter((project) => project.job.trim() !== '' && !sameFolder(project.job, charFolder))
-    .map((project) => project.hipPath)
-  const eligible = readable.filter(
-    (project) => project.job.trim() !== '' && sameFolder(project.job, charFolder),
-  )
-  // Four kinds of work, and ALL FOUR have to be here: a project can need only
-  // the `$HIP/../…` re-anchor (its paths resolve and none is absolute), one
-  // whose export folder moved has nothing else either — every import broke, and
-  // `refs.broken` is the only trace of it — and one whose LIBRARY moved has
-  // only `rehomable` paths. Miss one and the button greys out while the card's
-  // own badge tells the user to press it.
-  const work = (refs: ScannedRefs) =>
-    refs.collapsible + refs.hipRelative.length + refs.broken.length + refs.rehomable.length
-  const targets = eligible.filter((project) => work(project.refs) > 0).map((project) => project.hipPath)
-  const sum = (pick: (refs: ScannedRefs) => number) =>
-    eligible.reduce((total, project) => total + pick(project.refs), 0)
-
-  return {
-    targets,
-    collapsible: sum((refs) => refs.collapsible + refs.hipRelative.length),
-    broken: sum((refs) => refs.broken.length),
-    rehomable: sum((refs) => refs.rehomable.length),
-    foreign: sum((refs) => refs.foreign),
-    blockedByJob,
-    reason:
-      blockedByJob.length > 0
-        ? 'Repair the project settings first — until then these paths would be stored relative to the old project folder.'
-        : targets.length === 0
-          ? 'Every reference is already relative, and nothing is broken.'
-          : '',
-  }
-}
-
-/**
- * The projects a repair would actually write — those whose `$JOB`, FPS,
- * playbar range or Dicktator node values differ.
- *
- * A project the scan could not read, or that reported no `$JOB`/no FPS/no
- * readable range at all, is never queued for THAT value: it is UNKNOWN, not
- * wrong, and writing one would be a guess over something nobody managed to
- * look at. The three are judged independently, so a project with a correct
- * `$JOB` and a 24 fps timeline is still queued — one run opens the file once
- * and fixes whichever is actually off (`op_defaults` compares each before it
- * writes).
- */
-export function projectsNeedingRepair(
-  projects: ReadonlyArray<{
-    hipPath: string
-    ok: boolean
-    job: string
-    fps?: number
-    timeline?: ScannedTimeline
-    dicktator?: ReadonlyArray<DicktatorChange>
-  }>,
-  charFolder: string,
-): Array<string> {
-  return projects
-    .filter((p) => {
-      if (!p.ok) return false
-      const staleJob = p.job.trim() !== '' && !sameFolder(p.job, charFolder)
-      const staleFps = p.fps !== undefined && p.fps > 0 && !sameFps(p.fps)
-      const staleRange = timelineRangeDiffers(p.timeline)
-      return staleJob || staleFps || staleRange || (p.dicktator ?? []).length > 0
-    })
-    .map((project) => project.hipPath)
+export function isCsvParm(label: string): boolean {
+  return prefillParm(label) === CSV_PARM
 }

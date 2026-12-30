@@ -179,7 +179,7 @@ export function validateHoudiniProject(
         code: 'foreign-imports',
         label:
           `${n === 1 ? 'A network imports' : `${n} imports read`} a Daz export outside this character's ` +
-          `(${foreign[0]}) — Utils → Rewire to this character points ${n === 1 ? 'it' : 'them'} at its own.`,
+          `(${foreign[0]}) — Utils → Fix issues points ${n === 1 ? 'it' : 'them'} at its own.`,
       })
     }
   }
@@ -236,7 +236,7 @@ export function validateHoudiniProject(
         code: 'export-dir-differs',
         label:
           `${n === 1 ? 'An export node writes' : `${n} export nodes write`} to ${stray[0]} instead of this ` +
-          `character's export folder — Utils → Rewire to this character repoints ${n === 1 ? 'it' : 'them'}.`,
+          `character's export folder — Utils → Fix issues repoints ${n === 1 ? 'it' : 'them'}.`,
       })
     }
   }
@@ -253,7 +253,7 @@ export function validateHoudiniProject(
       code: 'hip-relative',
       label:
         `${n} path${n === 1 ? '' : 's'} still anchored on $HIP instead of $JOB — ` +
-        `Utils → Make paths portable rewrites ${n === 1 ? 'it' : 'them'}.`,
+        `Utils → Fix issues rewrites ${n === 1 ? 'it' : 'them'}.`,
     })
   }
 
@@ -283,7 +283,7 @@ export function validateHoudiniProject(
         `(${nameList(project.refs.missingTextures)}) — DazToHue bakes without ` +
         `${n === 1 ? 'it' : 'them'} and still reports success.` +
         (fixable > 0
-          ? ` ${fixable === n ? (n === 1 ? 'It exists' : 'All of them exist') : `${fixable} of them exist`} in your Daz library — Utils → Make paths portable repoints ${fixable === 1 ? 'it' : 'them'}.`
+          ? ` ${fixable === n ? (n === 1 ? 'It exists' : 'All of them exist') : `${fixable} of them exist`} in your Daz library — Utils → Fix issues repoints ${fixable === 1 ? 'it' : 'them'}.`
           : ''),
     })
   }

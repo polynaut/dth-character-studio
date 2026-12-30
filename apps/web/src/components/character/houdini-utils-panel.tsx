@@ -1,14 +1,9 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Blocks,
-  Cable,
   FolderOpen,
   Loader2,
   RefreshCw,
-  Route,
   Trash2,
-  Wand2,
   Wrench,
   X,
 } from 'lucide-react'
@@ -57,12 +52,20 @@ import {
   transferHoudiniMaterials,
 } from '#/lib/rom/api.ts'
 import {
-  DTH_FPS,
-  planRepath,
-  projectsNeedingRepair,
-  sameFolder,
-} from '#/lib/rom/houdini-defaults.ts'
-import { rewireProblems, unrehomedTextures } from '#/lib/rom/houdini-validate.ts'
+  FIX_LABELS,
+  checklistFor,
+  checklistSummary,
+  planFixes,
+  resolveChecklist,
+  runFixes,
+} from '#/lib/rom/houdini-checklist.ts'
+import type {
+  CheckOverrides,
+  FixChain,
+  FixRun,
+  FixStep,
+} from '#/lib/rom/houdini-checklist.ts'
+import { unrehomedTextures } from '#/lib/rom/houdini-validate.ts'
 import type { HoudiniWiringRoots } from '#/lib/rom/houdini-validate.ts'
 import type {
   CharacterWithProject,
@@ -83,7 +86,7 @@ import type { SurfaceMergePlan } from '#/lib/rom/houdini-material-merge.ts'
 import type { DazAsset, HoudiniSourceRecent } from '#/lib/rom/storage.ts'
 import { FileDropZone } from '#/components/file-drop-zone.tsx'
 import houdiniLogo from '#/assets/houdini-logo.svg'
-import { pickDthPath, pickHipPath } from '#/lib/desktop.ts'
+import { pickHipPath } from '#/lib/desktop.ts'
 import { displayPath, normalizePath, parentDir } from '#/lib/path.ts'
 import type { Character } from '@dth/rom'
 
@@ -106,58 +109,13 @@ import {
   utilsToast,
 } from './houdini-utils/shared.ts'
 import type {
-  ActionReport,
   DrawerTab,
   FolderKind,
   RestoreProps,
   ScanState,
 } from './houdini-utils/shared.ts'
-import {
-  DefaultsReport,
-  GeneralTab,
-  MergePreview,
-  NodePicker,
-  PrefillReport,
-  RewireReport,
-  RefreshReport,
-  RepathReport,
-  TransferReport,
-} from './houdini-utils/parts.tsx'
-
-/** One repair the repath dialog offers, as a verb plus what it acts on. */
-interface RepathClause {
-  key: string
-  /** Lower case — `joinClauses` capitalizes whichever clause leads. */
-  verb: string
-  rest: ReactNode
-}
-
-/**
- * `[a, b, c]` → `A, b, and c`, dropping the clauses that have no work in them
- * and sentence-casing whichever survives first.
- *
- * The repath dialog lists three independent repairs and any SUBSET of them can
- * be the whole run — a moved library arms the button on `rehomable` alone, an
- * export folder that moved arms it on `broken` alone. A fixed sentence
- * therefore opened with "Rewrite 0 references" on the first of those; an `and`
- * pinned to a fixed clause lost the conjunction whenever that clause was the
- * absent one; and a leading clause that is only ever written lower case starts
- * the sentence mid-word. All three are decided from the surviving list here,
- * which is the only spelling that stays right as a fourth repair arrives.
- */
-function joinClauses(clauses: Array<RepathClause | false>): ReactNode[] {
-  const kept = clauses.filter((clause): clause is RepathClause => clause !== false)
-  return kept.flatMap(({ key, verb, rest }, i) => {
-    const clause = (
-      <Fragment key={key}>
-        {i === 0 ? verb.charAt(0).toUpperCase() + verb.slice(1) : verb} {rest}
-      </Fragment>
-    )
-    return i === 0
-      ? [clause]
-      : [i === kept.length - 1 ? (kept.length === 2 ? ' and ' : ', and ') : ', ', clause]
-  })
-}
+import { MergePreview, NodePicker, TransferReport } from './houdini-utils/parts.tsx'
+import { GeneralTab } from './houdini-utils/general-tab.tsx'
 
 /**
  * The Houdini card's "Utils" drawer — per-project tools that need Houdini itself
@@ -278,10 +236,10 @@ export function HoudiniUtilsPanel({
   const [report, setReport] = useState<MaterialUtilReport | null>(null)
 
   // --- the General tab -----------------------------------------------------
-  const [defaultsOpen, setDefaultsOpen] = useState(false)
-  const [repathOpen, setRepathOpen] = useState(false)
-  const [prefillOpen, setPrefillOpen] = useState(false)
-  const [rewireOpen, setRewireOpen] = useState(false)
+  /** The user's changes to the preselection — see `CheckOverrides`. */
+  const [overrides, setOverrides] = useState<CheckOverrides>({})
+  /** The current or last Fix issues run. */
+  const [fixRun, setFixRun] = useState<FixRun | null>(null)
   /** The scene a foreign import is rewired to — '' = the primary scene. */
   const [rewireScene, setRewireScene] = useState('')
   /** An older export's `.dth` to translate stored shape names from — '' = none
@@ -302,11 +260,6 @@ export function HoudiniUtilsPanel({
     // Once per open: the drawer is mounted only while it is open and is modal,
     // so the folders this is built from cannot change underneath it.
   }, [projectId, character.id])
-  const [refreshOpen, setRefreshOpen] = useState(false)
-  /** The last file-level action's result — one slot for all three (see
-   *  {@link ActionReport}), so a fresh run replaces the previous answer instead
-   *  of stacking another panel below it. */
-  const [actionReport, setActionReport] = useState<ActionReport | null>(null)
 
   // --- reverting a failed run ----------------------------------------------
   /** The `.hip` currently being restored, '' when idle. */
@@ -487,7 +440,8 @@ export function HoudiniUtilsPanel({
     setBrowsedHip('')
     setSourceScan(EMPTY_SCAN)
     setReport(null)
-    setActionReport(null)
+    setFixRun(null)
+    setOverrides({})
     setRestored(new Set())
     setSessionBackups(new Map())
     setUnresolved(new Set())
@@ -822,23 +776,6 @@ export function HoudiniUtilsPanel({
     }
   }
 
-  /** Projects whose `$JOB` differs from the character folder, whose timeline
-   *  is not the pipeline's 30 fps, whose playbar range differs from what
-   *  their own Alembic file says, or whose Dicktator network lacks a node
-   *  value — what a repair would actually write. A
-   *  project the scan couldn't read is never queued: those values are unknown,
-   *  not wrong. */
-  const staleSettingProjects = useMemo(
-    () => projectsNeedingRepair(targetScan.projects, charFolder),
-    [targetScan, charFolder],
-  )
-
-  /** What a repath would do, and whether it may run yet (see `planRepath`). */
-  const repath = useMemo(
-    () => planRepath(targetScan.projects, charFolder),
-    [targetScan, charFolder],
-  )
-
   /** The missing baker textures the repath cannot rehome — what the DIM
    *  manifest lookup below tries to name a product for (issue #976). FULL
    *  paths: the lookup matches on the parent folder as well as the file name,
@@ -875,117 +812,26 @@ export function HoudiniUtilsPanel({
     }
   }, [unfindableTextures])
 
-  /** Projects with at least one blank parm the studio can fill. A parm this
-   *  DazToHue version lacks is NOT work — it is reported in the row instead.
-   *
-   *  GATED on `$JOB` being correct, for the same reason the repath is: the
-   *  values written are variable-anchored, so filling a project whose `$JOB`
-   *  still points somewhere else would store paths that resolve into the wrong
-   *  folder — and they would look right in the parameter field. Runtime v66
-   *  narrowed the exposure without removing it: the import/CSV paths anchor on
-   *  `$HIP` now, which cannot be wrong, but the final export directory is still
-   *  `$JOB/<exportSubdir>` (nothing else can reach a folder BESIDE the houdini
-   *  one), so a wrong `$JOB` still misplaces Houdini's own output. Repair the
-   *  project settings first; the row above says so. */
-  const prefillTargets = useMemo(
-    () =>
-      targetScan.projects
-        .filter(
-          (p) =>
-            p.ok &&
-            p.prefill.fillable.length > 0 &&
-            p.job.trim() !== '' &&
-            sameFolder(p.job, charFolder),
-        )
-        .map((p) => p.hipPath),
-    [targetScan, charFolder],
-  )
+  /** The General tab's rows for the drawer's one project, with the user's
+   *  choices applied. */
+  const checklist = useMemo(() => {
+    const project = targetScan.projects[0]
+    if (!project) return []
+    return resolveChecklist(
+      checklistFor(project, charFolder, wiringRoots, Boolean(projectId)),
+      overrides,
+    )
+  }, [targetScan, charFolder, wiringRoots, projectId, overrides])
+  const fixSteps = planFixes(checklist)
+  const selectedChecks = checklist.filter((item) => item.checked).length
+  const canFix = !busy && restoring === '' && !targetScan.loading && fixSteps.length > 0
 
-  /** Projects held back from Fill network by their `$JOB` — the reason the
-   *  button's tooltip gives, so a disabled action is never a dead end.
-   *
-   *  UNKNOWN counts as blocked, not as "nothing to fill": a project that
-   *  reports no `$JOB` at all (never Set Project'd) has work waiting and is
-   *  refused for the same reason as a wrong one — there is nothing to anchor
-   *  the written values on. Leaving it out of both sets is what made the
-   *  button say "nothing blank the studio has an answer for" while holding a
-   *  fillable project back. */
-  const prefillBlockedByJob = useMemo(
-    () =>
-      targetScan.projects.filter(
-        (p) =>
-          p.ok &&
-          p.prefill.fillable.length > 0 &&
-          (p.job.trim() === '' || !sameFolder(p.job, charFolder)),
-      ).length,
-    [targetScan, charFolder],
-  )
-
-  /** Projects whose networks read or write some OTHER character's files — and
-   *  whose `$JOB` is right, for the same reason Fill network asks for it: the
-   *  values written are anchored on it. */
-  const rewireTargets = useMemo(
-    () =>
-      targetScan.projects
-        .filter(
-          (p) =>
-            p.ok &&
-            rewireProblems(p, charFolder, wiringRoots).length > 0 &&
-            p.job.trim() !== '' &&
-            sameFolder(p.job, charFolder),
-        )
-        .map((p) => p.hipPath),
-    [targetScan, charFolder, wiringRoots],
-  )
-  /** Projects a rewire CAN run on — readable, `$JOB` right. Wider than
-   *  {@link rewireTargets}: translating shape names from a picked older export
-   *  is on offer even when no check flags the project, because a project
-   *  repointed by hand has nothing left in it that names the old export. */
-  const rewireCandidates = useMemo(
-    () =>
-      targetScan.projects
-        .filter((p) => p.ok && p.job.trim() !== '' && sameFolder(p.job, charFolder))
-        .map((p) => p.hipPath),
-    [targetScan, charFolder],
-  )
-  const rewireBlockedByJob = useMemo(
-    () =>
-      targetScan.projects.filter(
-        (p) =>
-          p.ok &&
-          rewireProblems(p, charFolder, wiringRoots).length > 0 &&
-          (p.job.trim() === '' || !sameFolder(p.job, charFolder)),
-      ).length,
-    [targetScan, charFolder, wiringRoots],
-  )
   /** The scenes a rewire can aim at — the primary first. One entry means no
    *  picker: there is nothing to choose. */
   const rewireScenes = useMemo(
     () => [character.scenePath, ...character.extraScenes].filter((scene) => scene.trim() !== ''),
     [character.scenePath, character.extraScenes],
   )
-
-  /** Every project the scan could open — what a refresh would be run against.
-   *
-   *  No condition to filter on, unlike the three fixes above: a `.hip` carries
-   *  no record of which DazToHue release its assets came from, so "needs
-   *  refreshing" is not something the studio can detect. Every readable project
-   *  is therefore a candidate and the user decides. */
-  const refreshTargets = useMemo(
-    () => targetScan.projects.filter((p) => p.ok).map((p) => p.hipPath),
-    [targetScan],
-  )
-
-  /** How many of the tab's four CHECKS have a fix waiting — the footer's
-   *  one-line verdict for the whole tab. Refresh assets is not among them: it
-   *  answers to no check, so counting it would put a number on the tab that
-   *  never reaches zero. */
-  const fixesAvailable = [
-    staleSettingProjects.length > 0,
-    repath.targets.length > 0,
-    prefillTargets.length > 0,
-    rewireTargets.length + rewireBlockedByJob > 0,
-  ].filter(Boolean).length
 
   /**
    * Remember what a real run just backed up, and whether it is still needed.
@@ -1095,224 +941,84 @@ export function HoudiniUtilsPanel({
     }
   }
 
-  async function runPrefill(dryRun: boolean) {
-    if (prefillTargets.length === 0 || !projectId) return
-    setRunning(dryRun ? 'dry' : 'run')
-    setActionReport(null)
-    try {
-      const result = await prefillHoudiniNetwork({
-        data: { projectId, id: character.id, hipPaths: prefillTargets, dryRun },
-      })
-      setActionReport({ kind: 'prefill', report: result })
-      if (!dryRun) {
-        noteBackups(result)
-        const failed = result.prefill.filter((r) => !r.ok)
-        if (failed.length > 0) {
-          utilsToast.error(`${failed.length} of ${result.prefill.length} projects failed — see below.`)
-        } else {
-          const filled = result.prefill.reduce((n, r) => n + r.filled.length, 0)
-          utilsToast.success(
-            `Filled ${filled} parameter${filled === 1 ? '' : 's'} the studio already knew.`,
-          )
-          setPrefillOpen(false)
-        }
-        void scanTargets()
-      }
-    } catch (error) {
-      utilsToast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setRunning('')
+  /** One step of a Fix issues run, on the drawer's one project. */
+  function executeStep(
+    step: FixStep,
+    dryRun: boolean,
+    chain: FixChain,
+  ): Promise<MaterialUtilReport> {
+    const only = step.items.map((item) => item.key)
+    const scope = { projectId, id: character.id, hipPaths: targets, dryRun, ...chain }
+    const jobTargets = targets.map((hipPath) => ({ hipPath, jobDir: charFolder }))
+    switch (step.action) {
+      case 'refresh':
+        // The entry point the Tools sweep uses, so the project is recorded as
+        // refreshed on the active release and the sweep skips it.
+        return runHoudiniAssetRefresh({ data: { hipPaths: targets, dryRun } })
+      case 'defaults':
+        return repairHoudiniDefaults({ data: { targets: jobTargets, dryRun, only, ...chain } })
+      case 'repath':
+        return repathHoudiniReferences({
+          data: {
+            targets: jobTargets,
+            projectId,
+            characterId: character.id,
+            dryRun,
+            only,
+            ...chain,
+          },
+        })
+      case 'prefill':
+        return prefillHoudiniNetwork({ data: { ...scope, only } })
+      case 'rewire':
+        return rewireHoudiniNetwork({
+          data: {
+            ...scope,
+            scenePath: rewireScene || undefined,
+            namesFrom: rewireNamesFrom || undefined,
+          },
+        })
     }
   }
 
-  async function runRewire(dryRun: boolean) {
-    if (rewireCandidates.length === 0 || !projectId) return
-    if (rewireTargets.length === 0 && !rewireNamesFrom) return
+  /** Work through the selected checks. */
+  async function fixIssues(dryRun: boolean) {
+    if (!canFix) return
     setRunning(dryRun ? 'dry' : 'run')
-    setActionReport(null)
-    try {
-      const result = await rewireHoudiniNetwork({
-        data: {
-          projectId,
-          id: character.id,
-          hipPaths: rewireCandidates,
-          scenePath: rewireScene || undefined,
-          namesFrom: rewireNamesFrom || undefined,
-          dryRun,
-        },
+    // A new run takes a new backup, so an earlier undo no longer counts.
+    setRestored(new Set())
+    const result = await runFixes(
+      fixSteps,
+      dryRun,
+      (step, chain) => executeStep(step, dryRun, chain),
+      setFixRun,
+    )
+    setRunning('')
+    if (dryRun) return
+    const failed = result.steps.find((step) => step.state === 'failed')
+    // The chain keeps ONE copy, so it is judged by the whole run. A refresh
+    // copy is a dated one that is never offered for deletion on close.
+    const { backup } = result
+    if (backup) {
+      setSessionBackups((prev) => new Map(prev).set(backup.hipPath, backup.backupPath))
+      setUnresolved((prev) => {
+        const next = new Set(prev)
+        if (failed) next.add(backup.hipPath)
+        else next.delete(backup.hipPath)
+        return next
       })
-      setActionReport({ kind: 'rewire', report: result })
-      if (!dryRun) {
-        noteBackups(result)
-        const failed = result.rewire.filter((r) => !r.ok)
-        if (failed.length > 0) {
-          utilsToast.error(`${failed.length} of ${result.rewire.length} projects failed — see below.`)
-        } else {
-          const n = result.rewire.reduce((sum, r) => sum + r.rewired.length, 0)
-          utilsToast.success(`Rewired ${n} parameter${n === 1 ? '' : 's'} to this character.`)
-          setRewireOpen(false)
-        }
-        void scanTargets()
-      }
-    } catch (error) {
-      utilsToast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setRunning('')
     }
-  }
-
-  /**
-   * Run the DazToHue shelf's "Refresh Assets" on every readable project.
-   *
-   * Reported by what happened, never by a promise: the studio executes the
-   * shelf tool's own script and cannot know what it did, so the toast counts
-   * the projects the SCENE reported as modified and says nothing about the
-   * rest. A dry run loads and runs but never saves — see `refreshHoudiniAssets`
-   * for why that is a weaker guarantee than the other dry runs.
-   *
-   * Through `runHoudiniAssetRefresh`, the same entry point the Tools sweep uses:
-   * a project refreshed here is recorded as refreshed on the active release, so
-   * the sweep skips it instead of offering it again.
-   */
-  async function runRefresh(dryRun: boolean) {
-    if (refreshTargets.length === 0) return
-    setRunning(dryRun ? 'dry' : 'run')
-    setActionReport(null)
-    try {
-      const result = await runHoudiniAssetRefresh({
-        data: { hipPaths: refreshTargets, dryRun },
-      })
-      setActionReport({ kind: 'refresh', report: result })
-      if (!dryRun) {
-        // No noteBackups: a refresh copy is a timestamped one that is never
-        // overwritten and never offered for deletion on close — it is how a
-        // project goes back to the previous DazToHue release, days later.
-        const failed = result.refresh.filter((r) => !r.ok)
-        if (failed.length > 0) {
-          utilsToast.error(`${failed.length} of ${result.refresh.length} projects failed — see below.`)
-        } else {
-          const changed = result.refresh.filter((r) => r.changed).length
-          utilsToast.success(
-            changed === 0
-              ? 'Refreshed — no project reported a change, so nothing was re-saved.'
-              : `${changed} project${changed === 1 ? '' : 's'} refreshed and saved.`,
-          )
-          setRefreshOpen(false)
-        }
-        void scanTargets()
-      }
-    } catch (error) {
-      utilsToast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setRunning('')
+    if (failed) {
+      utilsToast.error(`Fix issues stopped at “${FIX_LABELS[failed.action]}” — see the report.`)
+    } else {
+      utilsToast.success(
+        `${selectedChecks} selected check${selectedChecks === 1 ? '' : 's'} worked through — see the report.`,
+      )
+      // Back to the preselection, judged on the project as it is now.
+      setOverrides({})
     }
-  }
-
-  async function runRepath(dryRun: boolean) {
-    if (repath.targets.length === 0) return
-    setRunning(dryRun ? 'dry' : 'run')
-    setActionReport(null)
-    try {
-      const result = await repathHoudiniReferences({
-        data: {
-          targets: repath.targets.map((hipPath) => ({ hipPath, jobDir: charFolder })),
-          // The scope, not the export root itself: the api derives that (and the
-          // SCAN derives it the same way, so the dry run and the card can never
-          // disagree about which folder a broken import is rebuilt against).
-          projectId,
-          characterId: character.id,
-          dryRun,
-        },
-      })
-      setActionReport({ kind: 'repath', report: result })
-      if (!dryRun) {
-        noteBackups(result)
-        const failed = result.repath.filter((r) => !r.ok)
-        if (failed.length > 0) {
-          utilsToast.error(`${failed.length} of ${result.repath.length} projects failed — see below.`)
-        } else {
-          const collapsed = result.repath.reduce((n, r) => n + r.collapsed, 0)
-          const repaired = result.repath.reduce((n, r) => n + r.repaired.length, 0)
-          const rehomed = result.repath.reduce((n, r) => n + r.rehomed.length, 0)
-          utilsToast.success(
-            `${collapsed} reference${collapsed === 1 ? '' : 's'} made portable` +
-              (repaired > 0 ? `, ${repaired} broken one${repaired === 1 ? '' : 's'} repaired` : '') +
-              // `reference(s)` spelled out: the confirm dialog promised a
-              // count of FILES (`rehomable` is de-duplicated paths, so the
-              // General tab can intersect it with `missingTextures`) while the
-              // run reports the PARMS it rewrote — one moved product is named
-              // by many layers, so this number is legitimately the larger one.
-              // Naming the unit is what keeps the pair from reading as a
-              // contradiction.
-              (rehomed > 0
-                ? `, ${rehomed} reference${rehomed === 1 ? '' : 's'} rehomed onto $DAZ3D_LIB`
-                : '') +
-              '.',
-          )
-          setRepathOpen(false)
-        }
-        void scanTargets()
-      }
-    } catch (error) {
-      utilsToast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setRunning('')
-    }
-  }
-
-  async function runDefaults(dryRun: boolean) {
-    if (staleSettingProjects.length === 0) return
-    setRunning(dryRun ? 'dry' : 'run')
-    setActionReport(null)
-    try {
-      const result = await repairHoudiniDefaults({
-        data: {
-          targets: staleSettingProjects.map((hipPath) => ({ hipPath, jobDir: charFolder })),
-          dryRun,
-        },
-      })
-      setActionReport({ kind: 'defaults', report: result })
-      if (!dryRun) {
-        noteBackups(result)
-        const failed = result.defaults.filter((d) => !d.ok)
-        const changed = result.defaults.filter((d) => d.ok && d.changed).length
-        if (failed.length > 0) {
-          utilsToast.error(`${failed.length} of ${result.defaults.length} projects failed — see below.`)
-        } else {
-          // Named by what the run actually rewrote: a project can need only the
-          // timeline, and "$JOB repaired" on that one would be a claim about
-          // something nobody touched.
-          const jobs = result.defaults.filter((d) => d.ok && d.changedJob).length
-          const fpsFixed = result.defaults.filter((d) => d.ok && d.changedFps).length
-          const rangeFixed = result.defaults.filter((d) => d.ok && d.changedRange).length
-          const dicktator = result.defaults.filter((d) => d.ok && d.dicktator.length > 0).length
-          const parts = [
-            jobs > 0 ? `$JOB on ${jobs} project${jobs === 1 ? '' : 's'}` : '',
-            fpsFixed > 0
-              ? `the timeline on ${fpsFixed} project${fpsFixed === 1 ? '' : 's'}`
-              : '',
-            rangeFixed > 0
-              ? `the frame range on ${rangeFixed} project${rangeFixed === 1 ? '' : 's'}`
-              : '',
-            dicktator > 0
-              ? `the Dicktator 9 settings on ${dicktator} project${dicktator === 1 ? '' : 's'}`
-              : '',
-          ].filter(Boolean)
-          utilsToast.success(
-            parts.length > 0
-              ? `Repaired ${parts.join(' and ')}.`
-              : `Nothing needed changing on ${changed === 1 ? 'the project' : 'these projects'}.`,
-          )
-          setDefaultsOpen(false)
-        }
-        // The files changed on disk — their scanned $JOB, FPS and range are now stale.
-        void scanTargets()
-      }
-    } catch (error) {
-      utilsToast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setRunning('')
-    }
+    // The file changed on disk.
+    void scanTargets()
   }
 
   return (
@@ -1354,14 +1060,13 @@ export function HoudiniUtilsPanel({
             setSelectedTargets(new Set())
             setSelectedSource('')
             setReport(null)
-            setActionReport(null)
           }}
         >
           <TabsList>
-            <TabsTrigger value="general">General</TabsTrigger>
-            <TabsTrigger value="material">Material</TabsTrigger>
+            <TabsTrigger value="general" disabled={busy}>General</TabsTrigger>
+            <TabsTrigger value="material" disabled={busy}>Material</TabsTrigger>
             {FOLDER_KINDS.map((folderKind) => (
-              <TabsTrigger key={folderKind} value={folderKind}>
+              <TabsTrigger key={folderKind} value={folderKind} disabled={busy}>
                 {FOLDER_KIND_UI[folderKind].tab}
               </TabsTrigger>
             ))}
@@ -1372,9 +1077,18 @@ export function HoudiniUtilsPanel({
               scan={targetScan}
               charFolder={charFolder}
               roots={wiringRoots}
-              result={actionReport}
-              repathReason={repath.reason}
+              items={checklist}
+              run={fixRun}
+              busy={busy || restoring !== ''}
               restore={restore}
+              rewire={{
+                scenes: rewireScenes,
+                scene: rewireScene,
+                onScene: setRewireScene,
+                namesFrom: rewireNamesFrom,
+                onNamesFrom: setRewireNamesFrom,
+              }}
+              onToggle={(key, checked) => setOverrides((prev) => ({ ...prev, [key]: checked }))}
               textureOwners={textureOwners}
               onRescan={() => void scanTargets(true)}
             />
@@ -1858,113 +1572,36 @@ export function HoudiniUtilsPanel({
         {/* The panel's own footer action — the modal owns the actual run. */}
         {tab === 'general' ? (
           <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t pt-4">
-            {/* One summary for the tab's three CHECKS: the old line described
-                only the $JOB repair, which read as the whole tab's verdict.
-                Refresh assets is counted nowhere here — it answers to no check
-                — and each button still carries its own reason in its tooltip. */}
-            <span className="mr-auto text-xs text-muted-foreground">
-              {targetScan.loading
-                ? 'Reading the project…'
-                : // A scan that never READ the project (hython missing, scene
-                  // unreadable) has no verdict — "every check passes" there
-                  // would be a claim about checks that never ran.
-                  targetScan.error || refreshTargets.length === 0
-                  ? 'The checks could not run — see the error above.'
-                  : fixesAvailable === 0
-                  ? 'Nothing to fix — every check already passes.'
-                  : `${fixesAvailable} of 4 checks need fixing`}
-            </span>
-            {/* First, because it can change WHICH parameters a project has: an
-                asset refresh replaces the stored DazToHue definitions with the
-                installed ones, and the rescan afterwards is what lets "Fill
-                network" see a parameter a newer release added. (Reasoned from
-                what an HDA refresh is, not measured here.) */}
+            <div className="min-w-0 flex-1 text-xs text-muted-foreground">
+              <p>
+                {targetScan.loading
+                  ? 'Reading the project…'
+                  : // A scan that never read the project has no verdict.
+                    targetScan.error || checklist.length === 0
+                    ? 'The checks could not run — see the error above.'
+                    : checklistSummary(checklist)}
+              </p>
+              {fixSteps.length > 0 && (
+                <p>
+                  {selectedChecks} selected. Close the project in Houdini first — saving it there
+                  afterwards would undo the fixes.
+                </p>
+              )}
+            </div>
             <Button
               variant="outline"
-              disabled={busy || refreshTargets.length === 0}
-              title={
-                refreshTargets.length === 0
-                  ? 'The project could not be read'
-                  : 'Run the DazToHue shelf’s own Refresh Assets on this project'
-              }
-              onClick={() => {
-                setActionReport(null)
-                setRefreshOpen(true)
-              }}
+              disabled={!canFix}
+              title="Report what the selected checks would change, without saving the project"
+              onClick={() => void fixIssues(true)}
             >
-              <Blocks /> Refresh assets
-            </Button>
-            {/* Ordered the way they must be RUN: repathing collapses against
-                whatever $JOB the scene carries, so the repair comes first. */}
-            <Button
-              variant="outline"
-              disabled={busy || staleSettingProjects.length === 0 || !charFolder}
-              title={
-                !charFolder
-                  ? 'The character folder could not be resolved'
-                  : staleSettingProjects.length === 0
-                    ? 'Nothing differs — this project already points $JOB at the character folder, runs at 30 fps and plays the Alembic’s own frame range'
-                    : undefined
-              }
-              onClick={() => {
-                setActionReport(null)
-                setDefaultsOpen(true)
-              }}
-            >
-              <Wrench /> Repair project settings
+              {running === 'dry' ? <Loader2 className="animate-spin" /> : null} Dry run
             </Button>
             <Button
-              variant="outline"
-              disabled={busy || repath.targets.length === 0 || !charFolder}
-              // The gate's reason is ALSO rendered in the row above; a disabled
-              // button whose cause is only in a tooltip is a dead end.
-              title={
-                !charFolder ? 'The character folder could not be resolved' : repath.reason || undefined
-              }
-              onClick={() => {
-                setActionReport(null)
-                setRepathOpen(true)
-              }}
+              disabled={!canFix}
+              title={fixSteps.length === 0 ? 'Select at least one check' : undefined}
+              onClick={() => void fixIssues(false)}
             >
-              <Route /> Make paths portable
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy || prefillTargets.length === 0 || !projectId}
-              title={
-                prefillBlockedByJob > 0
-                  ? 'Repair the project settings first — the values are anchored on $JOB, so this project would get paths anchored on the wrong folder, or on none.'
-                  : prefillTargets.length === 0
-                    ? 'Nothing blank the studio has an answer for'
-                    : undefined
-              }
-              onClick={() => {
-                setActionReport(null)
-                setPrefillOpen(true)
-              }}
-            >
-              <Wand2 /> Fill network
-            </Button>
-            {/* Last: it is the one action here that OVERWRITES set parameters,
-                and only a project brought in from elsewhere ever needs it. */}
-            <Button
-              variant="outline"
-              disabled={busy || rewireCandidates.length === 0 || !projectId}
-              title={
-                rewireCandidates.length === 0
-                  ? rewireBlockedByJob > 0 || refreshTargets.length > 0
-                    ? 'Repair the project settings first — the new paths are anchored on $JOB.'
-                    : 'The project could not be read'
-                  : rewireTargets.length === 0
-                    ? 'This project already reads and writes this character’s own folders — open it to translate shape names from an older export'
-                    : undefined
-              }
-              onClick={() => {
-                setActionReport(null)
-                setRewireOpen(true)
-              }}
-            >
-              <Cable /> Rewire to this character
+              {running === 'run' ? <Loader2 className="animate-spin" /> : <Wrench />} Fix issues
             </Button>
           </div>
         ) : (
@@ -2063,427 +1700,6 @@ export function HoudiniUtilsPanel({
             </Button>
             <Button disabled={discarding} onClick={() => void closeAndDiscard()}>
               {discarding ? <Loader2 className="animate-spin" /> : <Trash2 />} Remove
-            </Button>
-          </div>
-        </Modal>
-      )}
-
-      {defaultsOpen && (
-        <Modal
-          open
-          onClose={() => setDefaultsOpen(false)}
-          dismissible={!busy}
-          title="Repair the project settings?"
-        >
-          <div className="space-y-2 text-sm">
-            <p>
-              Put <code>$JOB</code> on <strong>{displayPath(charFolder)}</strong>, the timeline
-              on <strong>{DTH_FPS} fps</strong> and the playbar on the{' '}
-              <strong>Alembic file&apos;s own frame range</strong>, and set what a{' '}
-              <strong>Dicktator 9</strong> network needs, in{' '}
-              <strong>{staleSettingProjects.length}</strong> project
-              {staleSettingProjects.length === 1 ? '' : 's'} — only what actually differs
-              there.
-            </p>
-            <ul className="max-h-32 list-inside list-disc overflow-y-auto text-xs text-muted-foreground">
-              {staleSettingProjects.map((hip) => (
-                <li key={hip}>
-                  <code>{fileName(hip)}</code>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* The honest limit, stated where the decision is made — this makes a
-              project CAPABLE of being movable; it does not move anything that
-              is already stored absolute. */}
-          <p className="rounded-md border p-3 text-xs text-muted-foreground">
-            The <code>$JOB</code> half fixes paths you pick <strong>from now on</strong>:
-            Houdini will collapse an export you choose to <code>$HIP/…</code> (or{' '}
-            <code>$JOB/…</code> when it sits outside the project&apos;s own folder) instead of
-            writing it absolute. Paths already stored absolute stay exactly as they are —
-            repointing <code>$JOB</code> does not rewrite existing references.
-          </p>
-
-          {/* Named because it is the one thing here that can touch existing
-              WORK rather than metadata, and the studio has not measured what
-              Houdini does to keyframes at that moment. The backup is the
-              answer, so it is mentioned in the same breath. */}
-          <p className="rounded-md border p-3 text-xs text-muted-foreground">
-            The timeline is changed with Houdini&apos;s own <code>setFps</code>. On a scene that
-            already holds animation, how it treats those keys is Houdini&apos;s behaviour and
-            not something this studio has measured — the run backs each project up first, and
-            a failed one can be put straight back from the report.
-          </p>
-
-          {/* The range half is the vendor's own logic, named so the user knows
-              nothing bespoke touches their scene — and the no-Alembic case is
-              stated because "left alone" is the surprising outcome. */}
-          <p className="rounded-md border p-3 text-xs text-muted-foreground">
-            The playbar range is read off the project&apos;s own exported Alembic file and
-            applied the way DazToHue&apos;s Import node does it — set the range, re-cook the
-            import, back to frame 0. A project whose Daz export hasn&apos;t produced that file
-            yet has nothing to read and is left alone.
-          </p>
-
-          <p className="text-xs text-muted-foreground">
-            A real run saves each project. Close them in Houdini first — Houdini writes the whole
-            scene on save and would overwrite this.
-          </p>
-
-          {actionReport?.kind === 'defaults' && (
-            <DefaultsReport report={actionReport.report} restore={restore} />
-          )}
-
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setDefaultsOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="outline" disabled={busy} onClick={() => void runDefaults(true)}>
-              {running === 'dry' ? <Loader2 className="animate-spin" /> : null} Dry run
-            </Button>
-            <Button disabled={busy} onClick={() => void runDefaults(false)}>
-              {running === 'run' ? <Loader2 className="animate-spin" /> : null} Run
-            </Button>
-          </div>
-        </Modal>
-      )}
-
-      {refreshOpen && (
-        <Modal
-          open
-          onClose={() => setRefreshOpen(false)}
-          dismissible={!busy}
-          title="Refresh the DazToHue assets?"
-        >
-          <div className="space-y-2 text-sm">
-            <p>
-              Run the DazToHue shelf&apos;s own <strong>Refresh Assets</strong> tool on{' '}
-              <strong>{refreshTargets.length}</strong> project
-              {refreshTargets.length === 1 ? '' : 's'} — the same tool you would press inside
-              Houdini after switching DazToHue release.
-            </p>
-            <ul className="max-h-32 list-inside list-disc overflow-y-auto text-xs text-muted-foreground">
-              {refreshTargets.map((hip) => (
-                <li key={hip}>
-                  <code>{fileName(hip)}</code>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* The honest limits, stated where the decision is made. This action
-              runs code the studio did not write and cannot inspect, so it
-              promises what it can observe and nothing more. */}
-          <p className="rounded-md border p-3 text-xs text-muted-foreground">
-            The studio runs DazToHue&apos;s own tool rather than doing the refresh itself, so it
-            can&apos;t tell you in advance what will change — and no check anywhere says a project
-            needs this. A project is only saved if the scene reports itself modified afterwards.
-          </p>
-
-          <p className="text-xs text-muted-foreground">
-            A real run saves each changed project. Close them in Houdini first — Houdini writes the
-            whole scene on save and would overwrite this. A <strong>dry run</strong> still opens
-            each project and runs the tool; it just never saves the file.
-          </p>
-
-          {actionReport?.kind === 'refresh' && (
-            <RefreshReport report={actionReport.report} restore={restore} />
-          )}
-
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setRefreshOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="outline" disabled={busy} onClick={() => void runRefresh(true)}>
-              {running === 'dry' ? <Loader2 className="animate-spin" /> : null} Dry run
-            </Button>
-            <Button disabled={busy} onClick={() => void runRefresh(false)}>
-              {running === 'run' ? <Loader2 className="animate-spin" /> : null} Run
-            </Button>
-          </div>
-        </Modal>
-      )}
-
-      {prefillOpen && (
-        <Modal
-          open
-          onClose={() => setPrefillOpen(false)}
-          dismissible={!busy}
-          title="Fill the DazToHue network?"
-        >
-          <div className="space-y-2 text-sm">
-            <p>
-              Fill the blank DazToHue parameters the studio already knows — the same wiring
-              <strong> Generate project</strong> gives a new project — across{' '}
-              <strong>{prefillTargets.length}</strong> project
-              {prefillTargets.length === 1 ? '' : 's'}.
-            </p>
-            <ul className="max-h-32 list-inside list-disc overflow-y-auto text-xs text-muted-foreground">
-              {prefillTargets.map((hip) => (
-                <li key={hip}>
-                  <code>{fileName(hip)}</code>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* The two properties that make this safe to run on a project the
-              user has already configured by hand. */}
-          <p className="rounded-md border p-3 text-xs text-muted-foreground">
-            Only <strong>blank</strong> parameters are written — anything you set yourself is left
-            exactly as it is. A parameter your installed DazToHue version doesn&apos;t have is
-            skipped and named in the report, so this stays useful on an older DazToHue and
-            starts filling the newer parameters by itself once you install one that has them.
-          </p>
-
-          <p className="text-xs text-muted-foreground">
-            A real run saves each project. Close them in Houdini first — Houdini writes the whole
-            scene on save and would overwrite this.
-          </p>
-
-          {actionReport?.kind === 'prefill' && (
-            <PrefillReport report={actionReport.report} restore={restore} />
-          )}
-
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setPrefillOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="outline" disabled={busy} onClick={() => void runPrefill(true)}>
-              {running === 'dry' ? <Loader2 className="animate-spin" /> : null} Dry run
-            </Button>
-            <Button disabled={busy} onClick={() => void runPrefill(false)}>
-              {running === 'run' ? <Loader2 className="animate-spin" /> : null} Run
-            </Button>
-          </div>
-        </Modal>
-      )}
-
-      {rewireOpen && (
-        <Modal
-          open
-          onClose={() => setRewireOpen(false)}
-          dismissible={!busy}
-          title="Rewire this project to the character?"
-        >
-          <div className="space-y-2 text-sm">
-            <p>
-              Point the DazToHue networks of{' '}
-              <strong>{rewireCandidates.map(fileName).join(', ')}</strong> at{' '}
-              <strong>{character.name}</strong>: imports that read another project&apos;s Daz
-              export, PoseAsset CSVs that are not their own network&apos;s, and export
-              directories outside this character&apos;s export folder.
-            </p>
-            {rewireScenes.length > 1 && (
-              <div className="space-y-1">
-                <Label>Daz scene to import</Label>
-                <Select
-                  value={rewireScene || rewireScenes[0]}
-                  onValueChange={(value) => setRewireScene(value === rewireScenes[0] ? '' : value)}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {rewireScenes.map((scene) => (
-                      <SelectItem key={scene} value={scene}>
-                        {fileName(scene)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  Every import that reads another project is pointed at this one scene.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Optional, and the only input this action ever asks for: a project
-              whose imports were repointed BY HAND has nothing left in it that
-              names the old export, so the old shape names need a source. */}
-          <div className="space-y-1 text-sm">
-            <Label>Shape names from an older export (optional)</Label>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void pickDthPath(
-                    'Select the .dth this project was built on',
-                    parentDir(rewireNamesFrom || targetHip),
-                  ).then((picked) => {
-                    if (picked) setRewireNamesFrom(picked)
-                  })
-                }
-              >
-                <FolderOpen /> Browse…
-              </Button>
-              {rewireNamesFrom ? (
-                <>
-                  <code className="min-w-0 truncate text-xs" title={rewireNamesFrom}>
-                    {displayPath(rewireNamesFrom)}
-                  </code>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    aria-label="Clear the older export"
-                    onClick={() => setRewireNamesFrom('')}
-                  >
-                    <X />
-                  </Button>
-                </>
-              ) : null}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Older exports name shapes differently (<code>WorkerUniformOverall.Shape</code>{' '}
-              where today&apos;s say <code>Overall_9751.Shape</code>), so a network built on one
-              keeps lists that match nothing. An import that is rewired in this run brings its
-              own old export; pick one here only if the imports were already repointed by hand.
-            </p>
-          </div>
-
-          {/* The opposite promise to Fill network's, stated as plainly. */}
-          <p className="rounded-md border p-3 text-xs text-muted-foreground">
-            Unlike Fill network this <strong>replaces</strong> values that are set — the ones
-            that belong to another project. Each network keeps its own character name, so its
-            export set keeps its folder. The dry run lists every parameter with its old and new
-            value before anything is written.
-          </p>
-
-          <p className="text-xs text-muted-foreground">
-            A real run saves the project. Close it in Houdini first — Houdini writes the whole
-            scene on save and would overwrite this.
-          </p>
-
-          {actionReport?.kind === 'rewire' && (
-            <RewireReport report={actionReport.report} restore={restore} />
-          )}
-
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setRewireOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy || (rewireTargets.length === 0 && !rewireNamesFrom)}
-              onClick={() => void runRewire(true)}
-            >
-              {running === 'dry' ? <Loader2 className="animate-spin" /> : null} Dry run
-            </Button>
-            <Button
-              disabled={busy || (rewireTargets.length === 0 && !rewireNamesFrom)}
-              title={
-                rewireTargets.length === 0 && !rewireNamesFrom
-                  ? 'Nothing to rewire — pick an older export to translate shape names from'
-                  : undefined
-              }
-              onClick={() => void runRewire(false)}
-            >
-              {running === 'run' ? <Loader2 className="animate-spin" /> : null} Run
-            </Button>
-          </div>
-        </Modal>
-      )}
-
-      {repathOpen && (
-        <Modal
-          open
-          onClose={() => setRepathOpen(false)}
-          dismissible={!busy}
-          title="Make stored paths portable?"
-        >
-          <div className="space-y-2 text-sm">
-            {/* Only the clauses with work in them — `joinClauses` picks the
-                lead, the casing and the `and`. All three matter now that a
-                project can arm this button on `rehomable` ALONE (a moved
-                library, nothing to collapse): the old fixed sentence opened
-                with "Rewrite 0 references" there, and its `and` was hard-coded
-                onto the rehome clause, so the far commoner broken-only run
-                lost the conjunction. */}
-            <p>
-              {joinClauses([
-                repath.collapsible > 0 && {
-                  key: 'collapse',
-                  verb: 'rewrite',
-                  rest: (
-                    <>
-                      <strong>{repath.collapsible}</strong> reference
-                      {repath.collapsible === 1 ? '' : 's'} to sit under <code>$HIP</code>,{' '}
-                      <code>$JOB</code> or <code>$DAZ3D_LIB</code>
-                    </>
-                  ),
-                },
-                repath.broken > 0 && {
-                  key: 'broken',
-                  verb: 'rebuild',
-                  rest: (
-                    <>
-                      <strong>{repath.broken}</strong> broken DazToHue import reference
-                      {repath.broken === 1 ? '' : 's'}
-                    </>
-                  ),
-                },
-                repath.rehomable > 0 && {
-                  key: 'rehome',
-                  verb: 'repoint',
-                  rest: (
-                    <>
-                      <strong>{repath.rehomable}</strong> file
-                      {repath.rehomable === 1 ? '' : 's'} from another library root at your
-                      Daz library (<code>$DAZ3D_LIB</code>)
-                    </>
-                  ),
-                },
-              ])}{' '}
-              across <strong>{repath.targets.length}</strong> project
-              {repath.targets.length === 1 ? '' : 's'}.
-            </p>
-            <ul className="max-h-32 list-inside list-disc overflow-y-auto text-xs text-muted-foreground">
-              {repath.targets.map((hip) => (
-                <li key={hip}>
-                  <code>{fileName(hip)}</code>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <p className="rounded-md border p-3 text-xs text-muted-foreground">
-            A broken import path is only rebuilt when the file it should point at is{' '}
-            <strong>actually there</strong> — derived from the same node&apos;s other export
-            files, which sit beside it with the same name. Nothing is guessed.
-            {repath.foreign > 0 && (
-              <>
-                {' '}
-                <strong>{repath.foreign}</strong> path
-                {repath.foreign === 1 ? '' : 's'} live outside your Daz library and this
-                character&apos;s folders — those cannot be made portable and stay exactly as they
-                are; the report names them.
-              </>
-            )}
-          </p>
-
-          <p className="text-xs text-muted-foreground">
-            A real run saves each project. Close them in Houdini first — Houdini writes the whole
-            scene on save and would overwrite this.
-          </p>
-
-          {actionReport?.kind === 'repath' && (
-            <RepathReport report={actionReport.report} restore={restore} />
-          )}
-
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setRepathOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="outline" disabled={busy} onClick={() => void runRepath(true)}>
-              {running === 'dry' ? <Loader2 className="animate-spin" /> : null} Dry run
-            </Button>
-            <Button disabled={busy} onClick={() => void runRepath(false)}>
-              {running === 'run' ? <Loader2 className="animate-spin" /> : null} Run
             </Button>
           </div>
         </Modal>
@@ -2617,23 +1833,3 @@ export function HoudiniUtilsPanel({
     </>
   )
 }
-
-/**
- * The General tab: what each linked project carries today, and what the studio
- * can put right — the drawer's first tab, and the only one that is useful
- * without a second project picked.
- *
- * `$JOB` is scene state saved with the `.hip`, so v0.64's fix reached only
- * newly generated projects — every project that already existed still carries
- * `<char>/houdini/houdini-project`, which sits BELOW the exports and can
- * therefore never let Houdini collapse a picked export to a variable. This tab
- * is that migration, plus the two checks that go with it.
- *
- * The values come from the drawer's existing scan, which reads them in the same
- * pass as the nodes — opening a `.hip` costs tens of seconds and switching tab
- * must not pay it again.
- *
- * Presentation rule: every check is ONE row of the same shape — name on the
- * left, verdict on the right, detail beneath. Five rows that each invented
- * their own layout was the whole reason this tab read as noise.
- */

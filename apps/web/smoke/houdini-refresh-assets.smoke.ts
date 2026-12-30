@@ -6,21 +6,17 @@ import { installTauriMock } from './tauri-mock.ts'
 import type { Page } from '@playwright/test'
 import type { TauriMockSeed } from './tauri-mock.ts'
 
-// The General tab's "Refresh assets": the studio running the DazToHue shelf's
-// OWN tool against a project, the way a user would from inside Houdini.
-//
-// Nothing here impersonates that tool — there is no Houdini and no shelf — so
-// what these specs assert is the studio's half: that every readable project is
-// offered (no check gates this one, because none can), what the request asks
-// for, and that the report says only what was actually observed.
+// The General tab's checklist: which rows a scan selects, and what a
+// "Fix issues" run asks the Python for. Nothing here impersonates Houdini or
+// the DazToHue shelf, so these specs assert the studio's half: the selection,
+// the requests, and that the report says only what was observed.
 
 const HOUDINI_INSTALL = 'C:/Program Files/Side Effects Software/Houdini 22.0.368'
 const HOUDINI_DOCS = 'C:/Users/dev/Documents/houdini22.0'
 /** Where the fake's `_backup` lands for the demo character's linked project. */
 const BACKUP = `${P.charFolder}/houdini/backup/Kira_dthbak.hip`
 
-/** A readable project with the `$JOB` the studio expects — so the tab's three
- *  CHECKS are all quiet and only the refresh action is on offer. */
+/** A readable project with the `$JOB` the studio expects, so every check passes. */
 function healthySeed(): TauriMockSeed {
   const seed = buildSeed({ demo: true, activeProjectFile: P.dcsp })
   const settingsPath = `${P.appData}/settings.json`
@@ -72,14 +68,13 @@ test('a project copied in from another one is flagged in the drawer and can be r
   await expect(drawer.getByText(/imports a Daz export outside this character's/)).toBeVisible()
   await expect(drawer.getByText(/2 PoseAsset nodes read another export set's CSV/)).toBeVisible()
   await expect(drawer.getByText(/writes to d:\/dth projects\/demo\/_export/)).toBeVisible()
-  await expect(drawer.getByText('1 of 4 checks need fixing')).toBeVisible()
+  await expect(drawer.getByText('1 of 9 checks needs fixing')).toBeVisible()
   await expect(drawer.getByText('Nothing to fix — every check already passes.')).toHaveCount(0)
+  await expect(drawer.getByRole('checkbox', { name: 'Network wiring' })).toBeChecked()
 
-  await drawer.getByRole('button', { name: 'Rewire to this character' }).click()
-  const confirm = page.getByRole('dialog', { name: 'Rewire this project to the character?' })
-  await confirm.getByRole('button', { name: 'Dry run' }).click()
-  await expect(confirm.getByText('Dry run — nothing was written')).toBeVisible()
-  await expect(confirm.getByText('1 parameter would change')).toBeVisible()
+  await drawer.getByRole('button', { name: 'Dry run' }).click()
+  await expect(drawer.getByText('Dry run — no project file is saved')).toBeVisible()
+  await expect(drawer.getByText('1 parameter would change')).toBeVisible()
 
   // What the Python is asked: this character's roots, and values anchored on
   // the project's own variables.
@@ -97,8 +92,8 @@ test('a project copied in from another one is flagged in the drawer and can be r
     ],
   })
 
-  await confirm.getByRole('button', { name: 'Run', exact: true }).click()
-  await expect(page.getByText('Rewired 1 parameter to this character.')).toBeVisible()
+  await drawer.getByRole('button', { name: 'Fix issues' }).click()
+  await expect(drawer.getByText('1 parameter changed')).toBeVisible()
   expect(await lastRequest(page)).toMatchObject({ op: 'rewire', dryRun: false })
 })
 
@@ -118,14 +113,14 @@ test('a project repointed by hand can still have its shape names translated from
   const drawer = page.getByRole('dialog')
   await expect(drawer.getByText('Nothing to fix — every check already passes.')).toBeVisible()
 
-  await drawer.getByRole('button', { name: 'Rewire to this character' }).click()
-  const confirm = page.getByRole('dialog', { name: 'Rewire this project to the character?' })
-  // Nothing to rewire and no source picked: there is nothing a run could do.
-  await expect(confirm.getByRole('button', { name: 'Dry run' })).toBeDisabled()
+  // Nothing selected: there is nothing a run could do.
+  await expect(drawer.getByRole('button', { name: 'Fix issues' })).toBeDisabled()
 
-  await confirm.getByRole('button', { name: 'Browse…' }).click()
-  await confirm.getByRole('button', { name: 'Dry run' }).click()
-  await expect(confirm.getByText('Dry run — nothing was written')).toBeVisible()
+  // A passing check can be selected by hand, which brings up its options.
+  await drawer.getByRole('checkbox', { name: 'Network wiring' }).check()
+  await drawer.getByRole('button', { name: 'Browse…' }).click()
+  await drawer.getByRole('button', { name: 'Dry run' }).click()
+  await expect(drawer.getByText('Dry run — no project file is saved')).toBeVisible()
   expect(await lastRequest(page)).toMatchObject({
     op: 'rewire',
     dryRun: true,
@@ -133,7 +128,7 @@ test('a project repointed by hand can still have its shape names translated from
   })
 })
 
-test('Rewire is held back while $JOB is wrong — the new paths are anchored on it', async ({ page }) => {
+test('one run fixes $JOB first, then what is anchored on it', async ({ page }) => {
   const seed = copiedInSeed()
   seed.materialJob = { [P.houdini]: 'D:/other-project/matt' }
   await page.addInitScript(installTauriMock, seed)
@@ -144,11 +139,35 @@ test('Rewire is held back while $JOB is wrong — the new paths are anchored on 
   const drawer = page.getByRole('dialog')
 
   await expect(drawer.getByText('Network wiring')).toBeVisible()
-  await expect(drawer.getByRole('button', { name: 'Rewire to this character' })).toBeDisabled()
-  await expect(drawer.getByText('2 of 4 checks need fixing')).toBeVisible()
+  await expect(drawer.getByText('2 of 9 checks need fixing')).toBeVisible()
+  const job = drawer.getByRole('checkbox', { name: 'Project folder ($JOB)' })
+  const wiring = drawer.getByRole('checkbox', { name: 'Network wiring' })
+  await expect(job).toBeChecked()
+  await expect(wiring).toBeChecked()
+
+  // Without the $JOB fix the new paths have nothing right to sit on.
+  await job.uncheck()
+  await expect(wiring).toBeDisabled()
+  await expect(wiring).not.toBeChecked()
+  await job.check()
+  await expect(wiring).toBeChecked()
+
+  await drawer.getByRole('button', { name: 'Fix issues' }).click()
+  await expect(page.getByText(/2 selected checks worked through/)).toBeVisible()
+  const writes = await page.evaluate(() =>
+    ((window as any).__tauriMock.materialRequests as Array<Record<string, unknown>>)
+      .filter((request) => request.op !== 'scan')
+      .map(({ op, only, keepBackup }) => ({ op, only, keepBackup })),
+  )
+  // The second step keeps the first one's copy: an undo goes back to before
+  // the whole run.
+  expect(writes).toEqual([
+    { op: 'defaults', only: ['job'], keepBackup: undefined },
+    { op: 'rewire', only: undefined, keepBackup: true },
+  ])
 })
 
-/** Open the drawer (it opens on General) and get to the refresh confirm modal. */
+/** Open the drawer (it opens on General) and select the refresh. */
 async function openRefresh(page: Page, seed: TauriMockSeed) {
   await page.addInitScript(installTauriMock, seed)
   await page.goto('/')
@@ -156,14 +175,12 @@ async function openRefresh(page: Page, seed: TauriMockSeed) {
   await page.getByText(/custom ROM frames/).waitFor()
   await page.getByRole('button', { name: /^Utils/ }).click()
   const drawer = page.getByRole('dialog')
-  // The scan landed and found nothing to fix — the refresh is offered anyway.
+  // No check can call for a refresh, so it is never selected on its own.
   await expect(drawer.getByText('Nothing to fix — every check already passes.')).toBeVisible()
-
-  await drawer.getByRole('button', { name: 'Refresh assets' }).click()
-  return {
-    drawer,
-    confirm: page.getByRole('dialog', { name: 'Refresh the DazToHue assets?' }),
-  }
+  const refresh = drawer.getByRole('checkbox', { name: 'Refresh assets' })
+  await expect(refresh).not.toBeChecked()
+  await refresh.check()
+  return drawer
 }
 
 /**
@@ -175,16 +192,15 @@ async function openRefresh(page: Page, seed: TauriMockSeed) {
 async function lastRequest(page: Page) {
   return page.evaluate(() => {
     const seen = (window as any).__tauriMock.materialRequests as Array<Record<string, unknown>>
-    return seen[seen.length - 1]
+    // A run is followed by a rescan, which is a request of its own.
+    return seen.filter((request) => request.op !== 'scan').at(-1)!
   })
 }
 
-test('a run asks for every readable project and reports the tool that ran', async ({ page }) => {
-  const { drawer, confirm } = await openRefresh(page, healthySeed())
-  await expect(confirm.getByText('Kira.hip')).toBeVisible()
-
-  await confirm.getByRole('button', { name: 'Run', exact: true }).click()
-  await expect(page.getByText('1 project refreshed and saved.')).toBeVisible()
+test('a refresh names its project and reports the tool that ran', async ({ page }) => {
+  const drawer = await openRefresh(page, healthySeed())
+  await drawer.getByRole('button', { name: 'Fix issues' }).click()
+  await expect(page.getByText(/1 selected check worked through/)).toBeVisible()
 
   // The op and its targets come off the request file the real Python reads.
   const request = await lastRequest(page)
@@ -193,9 +209,8 @@ test('a run asks for every readable project and reports the tool that ran', asyn
   expect(request.targets).toEqual([{ hipPath: P.houdini }])
 
   // Reported by what happened: the tool that ran, and that the scene came back
-  // modified — never a claim about WHAT the third-party tool changed. The modal
-  // closed on success, so the report is the drawer's.
-  await expect(drawer.getByText(/Refresh Assets.*ran/)).toBeVisible()
+  // modified — never a claim about WHAT the third-party tool changed.
+  await expect(drawer.getByText(/^Refresh Assets ran/)).toBeVisible()
   await expect(drawer.getByText(/reported changes and was saved/)).toBeVisible()
 })
 
@@ -208,23 +223,22 @@ test('a project the shelf tool was not found for names what WAS on the shelf', a
       availableTools: ['DazToHue', 'Open Documentation'],
     },
   }
-  const { confirm } = await openRefresh(page, seed)
-  await confirm.getByRole('button', { name: 'Run', exact: true }).click()
+  const drawer = await openRefresh(page, seed)
+  await drawer.getByRole('button', { name: 'Fix issues' }).click()
 
-  await expect(page.getByText('1 of 1 projects failed — see below.')).toBeVisible()
+  await expect(page.getByText(/Fix issues stopped at “Refresh assets”/)).toBeVisible()
   // The one failure the user can act on, so it is a diagnosis and not a wall.
   await expect(
-    confirm.getByText(/On the DazToHue shelf hython could see: DazToHue, Open Documentation\./),
+    drawer.getByText(/On the DazToHue shelf hython could see: DazToHue, Open Documentation\./),
   ).toBeVisible()
 })
 
 test('a dry run runs the tool and saves nothing', async ({ page }) => {
-  const { confirm } = await openRefresh(page, healthySeed())
-  await confirm.getByRole('button', { name: 'Dry run' }).click()
+  const drawer = await openRefresh(page, healthySeed())
+  await drawer.getByRole('button', { name: 'Dry run' }).click()
 
-  // The honest wording: this executes third-party code, so "not saved" is the
-  // promise — not the other dry runs' "nothing was written".
-  await expect(confirm.getByText('Dry run — no project file was saved')).toBeVisible()
+  await expect(drawer.getByText('Dry run — no project file is saved')).toBeVisible()
+  await expect(drawer.getByText(/reported changes \(not saved\)/)).toBeVisible()
   expect(await lastRequest(page)).toMatchObject({ op: 'refresh', dryRun: true })
 
   const files = await page.evaluate(
@@ -236,12 +250,10 @@ test('a dry run runs the tool and saves nothing', async ({ page }) => {
 test('a project that reported no change is not re-saved', async ({ page }) => {
   const seed = healthySeed()
   seed.materialRefresh = { [P.houdini]: { changed: false } }
-  const { confirm } = await openRefresh(page, seed)
-  await confirm.getByRole('button', { name: 'Run', exact: true }).click()
+  const drawer = await openRefresh(page, seed)
+  await drawer.getByRole('button', { name: 'Fix issues' }).click()
 
-  await expect(
-    page.getByText('Refreshed — no project reported a change, so nothing was re-saved.'),
-  ).toBeVisible()
+  await expect(drawer.getByText(/reported no change, so it was left as it is/)).toBeVisible()
   const files = await page.evaluate(
     () => [...(window as any).__tauriMock.files.keys()] as Array<string>,
   )
@@ -273,9 +285,9 @@ test('a run here is recorded exactly like a Tools sweep, so the sweep skips the 
   const STORE = `${P.appData}/houdini-refresh.json`
   const seed = healthySeed()
   seed.files[STORE] = JSON.stringify({ version: 1, lastSeenDthVersion: '2.3.0', projects: {} })
-  const { confirm } = await openRefresh(page, seed)
-  await confirm.getByRole('button', { name: 'Run', exact: true }).click()
-  await expect(page.getByText('1 project refreshed and saved.')).toBeVisible()
+  const drawer = await openRefresh(page, seed)
+  await drawer.getByRole('button', { name: 'Fix issues' }).click()
+  await expect(page.getByText(/1 selected check worked through/)).toBeVisible()
 
   const readStore = () =>
     page.evaluate((path) => {
