@@ -1024,6 +1024,15 @@ Part of the domain reference — `.ai/domain.md` is the index.
   **Textures follow too** (`_refresh_textures`): measured with a character whose
   first import had baked black: every later send kept the black skin. Matched by
   the asset's own source file, because every character has a `T_Skin_Colour_UV0`.
+- **The bridge leaves a job unclaimed while the editor is in Play or Simulate**
+  (bridge v4, `_held_by_play`). MEASURED 2026-12-29, UE 5.8: during play
+  `EditorAssetLibrary` fails quietly (`does_asset_exist` → False,
+  `duplicate_asset` → None; the only trace is `LogUtils: Error: The Editor is
+  currently in a play mode.`). Both sets of a re-import then read as "nothing to
+  reimport", fell through to the `.dth` import and died in DazToHue's
+  `get_master_material` with `Cannot cast type 'NoneType' to
+  'MaterialInstanceConstant'`. That TypeError means "duplicate failed": play
+  mode, or a character that is already there.
 - **The STUDIO decides where a re-import lands, not the bridge.** MEASURED
   2026-08-13, first real end-to-end run: the bridge's asset-registry lookup
   (`get_tag_value('AssetImportData')`) found nothing and imported a second copy

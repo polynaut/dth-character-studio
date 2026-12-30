@@ -161,6 +161,8 @@ attempted**, and the drawer re-ticks the row so the fix is one press.
 > editor restarts. The panel says *"Waiting for the editor to pick it up…"* until
 > something claims the job — normal while Unreal starts, and the sign of a missed
 > restart when the project is already open.
+>
+> **An editor in Play mode makes the import wait.** It starts once you stop Play.
 
 **The studio does not start Unreal to run an import.** The job is *queued* and the
 Runner picks it up within about a second; an editor you open later claims it on
