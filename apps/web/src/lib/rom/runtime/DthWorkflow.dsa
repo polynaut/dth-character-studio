@@ -143,6 +143,8 @@ function ApplyDTHWorkflow(options){
 	var gpRawBase = oNodeGP ? memorizeRawMorphsAtFrame0([oNodeGP]) : null;
 	var dk9RawBase = oNodeDk9 ? memorizeRawMorphsAtFrame0([oNodeDk9]) : null;
 	var dk9Dials = oNodeDk9 ? memorizeGraftDials(oNodeDk9) : null;
+	// Which root dials the character owns: an ERC-cancelled one evaluates 0 above.
+	var rootRawBase = memorizeRawMorphsAtFrame0([oNodeRoot]);
 
 	/**       *****************************************************/
 	if(options.bIncludeJCM)
@@ -175,7 +177,7 @@ function ApplyDTHWorkflow(options){
 		// key - the shape twice on every frame from here on, ramping in from
 		// frame 0 (teeth deformed in every exported shape, runtime v105).
 		var iAfterBase = Scene.getAnimRange().end / Scene.getTimeStep();
-		closeDanglingMorphKeys([oNodeRoot], iAfterBase, baseMorphValues);
+		closeDanglingMorphKeys([oNodeRoot], iAfterBase, baseMorphValues, null, rootRawBase);
 		if(oNodeMouth) closeDanglingMorphKeys([oNodeMouth], iAfterBase, null, mouthRawBase);
 	}
 
@@ -207,7 +209,7 @@ function ApplyDTHWorkflow(options){
 	{
 		print("Applying Physics ROM...");
 		var startFrame = Scene.getAnimRange().end / Scene.getTimeStep();
-		if(!ApplyPhysics(options, oNodeRoot, startFrame))
+		if(!ApplyPhysics(options, oNodeRoot, startFrame, baseMorphValues, rootRawBase))
 			return false;
 	}
 
@@ -447,12 +449,16 @@ function ApplyDK9(options, oNodeRoot, oNodeDk9, startFrame, oRawBase, oDials){
 }
 
 
-function ApplyPhysics(options, oNodeRoot, startFrame){
+// `baseMorphValues` / `rootRawBase`: the root figure's pre-ROM snapshots.
+function ApplyPhysics(options, oNodeRoot, startFrame, baseMorphValues, rootRawBase){
 	// Physics ROM length — measured from the actual .duf (was 43 for the stock
 	// example, frames 0-42), never hard-coded.
 	var physFrameCount = getPresetFrameCount(options, "phys");
 	if( physFrameCount < 0 ) return false;
 	setTotalFrames(startFrame + physFrameCount);
+
+	// Read before the load: what the figure holds on the frame before the block.
+	var oPreBlock = startFrame > 0 ? memorizeRawMorphsAtFrame([oNodeRoot], startFrame - 1) : null;
 
 	var sPhysROM = options["physRomPath"] ? options["physRomPath"] : ROM_PHYS;
 	print("Loading ROM: ", sPhysROM, "at frame", startFrame);
@@ -460,6 +466,12 @@ function ApplyPhysics(options, oNodeRoot, startFrame){
 		logRunError("Failed loading Physics ROM preset: " + sPhysROM + ". ROM aborted.");
 		return false;
 	}
+
+	anchorBlockHeadKeys([oNodeRoot], startFrame, oPreBlock);
+
+	// The stock preset ends on stomach_hang = 1. The close-out frame is already on
+	// the timeline (setTotalFrames above), so the ROM does not grow.
+	closeDanglingMorphKeys([oNodeRoot], startFrame + physFrameCount, baseMorphValues, null, rootRawBase);
 
 	// No per-block setLinearInterp (v78) — see the note in ApplyDK9. On THIS
 	// node it also mattered for correctness: a mid-build frame-0 key on the
