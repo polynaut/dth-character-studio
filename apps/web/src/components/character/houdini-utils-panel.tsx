@@ -79,8 +79,10 @@ import type {
 import { fetchAllCharacters, listAssets } from '#/lib/rom/api.ts'
 import {
   isFigureMismatch,
+  pickedSlots,
   planSurfaceMerge,
   surfaceLabel,
+  uvStarvedSlots,
 } from '#/lib/rom/houdini-material-merge.ts'
 import type { SurfaceMergePlan } from '#/lib/rom/houdini-material-merge.ts'
 import type { DazAsset, HoudiniSourceRecent } from '#/lib/rom/storage.ts'
@@ -103,7 +105,6 @@ import {
   isFolderKind,
   nodeKey,
   nodeLabel,
-  pickedSlots,
   sectionCountOf,
   sourceCharacterCandidates,
   utilsToast,
@@ -620,23 +621,11 @@ export function HoudiniUtilsPanel({
     ? FOLDER_KIND_UI[kind].sections.filter((key) => folderSections[kind].has(key))
     : MATERIAL_SECTIONS.filter((key) => sections.has(key))
 
-  /**
-   * Materials whose bakers read a UV that only a UV CHANNEL produces
-   * (`uv_geoshell`), while the channels are NOT being copied.
-   *
-   * This combination cannot work: those bakers would land pointing at a UV name
-   * nothing at the target creates. It was previously an advisory note, which
-   * let the user run a transfer already known to be broken — so it now blocks
-   * the run instead. Only when bakers travel: without them there is no UV
-   * dependency to satisfy.
-   */
+  /** Materials this run would leave reading a UV nothing creates — it blocks
+   *  (the rule: `uvStarvedSlots`). */
   const uvStarvedMaterials =
-    kind === 'material' && sections.has('bakers') && !sections.has('uvChannels') && sourceNode
-      ? sourceNode.node.slots.filter(
-          (slot) =>
-            slot.channelUvs.length > 0 &&
-            (pickedMaterials.size === 0 || pickedMaterials.has(slot.name)),
-        )
+    kind === 'material' && sourceNode
+      ? uvStarvedSlots(sourceNode.node.slots, pickedMaterials, sections)
       : []
 
   /**
@@ -656,7 +645,7 @@ export function HoudiniUtilsPanel({
     plan: SurfaceMergePlan
   }> => {
     if (kind !== 'material' || !sections.has('materials') || !sourceNode) return []
-    const incoming = pickedSlots(sourceNode.node, pickedMaterials)
+    const incoming = pickedSlots(sourceNode.node.slots, pickedMaterials)
     if (incoming.length === 0) return []
     const byKey = new Map<string, MaterialNodeInfo>()
     for (const project of targetScan.projects) {
@@ -688,7 +677,7 @@ export function HoudiniUtilsPanel({
    */
   const mismatchedTargets = useMemo(() => {
     if (kind !== 'material' || !sourceNode) return []
-    const incoming = pickedSlots(sourceNode.node, pickedMaterials)
+    const incoming = pickedSlots(sourceNode.node.slots, pickedMaterials)
     if (incoming.length === 0) return []
     const byKey = new Map<string, MaterialNodeInfo>()
     for (const project of targetScan.projects) {

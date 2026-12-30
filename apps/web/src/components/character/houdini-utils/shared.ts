@@ -19,13 +19,13 @@ import type {
   MaterialNodeInfo,
   MaterialScanProject,
   MaterialSection,
-  MaterialSlotInfo,
   MaterialUtilReport,
   NodeKind,
   OcclusionSection,
   SkeletonSection,
 } from '#/lib/rom/api.ts'
 import { normalizePath, normalizePathLower } from '#/lib/path.ts'
+import { pickedSlots } from '#/lib/rom/houdini-material-merge.ts'
 
 /** Label + rationale for each transferable part of a skeleton setup. The
  *  sections are the node's own tabs, so they read the same here as in Houdini. */
@@ -208,14 +208,6 @@ export function hipStem(path: string): string {
  *  so it switches to the two-level character → project layout. */
 export const FLAT_SOURCE_LIMIT = 15
 
-/** The source slots a run will actually install — every one when none is picked. */
-export function pickedSlots(
-  node: MaterialNodeInfo,
-  picked: ReadonlySet<string>,
-): Array<MaterialSlotInfo> {
-  return picked.size === 0 ? node.slots : node.slots.filter((s) => picked.has(s.name))
-}
-
 /**
  * How much a section will actually copy — shown beside each checkbox and in the
  * confirm dialog. Honours the picked materials: with `Skin` ticked this must
@@ -228,7 +220,7 @@ export function sectionCountOf(
   key: MaterialSection,
   picked: ReadonlySet<string>,
 ): string {
-  const slots = pickedSlots(node, picked)
+  const slots = pickedSlots(node.slots, picked)
   const n =
     key === 'materials'
       ? picked.size === 0

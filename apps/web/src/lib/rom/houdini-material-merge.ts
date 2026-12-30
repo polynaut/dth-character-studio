@@ -144,6 +144,32 @@ export function surfaceLabel(token: string): string {
   return match?.[1] ?? token
 }
 
+/** The slots a run will actually install — every one when none is picked. */
+export function pickedSlots<T extends { name: string }>(
+  slots: ReadonlyArray<T>,
+  picked: ReadonlySet<string>,
+): Array<T> {
+  return picked.size === 0 ? [...slots] : slots.filter((slot) => picked.has(slot.name))
+}
+
+/**
+ * Materials whose bakers read a UV that only a UV CHANNEL produces
+ * (`uv_geoshell`), while the channels are NOT being copied.
+ *
+ * This combination cannot work: those bakers would land pointing at a UV name
+ * nothing at the target creates. It was previously an advisory note, which let
+ * the user run a transfer already known to be broken — so it blocks the run.
+ * Only when bakers travel: without them there is no UV dependency to satisfy.
+ */
+export function uvStarvedSlots<T extends { name: string; channelUvs: ReadonlyArray<string> }>(
+  slots: ReadonlyArray<T>,
+  picked: ReadonlySet<string>,
+  sections: ReadonlySet<string>,
+): Array<T> {
+  if (!sections.has('bakers') || sections.has('uvChannels')) return []
+  return pickedSlots(slots, picked).filter((slot) => slot.channelUvs.length > 0)
+}
+
 /** How many slots a plan touches at all — the confirm dialog's headline number. */
 export function mergeTouchCount(plan: SurfaceMergePlan): number {
   return plan.evicted.length + plan.trimmed.length

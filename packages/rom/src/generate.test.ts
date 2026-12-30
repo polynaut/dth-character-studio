@@ -9,6 +9,7 @@ import {
   GENERATION_TEMPLATE_CSV,
   poseAssetCsvValidated,
   presetFramesSignature,
+  presetPoses,
   referenceFrames,
   resolveRomPaths,
   sceneExportName,
@@ -2816,6 +2817,64 @@ describe('templateBakedPoseNames — the names the preset blocks reserve', () =>
     noGp.FBM.groups[0].poses[1].name = 'GluteUpDown'
     const plain = makeCharacter({ sections: noGp })
     expect(romValidationErrors(plain.sections, templateBakedPoseNames(plain))).toEqual([])
+  })
+})
+
+describe('presetPoses — the preset blocks itemised', () => {
+  const withGen = (presetAssets: Array<string>, phys = false) => {
+    const sections = makeSections()
+    sections.GEN.enabled = true
+    sections.GEN.presetAssets = presetAssets
+    sections.PHY.enabled = phys
+    sections.PHY.mode = 'preset'
+    return sections
+  }
+  const LINEAR_FRAMES = { ...FRAMES, base: 626 }
+  const linearCharacter = () => {
+    const sections = makeSections()
+    sections.JCM.presetAssets = ['G9 LINEAR JCM FAC - Base.duf']
+    return makeCharacter({ sections })
+  }
+
+  it.each([
+    ['G9 with Golden Palace', makeCharacter({ sections: withGen(['GP9 - Golden Palace.duf']) }), FRAMES, '2.0' as const],
+    ['G9 with Golden Palace and physics', makeCharacter({ sections: withGen(['GP9 - Golden Palace.duf'], true) }), FRAMES, '2.0' as const],
+    ['G9 male with Dicktator', makeCharacter({ gender: 'male', sections: withGen(['DK9 - Dicktator.duf']) }), FRAMES, '2.0' as const],
+    ['G9 linear', linearCharacter(), LINEAR_FRAMES, '2.0' as const],
+    ['G8.1', makeCharacter({ genesis: 'G8.1' }), { base: 188, gp: 0, dk: 0, phys: 0 }, '' as const],
+  ])('%s: exactly the preset frames, none of the custom ones', (_, character, frames, era) => {
+    const poses = presetPoses(character, frames, era) ?? []
+    const count = presetFrameCount(character.sections, character.gender, frames)
+    expect(poses.map((pose) => pose.frame)).toEqual(Array.from({ length: count }, (_x, i) => i))
+    // The very rows of the CSV, so the frames cannot drift from it.
+    const csv = toPoseAssetCsv(character, frames, era).content
+    expect(poses[0]).toEqual({ frame: 0, section: 'RET', group: '', name: 'RestPose' })
+    expect(csv).toContain(`FBM,${count},BodyTone`)
+  })
+
+  it('names the group and applies its side', () => {
+    const poses = presetPoses(makeCharacter({ sections: withGen(['GP9 - Golden Palace.duf'], true) }), FRAMES, '2.0')
+    expect(poses?.find((pose) => pose.name === 'BallBD40_l')).toMatchObject({ section: 'JCM', group: 'ball_l' })
+    expect(poses?.find((pose) => pose.section === 'PHY')).toEqual({
+      frame: 432,
+      section: 'PHY',
+      group: 'breast_l',
+      name: 'BreastOut_l',
+    })
+  })
+
+  it('leaves a custom section’s own rows out', () => {
+    const sections = makeSections()
+    sections.GEN.enabled = true
+    sections.GEN.mode = 'custom'
+    sections.GEN.groups = [{ ...fbmGroup(), id: 'gen' }]
+    const poses = presetPoses(makeCharacter({ sections }), FRAMES, '2.0')
+    expect(poses?.some((pose) => pose.section === 'GEN')).toBe(false)
+  })
+
+  it('is null, not empty, where no validated template applies', () => {
+    expect(presetPoses(makeCharacter({ genesis: 'G8' }), FRAMES, '2.0')).toBeNull()
+    expect(presetPoses(makeCharacter(), { ...FRAMES, base: 330 }, '2.0')).toBeNull()
   })
 })
 

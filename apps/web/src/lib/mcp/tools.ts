@@ -6,12 +6,13 @@ import {
   genderSchema,
   genesisVersionSchema,
   mergeSceneOverride,
+  poseAssetCsvEra,
   presetFrameCount,
+  presetPoses,
   romTimeline,
 } from '@dth/rom'
 
 import * as api from '#/lib/rom/api.ts'
-import { characterSaveBlocker, saveBlockerMessage } from '#/lib/character-save-blockers.ts'
 import { dirOf, normalizePath, normalizePathLower } from '#/lib/path.ts'
 import { dazCloseProblemText } from '#/lib/rom/daz-close-wait.ts'
 import { DTH_FPS, sameFolder } from '#/lib/rom/houdini-defaults.ts'
@@ -20,15 +21,39 @@ import {
   exportRunOutcomes,
   liveExportRun,
 } from '#/lib/rom/export-run/controller.ts'
+import { unrehomedTextures } from '#/lib/rom/houdini-validate.ts'
 import { isUnrealOnlyRun, launchExportRun, planExportRun } from '#/lib/rom/export-run/start.ts'
 import { GUIDE_URL, OVERVIEW_TOPIC, guidePages, searchGuide } from './guide.ts'
-import { exportRunningFor as exportRunOnScreen, openEditorFor, openEditorIn } from './open-editor.ts'
+import { openEditorFor, openEditorIn } from './open-editor.ts'
+import {
+  characterArg,
+  exportRunningFor,
+  generateReport,
+  idleEditor,
+  linkedHoudiniProject,
+  projectArg,
+  projectDir,
+  refuseDuringExport,
+  requireProject,
+  resolveCharacter,
+  saveDefinition,
+  scope,
+  summary,
+  tool,
+} from './tool-kit.ts'
+import { HOUDINI_TOOLS } from './tools-houdini.ts'
+import { SCENE_TOOLS } from './tools-scenes.ts'
 
 import type { Character } from '@dth/rom'
+import type { MaterialScanProject } from '#/lib/rom/api.ts'
 import type { HoudiniProjectProblem } from '#/lib/rom/houdini-validate.ts'
+import type { Tool, ToolAnnotations, ToolContext } from './tool-kit.ts'
 
-// THE tool table of the studio's MCP server — the one place a tool's name,
-// description, input schema and behaviour are defined. `apps/desktop/src/mcp.rs`
+export type { ToolContext } from './tool-kit.ts'
+
+// THE tool table of the studio's MCP server: with tools-scenes.ts and
+// tools-houdini.ts (spread in below), the one place a tool's name, description,
+// input schema and behaviour are defined. `apps/desktop/src/mcp.rs`
 // only forwards `tools/list` and `tools/call` here (via lib/mcp/bridge.ts), so
 // there is no second copy on the Rust side to drift.
 //
@@ -46,12 +71,6 @@ import type { HoudiniProjectProblem } from '#/lib/rom/houdini-validate.ts'
 // asks it to stop, and `get_export_status` reads it WITHOUT creating one:
 // creating a controller adopts a run a reload left behind, which a question
 // must never do.
-
-/** A run of this character is live in this window — on its page, or driven
- *  with no page at all. */
-function exportRunningFor(projectId: string, characterId: string): boolean {
-  return exportRunOnScreen(projectId, characterId) || liveExportRun(projectId, characterId) !== null
-}
 
 /** The run this window is driving for a character, as a caller without a
  *  screen reads it — null when there is none. */
@@ -98,104 +117,6 @@ function liveRunReport(projectId: string, characterId: string) {
   }
 }
 
-/** What a tool may ask of the window it runs in. Injected, so the table stays
- *  testable without a router. */
-export interface ToolContext {
-  /** Re-run the route loaders, so the window shows what a tool changed. */
-  invalidate: () => void
-  /** Show a character's page (or, without `characterId`, the project page). */
-  navigate: (to: { projectId: string; characterId?: string }) => Promise<void>
-  /** The project folder THIS window is showing ('' = a Home window). */
-  activeProjectDir: () => Promise<string>
-}
-
-interface ToolAnnotations {
-  /** The tool changes nothing. */
-  readOnlyHint?: boolean
-  /** The tool may overwrite or remove something. */
-  destructiveHint?: boolean
-  /** Calling it twice with the same arguments changes nothing more. */
-  idempotentHint?: boolean
-}
-
-interface Tool<S extends z.ZodType = z.ZodType> {
-  name: string
-  title: string
-  description: string
-  input: S
-  annotations: ToolAnnotations
-  run: (args: z.output<S>, context: ToolContext) => Promise<unknown>
-}
-
-/** Keeps each tool's `run` argument typed from its own schema. */
-function tool<S extends z.ZodType>(definition: Tool<S>): Tool {
-  return definition
-}
-
-// --- shared inputs ---------------------------------------------------------------
-
-const projectArg = z
-  .string()
-  .min(1)
-  .describe(
-    'Absolute path of the project FOLDER (the folder holding the .dcsp file). The .dcsp path itself is accepted too.',
-  )
-
-const characterArg = z
-  .string()
-  .min(1)
-  .describe("The character's id, or its exact name (case-insensitive).")
-
-const scope = z.object({ project: projectArg, character: characterArg })
-
-/** A project argument → the folder path the api layer keys on, in the app's
- *  own spelling (forward slashes): the path becomes a route param and a cache
- *  key, and a second spelling of one folder is a second project to both. */
-function projectDir(project: string): string {
-  const path = normalizePath(project.trim())
-  return path.toLowerCase().endsWith('.dcsp') ? dirOf(path) : path
-}
-
-/** The project's record, or a failure an agent can act on. */
-async function requireProject(projectId: string) {
-  const info = await api.fetchProject({ data: { projectId } })
-  if (!info) throw new Error(`No project at “${projectId}” — pass the folder holding the .dcsp file.`)
-  return info
-}
-
-/** Resolve a character reference (id, else exact name) to its definition. */
-async function resolveCharacter(project: string, ref: string): Promise<Character> {
-  const projectId = projectDir(project)
-  const byId = await api.fetchCharacter({ data: { projectId, id: ref } })
-  if (byId) return byId
-  const { characters } = await api.fetchCharactersWithProblems({ data: { projectId } })
-  const wanted = ref.trim().toLowerCase()
-  const named = characters.filter((c) => c.name.trim().toLowerCase() === wanted)
-  if (named.length === 1) return named[0]
-  if (named.length > 1) {
-    throw new Error(
-      `${named.length} characters are named “${ref}” — pass the id instead: ${named.map((c) => c.id).join(', ')}`,
-    )
-  }
-  const known = characters.map((c) => `${c.name} (${c.id})`).join(', ')
-  throw new Error(`No character “${ref}” in this project. It has: ${known || 'no characters'}`)
-}
-
-/** The fields worth showing in a list — the full definition is `get_character`. */
-function summary(character: Character) {
-  return {
-    id: character.id,
-    name: character.name,
-    genesis: character.genesis,
-    gender: character.gender,
-    scenePath: character.scenePath,
-    extraScenes: character.extraScenes,
-    houdiniProjects: character.houdiniProjects,
-    exportPath: character.exportPath,
-    updatedAt: character.updatedAt,
-  }
-}
-
 /**
  * RFC 7386 JSON Merge Patch: objects merge key by key, `null` removes a key,
  * everything else (arrays included) REPLACES the target value.
@@ -211,35 +132,6 @@ export function mergePatch(target: unknown, patch: unknown): unknown {
     else base[key] = mergePatch(base[key], value)
   }
   return base
-}
-
-/** Save + regenerate, the way the editor's Save button does, and report it. */
-async function generateReport(
-  projectId: string,
-  id: string,
-  includeContent: boolean,
-  previousName?: string,
-) {
-  const result = await api.generateCharacterFiles({ data: { projectId, id, previousName } })
-  return {
-    outDir: result.outDir,
-    scriptsDir: result.scriptsDir,
-    scriptsError: result.scriptsError,
-    files: result.files.map((file) => ({
-      fileName: file.fileName,
-      target: file.target,
-      bytes: file.content.length,
-      ...(includeContent ? { content: file.content } : {}),
-    })),
-    // The api generates NOTHING for a scene-less character, and reports that as
-    // an empty success — which reads as "generated" to a caller that cannot
-    // see the locked editor.
-    ...(result.files.length === 0 && !result.scriptsError
-      ? {
-          note: 'Nothing was generated: the character has no Daz scene linked. Set scenePath with update_character first.',
-        }
-      : {}),
-  }
 }
 
 // --- the tools -------------------------------------------------------------------
@@ -258,6 +150,45 @@ const REPAIR_FOR: Partial<Record<HoudiniProjectProblem['code'], string>> = {
   'foreign-imports': 'rewire',
   'csv-mismatch': 'rewire',
   'export-dir-differs': 'rewire',
+}
+
+/** Each project's missing baker textures, with what brings them back: the
+ *  paths-portable repair (the file is in the current Daz library, the project
+ *  points at another one), or the product that owns it, to reinstall — what the
+ *  drawer's Baker-textures row says. */
+async function missingTextures(
+  projects: ReadonlyArray<{ hipPath: string; scan: MaterialScanProject | null }>,
+) {
+  const rows = projects.flatMap(({ hipPath, scan }) =>
+    scan?.ok && scan.refs.missingTextures.length > 0 ? [{ hipPath, refs: scan.refs }] : [],
+  )
+  const lost = (refs: MaterialScanProject['refs']) =>
+    unrehomedTextures(refs.missingTextures, refs.rehomable)
+  const unowned = [...new Set(rows.flatMap(({ refs }) => lost(refs)))]
+  const owners = new Map(
+    (unowned.length > 0 ? await api.findDimTextureOwners(unowned) : []).map((owner) => [
+      owner.path,
+      owner,
+    ]),
+  )
+  return new Map(
+    rows.map(({ hipPath, refs }) => {
+      const unfixable = new Set(lost(refs))
+      return [
+        hipPath,
+        refs.missingTextures.map((path) => {
+          if (!unfixable.has(path)) return { path, repair: 'paths-portable' }
+          const owner = owners.get(path)
+          return {
+            path,
+            repair: null,
+            // Absent = no DIM manifest claims it (or none are configured).
+            ...(owner ? { product: owner.productName, sku: owner.sku } : {}),
+          }
+        }),
+      ] as const
+    }),
+  )
 }
 
 /** The section of the hython report each repair action fills. */
@@ -335,15 +266,21 @@ const TOOLS: Array<Tool> = [
     name: 'get_rom_frames',
     title: 'Get ROM frames',
     description:
-      "The character's ROM timeline, computed the way generation computes it: the frame blocks in order (the measured preset ROMs, then each custom section) and the frame of every custom pose. Frames are 0-based and are the same numbers in the Daz script and the Houdini PoseAsset CSV. Poses INSIDE a preset block are not itemised here — they are rows of the generated PoseAsset CSV (generate_character_files with includeContent). Pass `scene` for a linked extra scene that overrides the ROM; without it this is the base ROM. Fails, rather than guess, when a preset ROM's pose asset cannot be measured.",
+      "The character's ROM timeline, computed the way generation computes it: the frame blocks in order (the measured preset ROMs, then each custom section) and the frame of every custom pose. Frames are 0-based and are the same numbers in the Daz script and the Houdini PoseAsset CSV. The poses INSIDE the preset blocks are left out by default (a Genesis 9 ROM has several hundred); pass includePresetPoses: true to itemise them too. Pass `scene` for a linked extra scene that overrides the ROM; without it this is the base ROM. Fails, rather than guess, when a preset ROM's pose asset cannot be measured.",
     input: scope.extend({
       scene: z
         .string()
         .optional()
         .describe('A linked extra scene (.duf path) whose ROM override to apply.'),
+      includePresetPoses: z
+        .boolean()
+        .default(false)
+        .describe(
+          'Also itemise the poses inside the preset ROM blocks (RET, JCM, FAC, GEN, PHY): frame, section, group, resolved Unreal morph name.',
+        ),
     }),
     annotations: { readOnlyHint: true },
-    run: async ({ project, character, scene }) => {
+    run: async ({ project, character, scene, includePresetPoses }) => {
       const base = await resolveCharacter(project, character)
       let effective = base
       if (scene !== undefined) {
@@ -358,7 +295,13 @@ const TOOLS: Array<Tool> = [
         // A linked scene without an active override simply runs the base ROM.
         if (override) effective = mergeSceneOverride(base, override)
       }
-      const presetFrames = await api.resolvePresetFrames(effective)
+      // The catalog generation uses — another window may have switched the
+      // active DTH release since this one scanned it.
+      const catalog = await api.fetchPoseAssetsCurrent()
+      const presetFrames = await api.resolvePresetFrames(effective, catalog)
+      const itemised = includePresetPoses
+        ? presetPoses(effective, presetFrames, poseAssetCsvEra(catalog.error ? '' : catalog.version))
+        : undefined
       const segments = romTimeline(effective.sections, effective.gender, presetFrames)
       const customStart = presetFrameCount(effective.sections, effective.gender, presetFrames)
       const poses = flattenRom(effective.sections).map((flat) => ({
@@ -380,6 +323,13 @@ const TOOLS: Array<Tool> = [
         presetFrames,
         segments,
         customPoses: poses,
+        ...(itemised === undefined ? {} : { presetPoses: itemised }),
+        ...(itemised === null
+          ? {
+              presetPosesNote:
+                'The poses of the preset blocks are not known for this configuration: no validated PoseAsset template covers it (generation, skinning, DTH release or a block of unexpected length), so the generated CSV carries the custom sections only. The block lengths in `segments` are still measured.',
+            }
+          : {}),
       }
     },
   }),
@@ -480,39 +430,13 @@ const TOOLS: Array<Tool> = [
           )
         }
       }
-      const editor = openEditorFor(projectId, current.id)
-      if (editor?.isBusy()) {
-        throw new Error(
-          `“${current.name}” is open in the app with unsaved changes (or a save in progress). Save or discard them there first — writing now would be overwritten by the next Save.`,
-        )
-      }
-      const parsed = characterSchema.safeParse(mergePatch(current, patch))
-      if (!parsed.success) {
-        throw new Error(`The patched definition is not valid:\n${z.prettifyError(parsed.error)}`)
-      }
-      const blocker = characterSaveBlocker(parsed.data)
-      if (blocker) {
-        const detail =
-          blocker.kind === 'rom'
-            ? blocker.errors.map((error) => `- ${error.section}: ${error.message}`).join('\n')
-            : ''
-        throw new Error([saveBlockerMessage(blocker), detail].filter(Boolean).join('\n'))
-      }
-      const saved = await api.saveCharacter({ data: { projectId, character: parsed.data } })
-      // The definition is on disk from here on: hand it to the open editor
-      // before generating, so a generate failure cannot leave the page showing
-      // (and later re-saving) the definition from before this call.
-      editor?.adopt(saved)
-      let generation: Awaited<ReturnType<typeof generateReport>> | { error: string }
-      try {
-        generation = await generateReport(projectId, saved.id, false)
-      } catch (e) {
-        generation = { error: e instanceof Error ? e.message : String(e) }
-      }
-      context.invalidate()
-      return { saved: true, character: summary(saved), generation }
+      idleEditor(projectId, current)
+      const result = await saveDefinition(projectId, mergePatch(current, patch), context)
+      return { saved: true, ...result }
     },
   }),
+
+  ...SCENE_TOOLS,
 
   tool({
     name: 'rename_character',
@@ -922,7 +846,7 @@ const TOOLS: Array<Tool> = [
     name: 'get_houdini_project_status',
     title: 'Houdini project status',
     description:
-      "What the studio's checks say about a character's linked Houdini projects (.hip / .hiplc) — the same findings the project card and the Utils drawer's General tab show: $JOB, timeline FPS and frame range, broken or non-portable references, blank DazToHue parameters, missing baker textures, and a network that reads or writes ANOTHER character's files (a project copied in from elsewhere). Each project comes with what the scan read out of it (its $JOB, the .dth files its import nodes load, its PoseAsset CSVs, its export directories) and, per problem, the repair_houdini_project action that fixes it. By default this only reads the stored scan and starts nothing: a project with `scanned: false` has never been scanned or was saved since. Pass rescan: true to scan those now — that runs hython (Houdini's Python) on this machine and takes tens of seconds per project.",
+      "What the studio's checks say about a character's linked Houdini projects (.hip / .hiplc) — the same findings the project card and the Utils drawer's General tab show: $JOB, timeline FPS and frame range, broken or non-portable references, blank DazToHue parameters, missing baker textures (each with the repair that finds it again, or the Daz product to reinstall when a DIM manifest names one), and a network that reads or writes ANOTHER character's files (a project copied in from elsewhere). Each project comes with what the scan read out of it (its $JOB, the .dth files its import nodes load, its PoseAsset CSVs, its export directories) and, per problem, the repair_houdini_project action that fixes it. By default this only reads the stored scan and starts nothing: a project with `scanned: false` has never been scanned or was saved since. Pass rescan: true to scan those now — that runs hython (Houdini's Python) on this machine and takes tens of seconds per project.",
     input: scope.extend({
       rescan: z
         .boolean()
@@ -934,6 +858,7 @@ const TOOLS: Array<Tool> = [
       const projectId = projectDir(project)
       const { id, name } = await resolveCharacter(project, character)
       const reports = await api.fetchHoudiniProjectReports({ data: { projectId, id, rescan } })
+      const missing = await missingTextures(reports.projects)
       return {
         character: { id, name },
         characterFolder: reports.characterFolder,
@@ -947,8 +872,14 @@ const TOOLS: Array<Tool> = [
           ok: scan === null ? null : problems.length === 0,
           problems: problems.map((problem) => ({
             ...problem,
-            repair: REPAIR_FOR[problem.code] ?? null,
+            repair:
+              problem.code === 'missing-textures'
+                ? missing.get(hipPath)?.some((texture) => texture.repair)
+                  ? 'paths-portable'
+                  : null
+                : (REPAIR_FOR[problem.code] ?? null),
           })),
+          ...(missing.has(hipPath) ? { missingTextures: missing.get(hipPath) } : {}),
           ...(scan?.ok
             ? {
                 job: scan.job,
@@ -999,15 +930,8 @@ const TOOLS: Array<Tool> = [
       const projectId = projectDir(project)
       const definition = await resolveCharacter(project, character)
       const { id } = definition
-      const wanted = normalizePathLower(hipPath)
-      const found = definition.houdiniProjects.find((hip) => normalizePathLower(hip) === wanted)
-      if (!found) {
-        throw new Error(
-          `That Houdini project is not linked to “${definition.name}”: ${hipPath}. Linked: ${definition.houdiniProjects.join(', ') || 'none'}`,
-        )
-      }
-      // The definition's own spelling — the scan store and the hython report key on it.
-      const linked: string = found
+      const linked = linkedHoudiniProject(definition, hipPath)
+      const wanted = normalizePathLower(linked)
       if (action !== 'rewire' && (scenePath !== undefined || namesFrom !== undefined)) {
         throw new Error('scenePath and namesFrom only apply to the rewire action.')
       }
@@ -1020,10 +944,7 @@ const TOOLS: Array<Tool> = [
           )
         }
       }
-      // A run started while an export drives the same files would race it.
-      if (!dryRun && exportRunningFor(projectId, id)) {
-        throw new Error('A DTH Export run is live for this character — wait for it or stop_export first.')
-      }
+      if (!dryRun) refuseDuringExport(projectId, id)
 
       const reports = await api.fetchHoudiniProjectReports({ data: { projectId, id } })
       const jobDir = reports.characterFolder
@@ -1114,7 +1035,7 @@ const TOOLS: Array<Tool> = [
       }
       const scenes = [definition.scenePath, ...definition.extraScenes].filter((s) => s.trim())
       if (scenes.length === 0) {
-        throw new Error(`“${definition.name}” has no Daz scene linked — link one first.`)
+        throw new Error(`“${definition.name}” has no Daz scene linked — link one with link_scene first.`)
       }
       // Which scenes have an export on disk. A read that FAILS restricts
       // nothing (the dialog's rule: "can't tell" must not block).
@@ -1185,7 +1106,7 @@ const TOOLS: Array<Tool> = [
             })
       } catch (e) {
         throw new Error(
-          `The project was generated but could NOT be linked to “${definition.name}”: ${e instanceof Error ? e.message : String(e)}\nIt is on disk at ${generated.scenePath} — link it with update_character (houdiniProjects).`,
+          `The project was generated but could NOT be linked to “${definition.name}”: ${e instanceof Error ? e.message : String(e)}\nIt is on disk at ${generated.scenePath} — link it with link_houdini_project.`,
           { cause: e },
         )
       }
@@ -1219,6 +1140,8 @@ const TOOLS: Array<Tool> = [
       }
     },
   }),
+
+  ...HOUDINI_TOOLS,
 
   tool({
     name: 'dth_guide',
