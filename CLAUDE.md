@@ -10,7 +10,8 @@ a Daz Studio apply-script (`.dsa`) and the Houdini **PoseAsset** import CSV. Shi
 desktop app on **Windows and macOS** (Apple Silicon, every release) — but the automation that
 drives Daz and Houdini is **Windows-only**: the `#[cfg(windows)]` blocks in `apps/desktop/src`
 (Daz launch, install detection, elevation, drives) plus the hardcoded `bin/hython.exe` in
-`lib/rom/api/houdini{,-material}.ts`. Definition + generation are pure TS and platform-neutral.
+`lib/rom/api/houdini{,-material}.ts`, and compiling the Unreal contact plugin
+(`unreal_build.rs`). Definition + generation are pure TS and platform-neutral.
 The frontend also runs standalone in a browser.
 
 ## Commands

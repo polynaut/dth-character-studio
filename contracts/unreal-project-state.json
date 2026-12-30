@@ -2,9 +2,12 @@
   "engineAssociation": "5.7",
   "dthPresent": true,
   "installedPlugins": [
+    "DTHCharacterStudioInteract",
     "DTHCharacterStudioRunner",
     "DazToUnreal",
     "MyHelper"
   ],
-  "bridgeVersion": 1
+  "bridgeVersion": 1,
+  "interactVersion": 8,
+  "interactBuildId": "47537391"
 }

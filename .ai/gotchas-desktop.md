@@ -907,3 +907,13 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   landed in the Home window and answered "that project is not open").
   `McpState::pick_window` therefore waits for a window that shows the project
   but has not announced itself, instead of falling back to another one.
+- **A folder a killed process tree wrote to stays locked for a moment after
+  the processes are gone.** Measured 2026-12-30 on the Unreal plugin compile
+  (UE 5.7, stopped after 25 s): the job object was ended and counted no
+  process any more after 86 ms, and `remove_dir_all` on the package folder
+  still failed with "Access is denied" — so the compile started right after a
+  stopped one died at "Could not clear". Who held it was not found; it was
+  free a few minutes later, and no process was left. `clear_build_dir`
+  (`unreal_build.rs`) therefore retries, and with it the stop took 0.41 s and
+  the next compile ran. A unit test with a `ping` child passed through all of
+  this: only `unreal_cancel_here` (ignored, real engine) shows it.

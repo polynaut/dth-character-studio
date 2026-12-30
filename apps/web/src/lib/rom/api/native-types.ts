@@ -168,6 +168,11 @@ export const unrealProjectStateSchema = z.object({
    *  `bridgeOutdated`). Defaulted: the studio SHIPS that plugin, so this field
    *  is newer than some stored answers, and 0 is the right reading there too. */
   bridgeVersion: z.number().default(0),
+  /** The installed DTH Character Studio Interact's `Version`, or 0 for none. */
+  interactVersion: z.number().default(0),
+  /** The `BuildId` its binaries were compiled against, `''` when unreadable —
+   *  judged against the engine's by `interactOutdated`. */
+  interactBuildId: z.string().default(''),
 })
 
 /** What the running Unreal editors have open, as far as their command lines

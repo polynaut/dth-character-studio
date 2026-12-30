@@ -501,6 +501,12 @@ export const TRIGGERS = [
     anchor: 'Unreal decides a plugin fits by `BuildId` EQUALITY',
   },
   {
+    id: 'unreal-interact-shaft-guide',
+    path: /apps\/web\/src\/lib\/rom\/unreal-interact-plugin\//,
+    doc: GOTCHAS_WEB,
+    anchor: 'The Dicktator bone chain is not a straight line',
+  },
+  {
     id: 'unreal-engine-registry',
     path: /apps\/desktop\/src\/unreal_install\.rs$/,
     doc: GOTCHAS_RELEASES,

@@ -912,3 +912,111 @@ choice, never remove it.
   also what CI uploads as evidence, so `playwright.design-system.config.ts`
   writes to `test-results-design-system/`. Sharing the directory wipes smoke
   traces whenever the check runs after it.
+
+## The posed Golden Palace vagina axis is local +Z (measured 2026-12-29)
+
+The contact plugin first treated `gp9_vagina` local +Y as forward, from a bind-pose
+read, and used the opposite as inward. On the live 012 pose in UE 5.8, local +Z
+pointed toward the pelvis (dot 0.9995 to 0.9996) and the Dicktator shaft followed
+that axis. The tip stayed 10 to 16 cm from the vagina bone while `dk9_shaft_07`
+came within 0.9 cm, because the shaft had already passed the opening. A contact
+read on local -Y therefore saw a lateral miss and left `genVaginaOpen` at 0.
+Editor-world bone reads during Simulate are not the live pose: one such read
+showed a 33 cm gap while the Simulate pose matched the source at 8.1 cm. Read
+contact from the game world while the clips are playing.
+
+## Guide a shaft after the post-process, on the same frame (measured 2026-12-30)
+
+`SkeletalMeshComponent` has no bone-write API, and `GetComponentSpaceTransforms`
+is const. A `ControlRigComponent` driving the visible mesh replaced its
+`AnimSingleNodeInstance`, so the user saw no clip on the figure. A native
+`UAnimInstance` cannot be a post-process either: the engine feeds the input
+pose only to `DefaultLinkedInstanceInputNode`, which is private and filled
+from a compiled anim blueprint. Hence the generated wrapper blueprint.
+
+- The override is transient, so it is applied in every play session.
+  `InitializeAnimScriptInstance` respawns a single-node instance; restore
+  clip, rate and position.
+- `UAnimGraphNode_LinkedAnimGraph` only creates its input pin when the
+  protected `FunctionReference` is set. Set it through reflection.
+- Solving outside the animation graph lags a frame: with rotations computed in
+  a Python tick, tip lateral was max 1.66 cm at rate 1. Inside the graph, with
+  the opening passed one frame late, max 0.26 cm. With the male mesh ticking
+  after the female one (`AddTickPrerequisiteComponent`) and the node reading
+  the opening in `PreUpdate`, it measured 0.000 cm over a 3 s run.
+- At one held frame the wrapper produced the same 74 nonzero curves and body
+  bone positions as the DazToHue blueprint alone.
+
+## The Dicktator bone chain is not a straight line (measured 2026-12-30)
+
+The anim node rotates only the `dk9_shaft_*` joints, on purpose. An
+earlier solver took every bone from `dk9_penis_root` to `dk9_glans_tip`:
+
+- The bones between `dk9_shaft_10` and `dk9_glans_tip` zigzag in the reference
+  pose (11.1 cm along the chain, 7.9 cm straight). Treated as a chain, the
+  glans twisted by up to 126 degrees.
+- `dk9_scrotum` hangs off `dk9_penis_root`. Rotating that root dragged the
+  scrotum up to 3.6 cm.
+- A polyline with a corner at the opening, fitted with FABRIK to the clip's
+  depth, bent single joints by up to 82 degrees while the tip sat within
+  0.3 cm of the axis. A small tip error says nothing about the shape; measure
+  the bend per joint. The Bezier solver measured at most 15 degrees on the
+  same clip.
+
+## Unreal Python does not ship (checked 2026-12-30)
+
+`PythonScriptPlugin` is an `UncookedOnly` module in UE 5.8, so logic a
+packaged game needs has to be C++ or Blueprint. `RunUAT BuildPlugin` for the
+contact plugin took about a minute and produced 200 MB, 120 MB of it `.pdb`.
+
+## Shaft diameter is readable from the skinned mesh (measured 2026-12-29)
+
+On the live Matt mesh, vertices whose largest skin weight is a `dk9_shaft_*`
+bone had a median diameter of 6.133 cm (6.135 cm from the reference pose in
+C++). The median largest-weight on those vertices was 0.262, so a 0.5 weight
+cutoff dropped the shaft. `dk9PenisScale` at 0 and at 1 left `dk9_shaft_07`
+scale at 1. The measurement does not include morph targets.
+
+Since plugin v10 the editor measures circumference instead: the convex hull
+around a cut through the middle of each segment from `dk9_shaft_03` to
+`dk9_shaft_10`, median of the seven. The same mesh gave 19.24 cm. The cut has
+to include every triangle below `dk9_shaft_01`, because foreskin bones hold
+the largest weight on most of the skin around `dk9_shaft_08`. Cuts before
+`dk9_shaft_03` ran into the skin that blends into the body.
+
+`genVaginaOpen` is whatever the character's art direction put on that frame.
+On one Golden Palace export (`GP_Vagina_Open4` + `GP_Vagina_Open4_Stretch`,
+both 1) the canal measured 9.2 × 4.8 cm and 23.1 cm around at weight 1 in the
+reference pose, and 19.4 cm around at 0.78. The default
+`FullOpenCircumference` is the shaft of that one test figure, so it is no fit
+to any opening.
+
+## `RunUAT BuildPlugin` rewrites the `.uplugin` (measured 2026-12-30, UE 5.7)
+
+The manifest that goes into the compile is not the one that comes out. The
+packaged copy had `"Installed": true` and `"EngineVersion": "5.7.0"` added and
+`EnabledByDefault` dropped; `Version` and `Modules` were kept. So a test on the
+source manifest says nothing about those fields in a project, and the installed
+copy carries an engine label the drawer must not read as proof (the BuildId is
+the proof, see `gotchas-releases.md`). The same build: 63 to 88 s, 48 files,
+69 MB after the `.pdb` files are removed, 68 MB of it `Intermediate`. An engine
+folder with a space in its path (`D:\Unreal Library\UE_5.7`) compiled fine.
+
+## Tick order between two figures (read in the UE 5.8 source, not run)
+
+- `USceneComponent::AttachToComponent` makes the child tick after its parent
+  (`SceneComponent.cpp`, `PrimaryComponentTick.AddPrerequisite(Parent, …)`). A
+  skeletal mesh actor's root is its mesh, so one figure attached to the other
+  already has an order.
+- Adding the opposite prerequisite is a cycle. `TickTaskManager.cpp` then
+  drops one of the two and logs *"could not use … because it would form a
+  cycle"*, every time the tick is queued. Hence `OrderAfterPartner`: the shaft
+  only waits for the opening when the opening does not already wait for it.
+- Anim instances of one mesh update linked first, then the main one, then the
+  post-process (`TickAnimInstances`). Re-creating the post-process instance
+  from a node's `PreUpdate` therefore runs inside that update; the guide is
+  only attached from the subsystem tick.
+- `Editor` modules load whenever `GIsEditor`, the cook commandlet included.
+  `UncookedOnly` loads wherever cooked data is not required, an uncooked
+  `-game` run included (`ModuleDescriptor.cpp`). Cooking is not what tells
+  them apart.

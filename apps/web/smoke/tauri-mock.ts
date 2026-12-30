@@ -98,6 +98,11 @@ export interface TauriMockSeed {
   sceneAnimationFrames?: Record<string, number>
   /** What `elevated_session` answers — an elevated (UAC) window. Default false. */
   elevated?: boolean
+  /** `build_unreal_interact` does not answer until
+   *  `cancel_unreal_interact_build` stops it — a compile that is still
+   *  running, which is the only state the drawer's Stop button exists in.
+   *  Default false: the compile answers at once. */
+  unrealInteractCompileHangs?: boolean
   /** Makes every UNELEVATED plugin copy (`install_dth_plugin`) fail with this
    *  detail. The detail is what the panel reads to decide which remedy to offer
    *  (`INSTALL_PHRASES`), so a spec seeds the real Rust wording. The ELEVATED
@@ -301,6 +306,8 @@ export function installTauriMock(seed: TauriMockSeed): void {
   const calls: Array<{ cmd: string; args: unknown }> = []
   const materialRequests: Array<Record<string, unknown>> = []
   const unhandled: Array<string> = []
+  /** Answers the hanging contact-plugin compile, while there is one. */
+  let stopInteractCompile: (() => void) | null = null
   // The single object both the command switch and the spec hold — mutating
   // `state.houdiniRunning` from a spec is how a run goes live and then exits.
   /** Callback ids registered per event name by `plugin:event|listen`. */
@@ -1216,6 +1223,9 @@ export function installTauriMock(seed: TauriMockSeed): void {
                 .sort()
             : [],
           bridgeVersion,
+          // The fake compile leaves no manifest and no binaries to read back.
+          interactVersion: 0,
+          interactBuildId: '',
         }
       }
       // Default: no editor in the fake world — which is what makes the
@@ -1235,6 +1245,26 @@ export function installTauriMock(seed: TauriMockSeed): void {
         const up = norm(args.request.uprojectPath)
         extraDirs.add(`${up.slice(0, up.lastIndexOf('/'))}/Content/DazToHue`)
         return 7
+      }
+      case 'build_unreal_interact': {
+        const up = norm(args.request.uprojectPath)
+        extraDirs.add(`${up.slice(0, up.lastIndexOf('/'))}/Plugins/DTHCharacterStudioInteract`)
+        // The real command answers with the files of the BUILT plugin it
+        // copied — binaries and intermediates, 48 in a UE 5.7 build measured
+        // 2026-12-30 — which has nothing to do with how many sources went in.
+        if (!seed.unrealInteractCompileHangs) return 48
+        // A stopped compile answers `null` and leaves the project alone.
+        extraDirs.delete(`${up.slice(0, up.lastIndexOf('/'))}/Plugins/DTHCharacterStudioInteract`)
+        return new Promise((resolve) => {
+          stopInteractCompile = () => resolve(null)
+        })
+      }
+      // `false` when no compile is running, as the real command answers.
+      case 'cancel_unreal_interact_build': {
+        const stop = stopInteractCompile
+        stopInteractCompile = null
+        stop?.()
+        return stop !== null
       }
       case 'install_unreal_plugin': {
         const src = norm(args.request.pluginPath)

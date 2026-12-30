@@ -120,4 +120,7 @@ windows-sys = { version = "0.61", features = [
   # Reading the installed Houdini versions SideFX registers under
   # HKLM\SOFTWARE\Side Effects Software\Houdini (see houdini_install.rs).
   "Win32_System_Registry",
+  # One job object around the Unreal plugin compile, so its process tree ends
+  # with the build or with the app (see unreal_build.rs).
+  "Win32_System_JobObjects",
 ] }

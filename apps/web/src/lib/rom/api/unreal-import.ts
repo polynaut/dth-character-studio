@@ -34,6 +34,7 @@ import { normalizeRelFolder } from '../library'
 // Staleness is caught by reading the installed `.uplugin`'s version instead.
 import bridgeScript from '../unreal-runtime/dth_runner.py?raw'
 import bridgeInit from '../unreal-runtime/init_unreal.py?raw'
+import { interactPluginFiles } from '../unreal-interact'
 
 // The Unreal leg of the round trip: hand a `.dth` to a watching editor.
 //
@@ -74,6 +75,36 @@ export async function installUnrealBridge({ data }: { data: unknown }): Promise<
   // Distinct paths, so nothing races; the mkdir above already made the folder.
   await Promise.all(files.map(([path, text]) => storage.writeTextFileAtomic(path, text)))
   return files.length
+}
+
+/**
+ * Compile the C++ contact plugin for the project's engine and install it.
+ * Takes minutes the first time for an engine build; later installs reuse the
+ * cached build. Returns how many files were installed, or `null` when
+ * {@link cancelUnrealInteractBuild} stopped it — the project is then untouched.
+ */
+export async function installUnrealInteract({ data }: { data: unknown }): Promise<number | null> {
+  const { uprojectPath } = z.object({ uprojectPath: z.string().min(1) }).parse(data)
+  if (!isTauri()) throw new Error('Installing the contact plugin needs the desktop app.')
+  return z
+    .number()
+    .nullable()
+    .parse(
+      await invoke('build_unreal_interact', {
+        request: { uprojectPath, files: interactPluginFiles() },
+      }),
+    )
+}
+
+/**
+ * Stop the contact plugin's compile for this project, running or still
+ * queued behind another project's. `false` when there was none to stop — it
+ * had finished, or was already copying into the project.
+ */
+export async function cancelUnrealInteractBuild({ data }: { data: unknown }): Promise<boolean> {
+  const { uprojectPath } = z.object({ uprojectPath: z.string().min(1) }).parse(data)
+  if (!isTauri()) return false
+  return z.boolean().parse(await invoke('cancel_unreal_interact_build', { uprojectPath }))
 }
 
 const importInput = charScopeInput.extend({
