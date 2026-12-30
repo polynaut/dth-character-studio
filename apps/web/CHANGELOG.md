@@ -1,5 +1,32 @@
 # @dth/web
 
+## 0.97.0
+
+### Minor Changes
+
+- [#1105](https://github.com/polynaut/dth-character-studio/pull/1105) [`6efc297`](https://github.com/polynaut/dth-character-studio/commit/6efc297f4f331a91c2bb5269c420e3cd49b375ac) Thanks [@polynaut](https://github.com/polynaut)! - **Apply shape** puts a transferred shape on one of the character's Genesis 9 scenes. It follows a Shape Transfer directly, or later from the same dialog, which now lists every transfer of a shape. You see beforehand which values Genesis 9 gets and which have no counterpart. The reset dials are scaled, because the same dial moves Genesis 9 by another amount. Daz Studio then opens the scene with the morph, the body height and the reset dials set and the rigging adjusted. The scene stays unsaved, so you can check it first.
+
+- [#1106](https://github.com/polynaut/dth-character-studio/pull/1106) [`e8de81a`](https://github.com/polynaut/dth-character-studio/commit/e8de81a520aef935be2d9f6a0263b40ecfc10d19) Thanks [@polynaut](https://github.com/polynaut)! - Unreal projects can install DTH Character Studio Interact from the Utils drawer. The studio compiles this C++ plugin for the project's engine. It is built to run in packaged games as well as in the editor; so far it has only been tested in the editor. With a Golden Palace figure and a Dicktator figure in the level, it opens `genVaginaOpen` from the distance between the two figures and from the shaft circumference. The circumference is measured on the mesh; the DTH Shaft Guide node can measure it again after a reimport and takes a manual override. It also bends the Dicktator shaft smoothly onto the vaginal path, so the hips no longer need a perfect match. The DazToHue correctives stay intact. Compiling needs Windows and the Visual Studio C++ build tools, and can be stopped from the drawer. Guide assets whose mesh is gone are never deleted on their own: Tools → Clean Up Shaft Guides in Unreal lists them and asks first.
+
+- [#981](https://github.com/polynaut/dth-character-studio/pull/981) [`6741c50`](https://github.com/polynaut/dth-character-studio/commit/6741c500de04097d15a71409bcb01f292fc1b0c7) Thanks [@polynaut](https://github.com/polynaut)! - New bundled Daz script: **Prepare_For_Transfer** (runtime v113) — zeroes the
+  G8/G8.1 morph dials that also exist on G9 (Areolae, Nipples, Navel, the Breasts
+  dials, Voluptuous, the length morphs) so a character can be transferred to G9
+  without them applying twice. Installs into `Scripts/DTH-Character-Studio` like
+  the other visible scripts; dials a controller still drives are named in the
+  summary instead of silently surviving. The morph list is editable under
+  **Settings → Daz scripts** — saving re-bakes the installed script.
+
+- [#1100](https://github.com/polynaut/dth-character-studio/pull/1100) [`d0dade2`](https://github.com/polynaut/dth-character-studio/commit/d0dade228d28e15a9547270cc314da964178a7bd) Thanks [@polynaut](https://github.com/polynaut)! - Projects have a new **Assets** tab, right after Characters. The first thing it holds are **shapes**: Genesis 8 or 8.1 Daz scenes whose body you want to bring to a Genesis 9 character. Pick or drop a scene and the studio reads its generation and gender; a scene that is no Genesis 8 or 8.1 character is refused with the reason.
+
+- [#1101](https://github.com/polynaut/dth-character-studio/pull/1101) [`78454e0`](https://github.com/polynaut/dth-character-studio/commit/78454e02816e58466f836a1362c2bff976097ee8) Thanks [@polynaut](https://github.com/polynaut)! - **Shape Transfer** brings the body of a Genesis 8 or 8.1 shape to Genesis 9. The button is next to **Add scene** on a Genesis 9 character, as soon as the project's Assets tab holds a shape of the same gender. The studio starts Daz Studio with everything prepared; you press **Convert** once, and the new morph is saved to your Daz library. A head morph is only created if you ask for it. Needs Daz Studio 6 with Daz Premier.
+
+### Patch Changes
+
+- [#1104](https://github.com/polynaut/dth-character-studio/pull/1104) [`961bae7`](https://github.com/polynaut/dth-character-studio/commit/961bae735d0e426c55c3ad544a047c3eb5458059) Thanks [@polynaut](https://github.com/polynaut)! - Sending a character to Unreal no longer fails while the editor is in Play mode. The import now waits and starts once you stop Play. Re-install the Runner from the Unreal project card and restart the editor once to get this.
+- Updated dependencies [[`6741c50`](https://github.com/polynaut/dth-character-studio/commit/6741c500de04097d15a71409bcb01f292fc1b0c7)]:
+  - @dth/rom@0.97.0
+  - @dth/ui@0.97.0
+
 ## 0.96.0
 
 ### Minor Changes
