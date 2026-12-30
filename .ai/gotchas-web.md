@@ -991,6 +991,18 @@ reference pose, and 19.4 cm around at 0.78. The default
 `FullOpenCircumference` is the shaft of that one test figure, so it is no fit
 to any opening.
 
+## The auto-attached contact component is hidden in Details (measured 2026-12-30)
+
+`AutoAttach` creates `UDTHInteractComponent` with `NewObject` +
+`RegisterComponent`. It runs, but the Details panel of a `SkeletalMeshActor`
+in UE 5.8 Simulate does not list it. One added through **+ Add** is listed and
+reused by the plugin.
+
+`Partner` is a `TObjectPtr<UDTHInteractComponent>`, and the Details panel
+expands it inline: once paired, the partner's state rows come first, then the
+selected component's own, followed by a second set of editable rows. The
+**State** subcategory starts collapsed.
+
 ## `RunUAT BuildPlugin` rewrites the `.uplugin` (measured 2026-12-30, UE 5.7)
 
 The manifest that goes into the compile is not the one that comes out. The

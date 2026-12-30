@@ -73,9 +73,9 @@
 /* The app screenshots are 2560px @2x (1280 CSS px): inline they fill the
    860px text column (≈66% of native) so their edges sit flush with the
    text, overriding the markdown's width="900" attribute — click for the
-   100% lightbox (guide.js). External (Daz-side) photos keep their own
-   size — no upscaling. */
-.guide-content img[src^='screenshots/'] {
+   100% lightbox (guide.js). External (Daz-side) photos and the hand-taken
+   screenshots/capture-*.png keep their own size — no upscaling. */
+.guide-content img[src^='screenshots/']:where(:not([src^='screenshots/capture-'])) {
   width: 100%;
 }
 
@@ -413,6 +413,34 @@
   height: auto;
   border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
   border-radius: var(--radius);
+}
+
+/* styles.css resets every <p> to margin 0 for the landing page. Running text
+   needs that gap back, or consecutive paragraphs read as one block. :where()
+   keeps the specificity low, so the alert and caption rules still win. */
+.guide-content :where(p) {
+  margin-block: 16px;
+}
+
+.guide-content :where(h1, h2, h3, h4, h5, h6) + :where(p) {
+  margin-top: 0;
+}
+
+.guide-content :where(li) + :where(li) {
+  margin-top: 6px;
+}
+
+.guide-content :where(li) > :where(p) {
+  margin-block: 8px;
+}
+
+/* The accordion body has its own padding. */
+.guide-content details > table > tbody > tr > td > :where(p):first-child {
+  margin-top: 6px;
+}
+
+.guide-content details > table > tbody > tr > td > :where(p):last-child {
+  margin-bottom: 6px;
 }
 
 .guide-content sub {

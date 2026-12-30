@@ -31,7 +31,7 @@ function updateRotation() {
   // construction) — they genuinely need the screen's long axis. The Daz-side
   // photos are modest-sized and read fine in portrait; an aspect check alone
   // rotated them too, which just forced sideways reading for no gain.
-  const appShot = /\/screenshots\//.test(img.src)
+  const appShot = /\/screenshots\/(?!capture-)/.test(img.src)
   const wide = img.naturalWidth > img.naturalHeight * 1.2
   overlay.classList.toggle('rotated', portraitPhone && appShot && wide)
 }
@@ -56,7 +56,7 @@ document.addEventListener('click', (e) => {
   // stylesheet's max-width against the overlay's CONTENT box — a vw-based
   // inline cap here used to ignore the overlay padding, so on phones the
   // image sat flush against the right edge.
-  if (/\/screenshots\//.test(full.src)) full.style.width = 'min(1280px, 100%)'
+  if (/\/screenshots\/(?!capture-)/.test(full.src)) full.style.width = 'min(1280px, 100%)'
   // Inner wrapper with margin:auto — centers vertically AND stays scrollable
   // when the image is taller than the viewport (auto margins collapse to 0).
   const inner = document.createElement('div')

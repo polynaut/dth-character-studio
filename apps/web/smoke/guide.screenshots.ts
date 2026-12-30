@@ -16,6 +16,7 @@ import {
   settle,
   type SeedOptions,
 } from './fixtures.ts'
+import { UNREAL_BRIDGE_VERSION } from '../src/lib/rom/unreal-jobs.ts'
 
 // Documentation screenshots for docs/guide/*. Reuses the smoke Tauri fake +
 // fixture world (one project "Demo", one character "Kira"). Each `test`
@@ -42,8 +43,9 @@ import {
 // drop the app's sticky chrome, scroll the feature to the top and clip tight to
 // it, so a changed header / section-title height can't tuck a feature under it.
 // NOT covered here: the guide's Daz-/Houdini-side photos (user-attachments
-// CDN links in docs/guide/*.md) — those are taken manually in Daz/Houdini and
-// are unaffected by an app restyle.
+// CDN links in docs/guide/*.md) and the hand-taken Unreal captures
+// (screenshots/capture-*.png) — those are taken manually in Daz/Houdini/Unreal
+// and are unaffected by an app restyle.
 //
 // To ADD a screenshot: write a test that navigates/clicks to the state, then
 // call `shoot(page, join(OUT, '<name>.png'), <feature?>)` and reference the
@@ -1042,6 +1044,44 @@ test('project-unreal-footer', async ({ page }) => {
   // The linked-Unreal footer bar docked at the bottom of the viewport.
   const bar = page.getByText('Unreal projects', { exact: true }).locator('xpath=ancestor::div[1]')
   await shootStrip(page, join(OUT, 'project-unreal-footer.png'), bar)
+})
+
+test('unreal-utils-interact', async ({ page }) => {
+  const dir = UPROJECT.replace(/\/[^/]*$/, '')
+  const plugins = 'D:/Unreal Plugins'
+  const seed = buildSeed({
+    demo: true,
+    activeProjectFile: P.dcsp,
+    unrealProjects: [UPROJECT],
+    // The contact plugin's row only shows when the project's engine is found.
+    unrealEngineInstalls: [{ version: '5.7', path: 'C:/Program Files/Epic Games/UE_5.7' }],
+    unrealPluginFolders: [plugins],
+    unrealPlugins: [
+      { name: 'DazToUnreal', path: `${plugins}/UE_5.7/DazToUnreal`, engineVersion: '5.7', sourceFolder: plugins },
+    ],
+  })
+  // A project that is otherwise set up, so the contact plugin is the one tick.
+  seed.files[`${dir}/Content/DazToHue/placeholder.uasset`] = 'x'
+  seed.files[`${dir}/Plugins/DazToUnreal/DazToUnreal.uplugin`] = '{}'
+  seed.files[`${dir}/Plugins/DTHCharacterStudioRunner/DTHCharacterStudioRunner.uplugin`] =
+    JSON.stringify({ Version: UNREAL_BRIDGE_VERSION })
+  await prime(page, seed)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Utils for DemoGame' }).click()
+  const dialog = page.getByRole('dialog', { name: /Unreal project utils/ })
+  const rows = dialog.locator('label')
+  await rows.filter({ hasText: 'DTH Character Studio Interact' }).getByRole('checkbox').check()
+  await page.mouse.move(0, 0)
+  await settle(page)
+  // Only the list inside the drawer: the rest of it is empty space.
+  const box = (await dialog.boundingBox())!
+  const top = (await dialog.getByRole('heading', { name: /Content and plugins/ }).boundingBox())!
+  const last = (await rows.last().boundingBox())!
+  const y = top.y - 16
+  await page.screenshot({
+    path: join(OUT, 'unreal-utils-interact.png'),
+    clip: { x: box.x, y, width: box.width, height: last.y + last.height + 16 - y },
+  })
 })
 
 test('character-create-panel', async ({ page }) => {
