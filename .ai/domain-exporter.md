@@ -421,8 +421,8 @@ Part of the domain reference — `.ai/domain.md` is the index.
     miss must be actionable, not a flat "not found".
   - **Nothing detects staleness, before or after.** A `.hip` records no DazToHue
     release, so the refresh is an ACTION on every readable project and never a
-    check with a verdict (and it is excluded from the General tab's "N of 3
-    checks" count for that reason).
+    check with a verdict (and it is never preselected in the General tab,
+    nor part of its "N of M checks" count, for that reason).
   - **The studio keeps its own record instead** (v0.88,
     `lib/rom/houdini-refresh-store.ts` → app-data `houdini-refresh.json`): per
     linked `.hip`, the DTH release that was active when the studio last RAN the

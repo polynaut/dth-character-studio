@@ -2359,6 +2359,11 @@ def op_prefill(request):
     scene per hip — read off the first wired import node.
     """
     dry_run = bool(request.get("dryRun"))
+    # `only`: the checklist rows the user ticked — "csv" (the PoseAsset CSV
+    # path) and "network" (every other parm). Absent = both.
+    only = request.get("only")
+    fill_csv = only is None or "csv" in only
+    fill_network = only is None or "network" in only
     results = []
     for target in request.get("targets", []):
         path = target.get("hipPath", "")
@@ -2388,7 +2393,7 @@ def op_prefill(request):
             # tool. A project whose exports don't exist yet skips this and gets
             # the plain paths, exactly as before.
             for node in hou.node("/").allSubChildren():
-                if "daztohueimport" not in node.type().name().lower():
+                if not fill_network or "daztohueimport" not in node.type().name().lower():
                     continue
                 parm = node.parm("import_character_dtu_file")
                 dth = str(values.get("dth") or "")
@@ -2406,6 +2411,8 @@ def op_prefill(request):
                     changed += 1
             for node in hou.node("/").allSubChildren():
                 for parm_name, key in _prefill_parms_for(node):
+                    if not (fill_csv if key == "csv" else fill_network):
+                        continue
                     label = node.path() + " " + parm_name
                     parm = node.parm(parm_name)
                     if parm is None:
@@ -2493,8 +2500,18 @@ def op_repath(request):
     `$JOB` must already be correct — the caller passes the folder it expects and
     a mismatch is REFUSED rather than repathed, because collapsing against a
     stale `$JOB` would bake the old project folder into every path it touched.
+
+    `only` narrows the pass to the checklist rows the user ticked: "imports"
+    (rebuild broken imports), "textures" (rehome MISSING baker textures) and
+    "paths" (everything else). Absent = all three. `assumeJob` is for a dry run
+    that follows a dry `$JOB` repair: the expected `$JOB` is applied to the
+    loaded scene only, which a dry run never saves.
     """
     dry_run = bool(request.get("dryRun"))
+    only = request.get("only")
+    do_paths = only is None or "paths" in only
+    do_imports = only is None or "imports" in only
+    do_textures = only is None or "textures" in only
     results = []
     for target in request.get("targets", []):
         path = target.get("hipPath", "")
@@ -2513,6 +2530,9 @@ def op_repath(request):
         try:
             _load(path)
             current = _scene_job()
+            if dry_run and request.get("assumeJob") and want and current:
+                hou.putenv("JOB", want)
+                current = want
             if want and current.lower() != want.lower():
                 raise hou.Error(
                     "This project's $JOB is still %s — repair it first, or every "
@@ -2521,10 +2541,19 @@ def op_repath(request):
             roots = _ref_roots()
             changed = 0
             foreign = set()
+            # The same intersection the drawer makes: a rehomable path that is
+            # also a missing baker texture belongs to the textures row.
+            missing = set()
+            if do_paths != do_textures:
+                for node in hou.node("/").allSubChildren():
+                    missing.update(p.lower() for p in _missing_texture_refs(node))
             for node in hou.node("/").allSubChildren():
-                for label, old, new in _repair_import_refs(node, roots, dry_run, export_dir):
-                    result["repaired"].append({"label": label, "from": old, "to": new})
-                    changed += 1
+                if do_imports:
+                    for label, old, new in _repair_import_refs(node, roots, dry_run, export_dir):
+                        result["repaired"].append({"label": label, "from": old, "to": new})
+                        changed += 1
+                if not (do_paths or do_textures):
+                    continue
                 for parm, raw in _file_ref_parms(node):
                     # Three passes, most specific first: re-anchor a pre-v63
                     # `$HIP/../…` on `$JOB`, shorten a v63–v65 `$JOB/houdini/…`
@@ -2547,6 +2576,10 @@ def op_repath(request):
                         # file the scene reads, so the report must name it.
                         rehomed = _lib_rehome(raw, roots)
                         if rehomed is not None:
+                            if do_paths != do_textures:
+                                texture = _norm_path(raw).lower() in missing
+                                if not (do_textures if texture else do_paths):
+                                    continue
                             if not dry_run:
                                 parm.set(rehomed)
                             result["rehomed"].append(
@@ -2560,8 +2593,10 @@ def op_repath(request):
                             continue
                         # It cannot be made portable, so it is REPORTED rather
                         # than silently left looking handled.
-                        if raw and not raw.startswith("$") and _looks_absolute(raw):
+                        if do_paths and raw and not raw.startswith("$") and _looks_absolute(raw):
                             foreign.add(_norm_path(raw))
+                        continue
+                    if not do_paths:
                         continue
                     if not dry_run:
                         parm.set(collapsed)
@@ -2848,9 +2883,13 @@ def op_rewire(request):
         try:
             _load(path)
             current = _scene_job()
+            # See `op_repath`: a dry run behind a dry `$JOB` repair.
+            if dry_run and request.get("assumeJob") and want_job and current:
+                hou.putenv("JOB", want_job)
+                current = want_job
             if want_job and current.lower() != want_job.lower():
                 raise hou.Error(
-                    "This project's $JOB is still %s — repair the project settings "
+                    "This project's $JOB is still %s — repair the project folder "
                     "first, the new paths are anchored on it." % (current or "unset")
                 )
             roots = _ref_roots()
@@ -3200,8 +3239,16 @@ def op_defaults(request):
     the right timeline is reported and left untouched, so a run never rewrites a
     `.hip` for nothing. Same guarantees as the transfer — dry run, and one
     rolling backup beside Houdini's own before any save.
+
+    `only` narrows the run to the checklist rows the user ticked ("job", "fps",
+    "range", "dicktator"). Absent = all four.
     """
     dry_run = bool(request.get("dryRun"))
+    only = request.get("only")
+
+    def wanted(key):
+        return only is None or key in only
+
     results = []
     for target in request.get("targets", []):
         path = target.get("hipPath", "")
@@ -3246,7 +3293,7 @@ def op_defaults(request):
             # never carried a `$JOB` the scan could read — and a project can
             # reach this run for its FPS alone, so unknown has to stay
             # unwritten HERE too, not just unqueued in the drawer.
-            if current and current.lower() != want.lower():
+            if wanted("job") and current and current.lower() != want.lower():
                 result["changedJob"] = True
             else:
                 result["job"] = current
@@ -3256,7 +3303,8 @@ def op_defaults(request):
             # `sameFps` says same on `< FPS_EPSILON` — this is its exact
             # complement, so the drawer never queues a repair this refuses.
             if (
-                want_fps > 0
+                wanted("fps")
+                and want_fps > 0
                 and current_fps > 0
                 and abs(current_fps - want_fps) >= FPS_EPSILON
             ):
@@ -3273,18 +3321,19 @@ def op_defaults(request):
             result["previousEnd"] = timeline["end"]
             result["start"] = timeline["start"]
             result["end"] = timeline["end"]
-            if (
+            range_differs = bool(
                 timeline["known"]
                 and timeline["abcKnown"]
                 and (
                     abs(timeline["start"] - timeline["abcStart"]) >= FRAME_EPSILON
                     or abs(timeline["end"] - timeline["abcEnd"]) >= FRAME_EPSILON
                 )
-            ):
+            )
+            if range_differs and wanted("range"):
                 result["changedRange"] = True
                 result["start"] = timeline["abcStart"]
                 result["end"] = timeline["abcEnd"]
-            dicktator = _dicktator_changes()
+            dicktator = _dicktator_changes() if wanted("dicktator") else []
             result["dicktator"] = [change for _parm, _value, change in dicktator]
             result["changed"] = (
                 result["changedJob"]
@@ -3306,7 +3355,9 @@ def op_defaults(request):
                 # also why an FPS repair re-runs the routine even when the range
                 # matched at the old rate. What was APPLIED (re-read at the new
                 # rate) is what is reported, not the plan made at the old one.
-                if result["changedRange"] or (result["changedFps"] and timeline["abcKnown"]):
+                # A differing range the user left unticked stays as it is.
+                follow_fps = result["changedFps"] and timeline["abcKnown"] and not range_differs
+                if result["changedRange"] or follow_fps:
                     applied = _apply_alembic_timeline()
                     if applied is not None:
                         result["start"], result["end"] = applied
@@ -3525,6 +3576,11 @@ def op_refresh(request):
     return {"op": "refresh", "projects": [], "targets": [], "refresh": results, "dryRun": dry_run}
 
 
+#: Set by `main` from the request's `keepBackup`: an earlier step of the same
+#: Fix issues run already took the copy, and that one is the state to go back to.
+KEEP_BACKUP = False
+
+
 def _backup(path):
     """One rolling backup per project, inside Houdini's own `backup/` folder.
 
@@ -3546,6 +3602,8 @@ def _backup(path):
     name, ext = os.path.splitext(os.path.basename(path))
     target = os.path.join(folder, "%s_dthbak%s" % (name, ext))
     try:
+        if KEEP_BACKUP and os.path.isfile(target):
+            return target.replace("\\", "/")
         if not os.path.isdir(folder):
             os.makedirs(folder)
         shutil.copy2(path, target)
@@ -4045,6 +4103,8 @@ def main():
     with open(request_file, "r", encoding="utf-8-sig") as handle:
         request = json.load(handle)
 
+    global KEEP_BACKUP
+    KEEP_BACKUP = bool(request.get("keepBackup"))
     try:
         handler = OPS.get(request.get("op", ""))
         if handler is None:

@@ -95,7 +95,7 @@ the same spelling the studio generates.
 > exports follow to the current location, the empty `houdini-project` subfolder and
 > leftover `dth-exports` junctions are removed, and the hidden `.ROM_Animations`
 > folder becomes the visible `rom-animations`. A Houdini project generated before a
-> move still names the old location — **Utils → Make paths portable** rebuilds
+> move still names the old location — **Utils → Fix issues** rebuilds
 > those imports.
 
 ### Reference-skeleton paths — `$HIP` by default

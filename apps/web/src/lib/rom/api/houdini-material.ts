@@ -1013,7 +1013,33 @@ async function scanExportRoot(projectId: string, characterId: string): Promise<s
   }
 }
 
+/** What a step of the drawer's Fix issues run adds to its request. */
+const chainInput = {
+  /** An earlier step of the same run took the backup — keep that copy, so an
+   *  undo goes back to before the whole run. */
+  keepBackup: z.boolean().optional(),
+  /** Dry run only: an earlier step would have repaired `$JOB`. */
+  assumeJob: z.boolean().optional(),
+}
+
+/** The chain fields that were actually given, so other callers' requests stay
+ *  as they were. */
+function chainFields(input: {
+  only?: ReadonlyArray<string>
+  keepBackup?: boolean
+  assumeJob?: boolean
+}): Record<string, unknown> {
+  return {
+    ...(input.only ? { only: input.only } : {}),
+    ...(input.keepBackup ? { keepBackup: true } : {}),
+    ...(input.assumeJob ? { assumeJob: true } : {}),
+  }
+}
+
 const defaultsInput = z.object({
+  ...chainInput,
+  /** The values to repair. Omitted = all of them. */
+  only: z.array(z.enum(['job', 'fps', 'range', 'dicktator'])).min(1).optional(),
   targets: z
     .array(
       z.object({
@@ -1055,7 +1081,7 @@ export async function repairHoudiniDefaults({
 }: {
   data: unknown
 }): Promise<MaterialUtilReport> {
-  const { targets, dryRun } = defaultsInput.parse(data)
+  const { targets, dryRun, ...chain } = defaultsInput.parse(data)
   if (!isTauri()) {
     throw new Error('Repairing Houdini project settings needs the desktop app (it runs hython).')
   }
@@ -1063,10 +1089,14 @@ export async function repairHoudiniDefaults({
     op: 'defaults',
     targets: targets.map((target) => ({ ...target, fps: DTH_FPS })),
     dryRun,
+    ...chainFields(chain),
   })
 }
 
 const repathInput = z.object({
+  ...chainInput,
+  /** The parts to run. Omitted = all of them. */
+  only: z.array(z.enum(['paths', 'imports', 'textures'])).min(1).optional(),
   targets: z
     .array(
       z.object({
@@ -1119,7 +1149,7 @@ export async function repathHoudiniReferences({
 }: {
   data: unknown
 }): Promise<MaterialUtilReport> {
-  const { targets, projectId, characterId, dryRun } = repathInput.parse(data)
+  const { targets, projectId, characterId, dryRun, ...chain } = repathInput.parse(data)
   if (!isTauri()) {
     throw new Error('Repathing Houdini references needs the desktop app (it runs hython).')
   }
@@ -1129,6 +1159,7 @@ export async function repathHoudiniReferences({
     op: 'repath',
     targets: targets.map(({ hipPath, jobDir }) => ({ hipPath, jobDir, exportDir })),
     dryRun,
+    ...chainFields(chain),
   })
 }
 
@@ -1242,6 +1273,9 @@ export async function refreshHoudiniAssets({
 }
 
 const prefillInput = z.object({
+  ...chainInput,
+  /** The parts to fill. Omitted = both. */
+  only: z.array(z.enum(['csv', 'network'])).min(1).optional(),
   projectId: z.string().min(1),
   /** The character whose values are filled in — its export layout is the
    *  source of every path. */
@@ -1312,7 +1346,7 @@ export async function prefillHoudiniNetwork({
     )
     return { hipPath, values: valuesFor(undefined), sceneValues }
   })
-  return runMaterialUtil({ op: 'prefill', targets, dryRun: input.dryRun })
+  return runMaterialUtil({ op: 'prefill', targets, dryRun: input.dryRun, ...chainFields(input) })
 }
 
 /**
@@ -1337,6 +1371,7 @@ export async function fetchHoudiniWiringRoots({
 }
 
 const rewireInput = z.object({
+  ...chainInput,
   projectId: z.string().min(1),
   id: z.string().min(1),
   /** The linked `.hip` files to rewire. */
@@ -1401,7 +1436,7 @@ export async function rewireHoudiniNetwork({
         (relative ? hipRefPrefixFor([hipPath], charFolder, finalExportAbs) : '') || finalExportAbs,
     }),
   }))
-  return runMaterialUtil({ op: 'rewire', targets, dryRun: input.dryRun })
+  return runMaterialUtil({ op: 'rewire', targets, dryRun: input.dryRun, ...chainFields(input) })
 }
 
 /** The character + layout a prefill needs, resolved the same way generation

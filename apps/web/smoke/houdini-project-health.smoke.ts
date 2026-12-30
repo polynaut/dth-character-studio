@@ -422,13 +422,12 @@ test('a baker texture whose file is gone is flagged, and the badge says the bake
   expect(title).toContain('reports success')
 })
 
-test('the drawer names the missing textures in full, and does not gate the repair on them', async ({
+test('the drawer names the missing textures in full, and does not select what it cannot fix', async ({
   page,
 }) => {
-  // Two facts in one state. The row shows the FULL paths (this is the view where
-  // "which product is gone" is answerable) — and Make paths portable stays
-  // pressable, because a missing texture is not work that repath can do. Gating
-  // it would strand the button on a problem the studio cannot fix.
+  // The row shows the FULL paths (this is the view where "which product is
+  // gone" is answerable). A texture found nowhere is fixed outside the studio,
+  // so its row is flagged but not selected, and the fixable paths still are.
   await openWithStore(
     page,
     scan({
@@ -448,7 +447,9 @@ test('the drawer names the missing textures in full, and does not gate the repai
   await expect(drawer.getByText('1 missing')).toBeVisible()
   await expect(drawer.getByText(GONE)).toBeVisible()
   await expect(drawer.getByText(/still reports success/)).toBeVisible()
-  await expect(drawer.getByRole('button', { name: 'Make paths portable' })).toBeEnabled()
+  await expect(drawer.getByRole('checkbox', { name: 'Baker textures' })).not.toBeChecked()
+  await expect(drawer.getByRole('checkbox', { name: 'Reference paths' })).toBeChecked()
+  await expect(drawer.getByRole('button', { name: 'Fix issues' })).toBeEnabled()
 })
 
 test('an unfindable texture is named to its owning product from the DIM manifests', async ({
@@ -521,18 +522,12 @@ test('a texture no manifest claims keeps its own line beside the named product',
   await expect(drawer.getByText(/For the rest/)).toHaveCount(0)
 })
 
-test('a project whose only work is a REHOMED library arms the button and says so', async ({
+test('a project whose only work is a REHOMED library is selected and says so', async ({
   page,
 }) => {
-  // The moved-library project this feature exists for: nothing to collapse,
-  // no broken import — just a texture stored under a foreign library root that
-  // the scan found under THIS machine's `$DAZ3D_LIB`. Before `rehomable` was a
-  // kind of work, `planRepath` counted zero here and greyed the button out
-  // under a badge telling the user to press it.
-  //
-  // The two numbers are deliberately NOT summed anywhere on the way through:
-  // `collapsible` counts parms and `rehomable` counts unique files, so the row
-  // reads "1 to repoint" rather than folding it into an "absolute" total.
+  // The moved-library project: nothing to collapse, no broken import, just a
+  // texture stored under a foreign library root that the scan found under THIS
+  // machine's `$DAZ3D_LIB`.
   await openWithStore(
     page,
     scan({
@@ -549,21 +544,15 @@ test('a project whose only work is a REHOMED library arms the button and says so
 
   await page.getByRole('button', { name: /^Utils/ }).first().click()
   const drawer = page.getByRole('dialog')
-  await expect(drawer.getByText('1 to repoint')).toBeVisible()
+  await expect(drawer.getByText('1 missing')).toBeVisible()
   // The Baker-textures row must drop the reinstall advice for a file the user
   // demonstrably has — that wording sent them after a product they own.
   await expect(drawer.getByText(/It exists in your Daz library/)).toBeVisible()
 
-  const button = drawer.getByRole('button', { name: 'Make paths portable' })
-  await expect(button).toBeEnabled()
-  await button.click()
-
-  // The confirm sentence carries only the clauses with work in them: with
-  // nothing to collapse, a fixed leading clause opened this dialog on
-  // "Rewrite 0 references".
-  const confirm = page.getByRole('dialog', { name: 'Make stored paths portable?' })
-  await expect(confirm.getByText(/^Repoint 1 file from another library root/)).toBeVisible()
-  await expect(confirm.getByText(/Rewrite/)).toHaveCount(0)
+  await expect(drawer.getByRole('checkbox', { name: 'Baker textures' })).toBeChecked()
+  // The missing file belongs to that row alone.
+  await expect(drawer.getByRole('checkbox', { name: 'Reference paths' })).not.toBeChecked()
+  await expect(drawer.getByRole('button', { name: 'Fix issues' })).toBeEnabled()
 })
 
 test('a badge from a STALE store clears itself once the sweep re-reads the project', async ({
@@ -599,26 +588,20 @@ test('a badge from a STALE store clears itself once the sweep re-reads the proje
   await expect(page.getByText('Needs attention')).toHaveCount(0)
 })
 
-test('Fill network blames the UNKNOWN $JOB, not a lack of work', async ({ page }) => {
+test('a blank parameter behind an UNKNOWN $JOB says what holds it back', async ({ page }) => {
   // A project that reports no $JOB at all (never Set Project'd) with a parm the
-  // studio could fill. It is refused for the same reason a WRONG $JOB is — the
-  // values written are $JOB-relative, so there is nothing to anchor them on —
-  // but it used to fall outside BOTH the target set and the blocked set, so the
-  // button sat disabled under "Nothing blank the studio has an answer for".
-  // That reads as "no work here" while work is exactly what is waiting.
+  // studio could fill. The values written are $JOB-relative, so there is nothing
+  // to anchor them on, and the row has to say so instead of looking like no work.
   await openWithStore(
     page,
     scan({ job: '', prefill: { fillable: ['export_directory'], missing: [] } }),
   )
 
   await page.getByRole('button', { name: /^Utils/ }).first().click()
-  const fill = page.getByRole('dialog').getByRole('button', { name: 'Fill network' })
-  await expect(fill).toBeDisabled()
-  // The button kit renders a `title` prop as `data-tooltip` (its own tooltip),
-  // not as the native attribute. Named after the BUTTON (which repairs more
-  // than $JOB since the timeline joined it) — a tooltip pointing at a button
-  // that no longer exists is a dead end.
-  await expect(fill).toHaveAttribute('data-tooltip', /Repair the project settings first/)
+  const drawer = page.getByRole('dialog')
+  await expect(drawer.getByRole('checkbox', { name: 'DazToHue network' })).toBeDisabled()
+  await expect(drawer.getByText(/Needs a readable \$JOB/)).toBeVisible()
+  await expect(drawer.getByRole('button', { name: 'Fix issues' })).toBeDisabled()
 })
 
 test('Rescan really rescans — it is not served by the cache', async ({ page }) => {

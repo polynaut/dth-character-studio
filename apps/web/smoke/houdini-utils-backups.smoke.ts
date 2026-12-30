@@ -25,7 +25,7 @@ const fileKeys = (page: Page) =>
   page.evaluate(() => [...(window as any).__tauriMock.files.keys()] as Array<string>)
 
 /** The demo project with a pre-v0.64 `$JOB` — the one case the General tab's
- *  Repair exists for, and the cheapest way to get a run that writes. */
+ *  checklist exists for, and the cheapest way to get a run that writes. */
 function staleJobSeed() {
   const seed = buildSeed({ demo: true, activeProjectFile: P.dcsp })
   const settingsPath = `${P.appData}/settings.json`
@@ -52,12 +52,8 @@ async function repairJob(page: Page) {
   await expect(drawer.getByText('Project folder ($JOB)')).toBeVisible()
   await expect(drawer.getByText('differs')).toBeVisible()
 
-  await drawer.getByRole('button', { name: 'Repair project settings' }).click()
-  const confirm = page.getByRole('dialog', { name: 'Repair the project settings?' })
-  await confirm.getByRole('button', { name: 'Run', exact: true }).click()
-  // Named by what the run actually rewrote: this project's timeline was already
-  // 30, so the toast must not claim it touched that too.
-  await expect(page.getByText(/Repaired \$JOB on 1 project/)).toBeVisible()
+  await drawer.getByRole('button', { name: 'Fix issues' }).click()
+  await expect(page.getByText(/1 selected check worked through/)).toBeVisible()
   return drawer
 }
 
@@ -80,15 +76,11 @@ test('a timeline-only repair says so — and leaves the unread $JOB alone', asyn
   await expect(drawer.getByText('Timeline (FPS)')).toBeVisible()
   await expect(drawer.getByText('differs')).toBeVisible()
 
-  await drawer.getByRole('button', { name: 'Repair project settings' }).click()
-  const confirm = page.getByRole('dialog', { name: 'Repair the project settings?' })
-  await confirm.getByRole('button', { name: 'Run', exact: true }).click()
+  await drawer.getByRole('button', { name: 'Fix issues' }).click()
 
-  // Anchored on purpose: "$JOB on …" anywhere in this toast would be a claim
-  // about a value the scan never read.
-  await expect(page.getByText(/^Repaired the timeline on 1 project\.$/)).toBeVisible()
-  // The report agrees — the rate moved, and there is no $JOB line to show.
+  // The rate moved, and there is no $JOB line to show: nobody read that value.
   await expect(drawer.getByText('24 fps → 30 fps')).toBeVisible()
+  await expect(drawer.getByText(/houdini-project →/)).toHaveCount(0)
 })
 
 test('a run backs the project up silently — the report never mentions it', async ({ page }) => {

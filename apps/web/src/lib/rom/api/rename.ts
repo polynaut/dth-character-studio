@@ -246,7 +246,7 @@ export async function applyCharacterRenameCleanup({
   const blocked = await houdiniUtilsReady()
   if (blocked) {
     result.warnings.push(
-      `The Houdini projects still import the old export set — ${blocked} Fix that and run Utils → “Repair project settings”, or repoint the DazToHue import paths by hand.`,
+      `The Houdini projects still import the old export set — ${blocked} Fix that and run Utils → “Fix issues”, or repoint the DazToHue import paths by hand.`,
     )
     return result
   }

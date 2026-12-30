@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   defaultsRowsFor,
-  planRepath,
-  projectsNeedingRepair,
   sameFolder,
 } from './houdini-defaults.ts'
 
@@ -20,7 +18,6 @@ import {
 
 const ITA = 'D:/Perforce/playground__assets/characters/Ita'
 const ITA_STALE_JOB = `${ITA}/houdini/houdini-project`
-const ITA_HIP_DIR = `${ITA}/houdini`
 
 describe('sameFolder', () => {
   it('ignores separator style and case — these are Windows paths', () => {
@@ -167,263 +164,6 @@ describe('defaultsRowsFor — the range row', () => {
   })
 })
 
-describe('projectsNeedingRepair', () => {
-  const projects = [
-    { hipPath: `${ITA_HIP_DIR}/PlaygroundAssets_Ita.hiplc`, ok: true, job: ITA_STALE_JOB },
-    { hipPath: `${ITA_HIP_DIR}/Already.hiplc`, ok: true, job: ITA },
-    { hipPath: `${ITA_HIP_DIR}/Broken.hiplc`, ok: false, job: '' },
-  ]
-
-  it('names only the projects whose $JOB differs', () => {
-    expect(projectsNeedingRepair(projects, ITA)).toEqual([
-      `${ITA_HIP_DIR}/PlaygroundAssets_Ita.hiplc`,
-    ])
-  })
-
-  it('never queues a project the scan could not read', () => {
-    // Its `$JOB` is unknown, not wrong — writing one would be a guess, and the
-    // scan failure is the thing to fix first.
-    expect(projectsNeedingRepair(projects, ITA)).not.toContain(`${ITA_HIP_DIR}/Broken.hiplc`)
-  })
-
-  it('never queues a project that reported no $JOB at all', () => {
-    // ok, but nothing was read — same reasoning, different symptom.
-    expect(
-      projectsNeedingRepair([{ hipPath: 'blank.hiplc', ok: true, job: '' }], ITA),
-    ).toEqual([])
-  })
-
-  it('returns nothing once every project is repaired', () => {
-    expect(projectsNeedingRepair([{ hipPath: 'a.hiplc', ok: true, job: ITA }], ITA)).toEqual([])
-  })
-
-  it('queues a project whose $JOB is fine but whose timeline is not', () => {
-    // The two are judged independently: one run opens the file once and writes
-    // whichever of them is actually off. Missing this is what would leave the
-    // card badging a 24 fps project while the button sat disabled.
-    expect(
-      projectsNeedingRepair([{ hipPath: 'a.hiplc', ok: true, job: ITA, fps: 24 }], ITA),
-    ).toEqual(['a.hiplc'])
-    expect(
-      projectsNeedingRepair([{ hipPath: 'a.hiplc', ok: true, job: ITA, fps: 30 }], ITA),
-    ).toEqual([])
-  })
-
-  it('never queues a project whose FPS could not be read', () => {
-    expect(
-      projectsNeedingRepair([{ hipPath: 'a.hiplc', ok: true, job: ITA, fps: 0 }], ITA),
-    ).toEqual([])
-  })
-
-  it('queues a project whose only fault is the playbar range — and skips an unknown one', () => {
-    // Same independence as the FPS: the range alone is enough to open the file,
-    // and an unknown side (no Alembic yet, old stored scan) is never queued.
-    expect(
-      projectsNeedingRepair(
-        [
-          {
-            hipPath: 'a.hiplc',
-            ok: true,
-            job: ITA,
-            fps: 30,
-            timeline: { start: 1, end: 240, known: true, abcStart: 0, abcEnd: 981, abcKnown: true },
-          },
-        ],
-        ITA,
-      ),
-    ).toEqual(['a.hiplc'])
-    expect(
-      projectsNeedingRepair(
-        [
-          {
-            hipPath: 'a.hiplc',
-            ok: true,
-            job: ITA,
-            fps: 30,
-            timeline: { start: 1, end: 240, known: true, abcStart: 0, abcEnd: 0, abcKnown: false },
-          },
-        ],
-        ITA,
-      ),
-    ).toEqual([])
-  })
-
-  it('queues a project with an unreadable $JOB for its timeline alone', () => {
-    // The queue is per PROJECT but the write is per VALUE: this one is sent for
-    // its 24 fps, and `op_defaults` must still leave the unread $JOB alone —
-    // the smoke's timeline-only spec pins the visible half of that.
-    expect(
-      projectsNeedingRepair([{ hipPath: 'a.hiplc', ok: true, job: '', fps: 24 }], ITA),
-    ).toEqual(['a.hiplc'])
-  })
-})
-
-/**
- * The repath gate.
- *
- * The two `refs` fixtures are the SAME real project measured twice with hython —
- * before and after its `$JOB` was repaired. Same file, opposite answer, which is
- * exactly why the order is enforced rather than suggested.
- */
-describe('planRepath', () => {
-  const HIP = `${ITA_HIP_DIR}/PlaygroundAssets_Ita.hiplc`
-  const BROKEN_DTU = '/obj/DazToHue/DazToHueImport import_character_dtu_file'
-  const HIP_REL_DTU = '/obj/DazToHue/DazToHueImport import_character_dtu_file'
-  /** Measured with the pre-v0.64 $JOB still in place. */
-  const STALE_REFS = { collapsible: 0, foreign: 2, broken: [BROKEN_DTU], hipRelative: [], rehomable: [] }
-  /** The same file, measured again after the $JOB repair. */
-  const REPAIRED_REFS = { collapsible: 2, foreign: 0, broken: [BROKEN_DTU], hipRelative: [], rehomable: [] }
-  const CLEAN_REFS = { collapsible: 0, foreign: 0, broken: [], hipRelative: [], rehomable: [] }
-
-  it('refuses to run while $JOB is still stale, and says why', () => {
-    const plan = planRepath([{ hipPath: HIP, ok: true, job: ITA_STALE_JOB, refs: STALE_REFS }], ITA)
-
-    expect(plan.targets).toEqual([])
-    expect(plan.blockedByJob).toEqual([HIP])
-    // Named after the BUTTON, which repairs more than `$JOB` since the timeline
-    // joined it — a tooltip pointing at a button that no longer exists is a
-    // dead end.
-    expect(plan.reason).toContain('Repair the project settings first')
-    // Nothing is counted from a blocked project — its numbers describe a state
-    // the user is about to change.
-    expect(plan.collapsible).toBe(0)
-    expect(plan.broken).toBe(0)
-  })
-
-  it('runs once $JOB matches, counting what the same file then reports', () => {
-    const plan = planRepath([{ hipPath: HIP, ok: true, job: ITA, refs: REPAIRED_REFS }], ITA)
-
-    expect(plan.targets).toEqual([HIP])
-    expect(plan.blockedByJob).toEqual([])
-    expect(plan.collapsible).toBe(2)
-    expect(plan.broken).toBe(1)
-    expect(plan.foreign).toBe(0)
-    expect(plan.reason).toBe('')
-  })
-
-  it('sends only the projects with something to do', () => {
-    const plan = planRepath(
-      [
-        { hipPath: 'a.hiplc', ok: true, job: ITA, refs: CLEAN_REFS },
-        { hipPath: 'b.hiplc', ok: true, job: ITA, refs: REPAIRED_REFS },
-      ],
-      ITA,
-    )
-    expect(plan.targets).toEqual(['b.hiplc'])
-  })
-
-  it('says so when there is genuinely nothing left to fix', () => {
-    const plan = planRepath([{ hipPath: 'a.hiplc', ok: true, job: ITA, refs: CLEAN_REFS }], ITA)
-    expect(plan.targets).toEqual([])
-    expect(plan.reason).toContain('already relative')
-  })
-
-  it('counts a project with only BROKEN refs as work, not as clean', () => {
-    // Nothing to collapse, but a dangling import is still a repair. This is the
-    // ONLY signal a project whose export folder moved gives off: every import
-    // path broke at once, and nothing absolute is left to collapse.
-    const plan = planRepath(
-      [
-        {
-          hipPath: 'a.hiplc',
-          ok: true,
-          job: ITA,
-          refs: { collapsible: 0, foreign: 0, broken: [BROKEN_DTU], hipRelative: [], rehomable: [] },
-        },
-      ],
-      ITA,
-    )
-    expect(plan.targets).toEqual(['a.hiplc'])
-    expect(plan.broken).toBe(1)
-  })
-
-  it('counts a project with only $HIP-relative refs as work too', () => {
-    // A pre-v63 project: its paths RESOLVE and none is absolute, so `collapsible`
-    // and `broken` are both 0 and the plan used to call it clean — while the
-    // card's own `hip-relative` badge told the user "Make paths portable
-    // rewrites them" and the button sat disabled. The run re-anchors them and
-    // reports them as collapsed, so the plan counts them the same way.
-    const plan = planRepath(
-      [
-        {
-          hipPath: 'a.hiplc',
-          ok: true,
-          job: ITA,
-          refs: { collapsible: 0, foreign: 0, broken: [], hipRelative: [HIP_REL_DTU], rehomable: [] },
-        },
-      ],
-      ITA,
-    )
-    expect(plan.targets).toEqual(['a.hiplc'])
-    expect(plan.collapsible).toBe(1)
-    expect(plan.reason).toBe('')
-  })
-
-  it('counts a project with only REHOMABLE refs as work too', () => {
-    // The moved-library case: nothing to collapse, nothing broken on the DTH
-    // import parms — but paths under a foreign library root exist under the
-    // current one, and rewriting them is exactly what the button offers. Same
-    // trap as broken-only and $HIP-relative-only before it: count less than
-    // the run does and the button greys out under its own badge.
-    const plan = planRepath(
-      [
-        {
-          hipPath: 'a.hiplc',
-          ok: true,
-          job: ITA,
-          refs: {
-            collapsible: 0,
-            foreign: 0,
-            broken: [],
-            hipRelative: [],
-            rehomable: ['e:/old daz/runtime/textures/x/y.jpg'],
-          },
-        },
-      ],
-      ITA,
-    )
-    expect(plan.targets).toEqual(['a.hiplc'])
-    expect(plan.rehomable).toBe(1)
-    expect(plan.reason).toBe('')
-  })
-
-  it('ignores a project the scan could not read', () => {
-    const plan = planRepath(
-      [
-        {
-          hipPath: 'gone.hiplc',
-          ok: false,
-          job: '',
-          refs: { collapsible: 9, foreign: 9, broken: [], hipRelative: [], rehomable: [] },
-        },
-      ],
-      ITA,
-    )
-    expect(plan.targets).toEqual([])
-    expect(plan.blockedByJob).toEqual([])
-    expect(plan.collapsible).toBe(0)
-  })
-
-  it('reports foreign paths without letting them block the run', () => {
-    // They cannot be made portable, but that is not a reason to withhold the
-    // fixes that CAN be applied.
-    const plan = planRepath(
-      [
-        {
-          hipPath: 'a.hiplc',
-          ok: true,
-          job: ITA,
-          refs: { collapsible: 3, foreign: 5, broken: [], hipRelative: [], rehomable: [] },
-        },
-      ],
-      ITA,
-    )
-    expect(plan.targets).toEqual(['a.hiplc'])
-    expect(plan.foreign).toBe(5)
-    expect(plan.reason).toBe('')
-  })
-})
-
 // The PoseAsset CSV-path row. It exists because "not filled in" and "your
 // DazToHue hasn't got that parameter" are different answers, and only the first
 // one is something the user can act on.
@@ -454,6 +194,12 @@ describe('defaultsRowsFor — the CSV path row', () => {
     expect(row.verdict).toBe('your DazToHue has no such parameter')
     expect(row.actionable).toBe(false)
     expect(row.reason).toMatch(/Update DazToHue/)
+  })
+
+  it('recognises the parm in the label a real scan reports', () => {
+    const label = '/obj/DazToHue/DazToHuePoseAsset pose_asset_csv_file_path'
+    expect(defaultsRowsFor(scanned([label], []), CHAR)[1].status).toBe('differs')
+    expect(defaultsRowsFor(scanned([], [label]), CHAR)[1].status).toBe('unknown')
   })
 
   it('reports a filled parm as matching', () => {
@@ -487,11 +233,5 @@ describe('the Dicktator node values', () => {
       'GEN Calculate From: Animation Frame, Export GEN Pose Asset Animation: on',
     )
     expect(defaultsRowsFor({ job: CHAR, dicktator: [] }, CHAR)).toHaveLength(1)
-  })
-
-  it('queue a project for repair on their own', () => {
-    const project = { hipPath: 'a.hip', ok: true, job: CHAR, fps: 30 }
-    expect(projectsNeedingRepair([{ ...project, dicktator }], CHAR)).toEqual(['a.hip'])
-    expect(projectsNeedingRepair([{ ...project, dicktator: [] }], CHAR)).toEqual([])
   })
 })

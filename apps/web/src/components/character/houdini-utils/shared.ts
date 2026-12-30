@@ -270,27 +270,6 @@ export function nodeLabel(node: MaterialNodeInfo): { primary: string; secondary:
  */
 export type DrawerTab = NodeKind | 'general'
 
-/** The file-level actions of the General tab. One report slot is shared between
- *  them — see {@link ActionReport}.
- *
- *  The first four are FIXES: each has a check that detected it and goes quiet
- *  once it passes. `refresh` is not — nothing in a scanned project reveals
- *  whether its DazToHue assets are stale, so it is always on offer and never
- *  counted among the fixes. */
-export type GeneralAction = 'defaults' | 'repath' | 'prefill' | 'rewire' | 'refresh'
-
-/**
- * The result of the last General-tab action, and which one produced it.
- *
- * ONE slot, not one per action: three reports stacked below the project cards
- * was the tab's worst noise — each repeating the same file names, two of them
- * describing runs the user had already read and moved on from.
- */
-export interface ActionReport {
-  kind: GeneralAction
-  report: MaterialUtilReport
-}
-
 /** One project a run backed up, and whether that run left it in a good state. */
 export interface RunBackup {
   hipPath: string
