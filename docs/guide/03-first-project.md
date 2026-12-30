@@ -81,7 +81,8 @@ never deletes anything.
     It opens the Golden Palace morph when a Dicktator figure meets a Golden
     Palace figure, and keeps the Dicktator shaft on that opening. The studio
     compiles it for your engine, so the row only shows once the studio has
-    found that engine. See
+    found that engine. It starts unticked, unless the project already holds
+    an older copy of it. See
     [The figure in Unreal](./unreal-figure.md#contact-between-two-figures);
   - every plugin build from your
     [Unreal Engine Plugins folders](./02-setup.md#unreal-engine-plugins) matching
