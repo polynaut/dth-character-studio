@@ -1,5 +1,9 @@
 # @dth/desktop
 
+## 0.97.0
+
+No changes in this release.
+
 ## 0.96.0
 
 ### Minor Changes
