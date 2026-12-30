@@ -50,8 +50,8 @@ namespace DTHInteract
 		// test pair in UE 5.8 (7.98 cm) and is gone at LateralLimit.
 		double LateralFull = 8.0;
 		double LateralLimit = 10.0;
-		// Median shaft diameter measured on one Dicktator mesh in UE 5.8.
-		double FullOpenDiameter = 6.133;
+		// Median shaft circumference measured on one Dicktator mesh in UE 5.8.
+		double FullOpenCircumference = 19.24;
 	};
 
 	struct FContact
@@ -77,11 +77,68 @@ namespace DTHInteract
 		return C;
 	}
 
-	// A thinner shaft opens less. An unknown diameter leaves the weight alone.
-	inline double ScaleByDiameter(double Open, double Diameter, const FContactSettings& S)
+	// A thinner shaft opens less. An unknown circumference leaves the weight alone.
+	inline double ScaleByCircumference(double Open, double Circumference, const FContactSettings& S)
 	{
-		if (Diameter <= 0 || S.FullOpenDiameter <= 0) return Open;
-		return Open * Clamp(Diameter / S.FullOpenDiameter, 0.0, 1.0);
+		if (Circumference <= 0 || S.FullOpenCircumference <= 0) return Open;
+		return Open * Clamp(Circumference / S.FullOpenCircumference, 0.0, 1.0);
+	}
+
+	inline FVec Cross(const FVec& A, const FVec& B) { return {A.Y * B.Z - A.Z * B.Y, A.Z * B.X - A.X * B.Z, A.X * B.Y - A.Y * B.X}; }
+
+	struct FTri
+	{
+		FVec A, B, C;
+	};
+
+	// Length of a tape around the cross-section of Triangles in the plane
+	// through Origin across Axis: the perimeter of its convex hull. Points
+	// farther than MaxRadius from Origin are left out. 0 without a section.
+	inline double SectionCircumference(const std::vector<FTri>& Triangles, const FVec& Origin, const FVec& InAxis, double MaxRadius)
+	{
+		const FVec Axis = Normalize(InAxis);
+		if (Length(Axis) == 0) return 0;
+		const FVec U = Normalize(Cross(Axis, std::abs(Axis.Z) < 0.9 ? FVec(0, 0, 1) : FVec(1, 0, 0)));
+		const FVec V = Cross(Axis, U);
+		struct FPoint { double X, Y; };
+		std::vector<FPoint> Points;
+		for (const FTri& T : Triangles)
+		{
+			const FVec P[3] = {T.A - Origin, T.B - Origin, T.C - Origin};
+			const double D[3] = {Dot(P[0], Axis), Dot(P[1], Axis), Dot(P[2], Axis)};
+			for (int I = 0; I < 3; ++I)
+			{
+				const int J = (I + 1) % 3;
+				if ((D[I] > 0) == (D[J] > 0)) continue;
+				const FVec Hit = Lerp(P[I], P[J], D[I] / (D[I] - D[J]));
+				const FPoint Q{Dot(Hit, U), Dot(Hit, V)};
+				if (Q.X * Q.X + Q.Y * Q.Y <= MaxRadius * MaxRadius) Points.push_back(Q);
+			}
+		}
+		if (Points.size() < 3) return 0;
+		std::sort(Points.begin(), Points.end(), [](const FPoint& L, const FPoint& R) { return L.X < R.X || (L.X == R.X && L.Y < R.Y); });
+		const auto Turn = [](const FPoint& O, const FPoint& A, const FPoint& B) { return (A.X - O.X) * (B.Y - O.Y) - (A.Y - O.Y) * (B.X - O.X); };
+		std::vector<FPoint> Hull;
+		for (int Side = 0; Side < 2; ++Side)
+		{
+			const size_t Floor = Hull.size();
+			for (size_t I = 0; I < Points.size(); ++I)
+			{
+				const FPoint& Q = Points[Side == 0 ? I : Points.size() - 1 - I];
+				while (Hull.size() >= Floor + 2 && Turn(Hull[Hull.size() - 2], Hull.back(), Q) <= 0) Hull.pop_back();
+				Hull.push_back(Q);
+			}
+			Hull.pop_back();
+		}
+		if (Hull.size() < 3) return 0;
+		double Sum = 0;
+		for (size_t I = 0; I < Hull.size(); ++I)
+		{
+			const FPoint& A = Hull[I];
+			const FPoint& B = Hull[(I + 1) % Hull.size()];
+			Sum += std::sqrt((A.X - B.X) * (A.X - B.X) + (A.Y - B.Y) * (A.Y - B.Y));
+		}
+		return Sum;
 	}
 
 	struct FGuideSettings

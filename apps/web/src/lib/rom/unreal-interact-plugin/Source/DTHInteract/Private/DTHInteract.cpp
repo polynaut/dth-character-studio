@@ -33,7 +33,7 @@ namespace DTHInteract
 		FContactSettings C;
 		C.PairDistance = S->PairDistance;
 		C.ApproachDistance = S->ApproachDistance;
-		C.FullOpenDiameter = S->FullOpenDiameter;
+		C.FullOpenCircumference = S->FullOpenCircumference;
 		return C;
 	}
 
@@ -80,6 +80,33 @@ namespace DTHInteract
 	FString GuidePackageName(const USkeletalMesh* Mesh)
 	{
 		return GuidePackageName(Mesh->GetName(), Mesh->GetPathName());
+	}
+
+	FDTHShaftCalibration FindCalibration(const UAnimInstance* Instance)
+	{
+		const IAnimClassInterface* Class = Instance ? IAnimClassInterface::GetFromClass(Instance->GetClass()) : nullptr;
+		if (!Class) return {};
+		for (const FStructProperty* Property : Class->GetAnimNodeProperties())
+		{
+			if (!Property || !Property->Struct || !Property->Struct->IsChildOf(FAnimNode_DTHShaftGuide::StaticStruct())) continue;
+			const FDTHShaftCalibration& Found = Property->ContainerPtrToValuePtr<FAnimNode_DTHShaftGuide>(Instance)->Calibration;
+			if (Found.Effective() > 0.f) return Found;
+		}
+		return {};
+	}
+
+	// What the guide node of a graph the mesh runs by itself holds.
+	static float OwnCalibration(const USkeletalMeshComponent* Mesh)
+	{
+		float Found = FindCalibration(Mesh->GetAnimInstance()).Effective();
+		if (Found <= 0.f) Found = FindCalibration(Mesh->GetPostProcessInstance()).Effective();
+		if (Found > 0.f) return Found;
+		for (const UAnimInstance* Linked : Mesh->GetLinkedAnimInstances())
+		{
+			Found = FindCalibration(Linked).Effective();
+			if (Found > 0.f) return Found;
+		}
+		return 0.f;
 	}
 
 	static bool GraphHasGuideNode(const UAnimInstance* Instance)
@@ -194,7 +221,7 @@ bool UDTHInteractComponent::Bind()
 	BoundAsset.Reset();
 	GuideClass = nullptr;
 	bOpening = bShaft = bGuideTried = bHasAnimatedTip = false;
-	MeasuredDiameter = 0.f;
+	GuideCircumference = 0.f;
 	GuideInput = FDTHGuideInput();
 
 	AActor* Owner = GetOwner();
@@ -216,7 +243,9 @@ bool UDTHInteractComponent::Bind()
 			GuideClass = DTHInteract::LoadGuideClass(Asset);
 			if (GuideClass)
 			{
-				MeasuredDiameter = GuideClass->GetDefaultObject<UDTHShaftGuideAnimInstance>()->ShaftDiameter;
+				const UDTHShaftGuideAnimInstance* Defaults = GuideClass->GetDefaultObject<UDTHShaftGuideAnimInstance>();
+				GuideCircumference = DTHInteract::FindCalibration(Defaults).Effective();
+				if (GuideCircumference <= 0.f) GuideCircumference = Defaults->ShaftDiameter * UE_PI;
 			}
 			else
 			{
@@ -327,10 +356,15 @@ FVector UDTHInteractComponent::AnchorLocation() const
 	return Mesh->GetSocketLocation(DTHInteract::TipBone);
 }
 
-float UDTHInteractComponent::CurrentDiameter() const
+float UDTHInteractComponent::CurrentCircumference() const
 {
-	const float Base = ShaftDiameterOverride > 0.f ? ShaftDiameterOverride : MeasuredDiameter;
-	if (Base <= 0.f || !Mesh.IsValid()) return 0.f;
+	if (!bShaft || !Mesh.IsValid()) return 0.f;
+	// This figure's own value, then the node of a graph it runs by itself,
+	// then the generated guide, which also counts while guidance is off.
+	float Base = ShaftCircumferenceOverride;
+	if (Base <= 0.f && !bGuideAttached) Base = DTHInteract::OwnCalibration(Mesh.Get());
+	if (Base <= 0.f) Base = GuideCircumference;
+	if (Base <= 0.f) return 0.f;
 	const float Scale = float(Mesh->GetSocketTransform(DTHInteract::ScaleBone, RTS_Component).GetScale3D().X);
 	return Base * (Scale > 0.f ? Scale : 1.f);
 }
@@ -363,7 +397,7 @@ void UDTHInteractComponent::RefreshGuideInput()
 	GuideInput.Tolerance = S->GuideTolerance;
 	GuideInput.bHasTarget = bEnabled && bGuideShaft && IsValid(Partner) && Partner->Mesh.IsValid();
 	if (GuideInput.bHasTarget) Partner->GetOpening(GuideInput.Opening, GuideInput.Inward);
-	ShaftDiameter = CurrentDiameter();
+	ShaftCircumference = CurrentCircumference();
 }
 
 void UDTHInteractComponent::ReleaseMorph()
@@ -385,7 +419,7 @@ void UDTHInteractComponent::UpdateContact(float DeltaSeconds)
 	if (!M) return;
 	double Target = 0.0;
 	bool bInContact = false;
-	Depth = LateralOffset = ShaftDiameter = 0.f;
+	Depth = LateralOffset = ShaftCircumference = 0.f;
 	if (bEnabled && IsValid(Partner) && Partner->Mesh.IsValid())
 	{
 		FVector Opening, Inward;
@@ -395,9 +429,9 @@ void UDTHInteractComponent::UpdateContact(float DeltaSeconds)
 		const DTHInteract::FContact Contact = DTHInteract::EvaluateContact(DTHInteract::ToCore(Opening), DTHInteract::ToCore(Inward), DTHInteract::ToCore(Tip), C);
 		Depth = float(Contact.Depth);
 		LateralOffset = float(Contact.Lateral);
-		ShaftDiameter = Partner->CurrentDiameter();
+		ShaftCircumference = Partner->CurrentCircumference();
 		bInContact = Contact.bInContact;
-		Target = DTHInteract::ScaleByDiameter(Contact.Open, ShaftDiameter, C);
+		Target = DTHInteract::ScaleByCircumference(Contact.Open, ShaftCircumference, C);
 	}
 	if (!bInContact && !bOwnsMorph) return;
 

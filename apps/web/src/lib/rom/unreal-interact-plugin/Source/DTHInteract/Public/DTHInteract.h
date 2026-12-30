@@ -13,6 +13,7 @@
 class USkeletalMesh;
 class USkeletalMeshComponent;
 struct FReferenceSkeleton;
+struct FDTHShaftCalibration;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogDTHInteract, Log, All);
 
@@ -37,6 +38,10 @@ namespace DTHInteract
 	// mesh that is only known from the asset registry.
 	DTHINTERACT_API FString GuidePackageName(const USkeletalMesh* Mesh);
 	DTHINTERACT_API FString GuidePackageName(const FString& MeshName, const FString& MeshPath);
+
+	// The calibration of the first DTH Shaft Guide node in an anim instance
+	// that holds a value. Empty when there is none.
+	DTHINTERACT_API FDTHShaftCalibration FindCalibration(const UAnimInstance* Instance);
 }
 
 UCLASS(config = Game, defaultconfig, meta = (DisplayName = "DTH Character Studio Interact"))
@@ -52,7 +57,7 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Setup")
 	bool bAutoAttach = true;
 
-	// Build the guide anim blueprint and measure the shaft diameter for
+	// Build the guide anim blueprint and measure the shaft circumference for
 	// Dicktator figures found in the open level.
 	UPROPERTY(config, EditAnywhere, Category = "Setup")
 	bool bAutoPrepare = true;
@@ -65,9 +70,10 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Contact", meta = (ClampMin = "0", Units = "cm"))
 	float ApproachDistance = 8.f;
 
-	// Shaft diameter at which full contact opens genVaginaOpen to 1.
+	// Shaft circumference at which full contact opens genVaginaOpen to 1.
+	// A thinner shaft opens it proportionally less.
 	UPROPERTY(config, EditAnywhere, Category = "Contact", meta = (ClampMin = "0.1", Units = "cm"))
-	float FullOpenDiameter = 6.133f;
+	float FullOpenCircumference = 19.24f;
 
 	// How fast genVaginaOpen moves, in weight per second.
 	UPROPERTY(config, EditAnywhere, Category = "Contact", meta = (ClampMin = "0.1"))
@@ -82,16 +88,38 @@ public:
 	float GuideTolerance = 10.f;
 };
 
-// Parent class of the generated post-process anim blueprint. Its class
-// defaults carry what was measured once in the editor.
+// How thick the shaft is. Held by the DTH Shaft Guide node and edited in its
+// Details panel.
+USTRUCT(BlueprintType)
+struct DTHINTERACT_API FDTHShaftCalibration
+{
+	GENERATED_BODY()
+
+	// Measured on the mesh in its reference pose. 0 when unknown.
+	UPROPERTY(BlueprintReadOnly, Category = "DTH Interact")
+	float MeasuredCircumference = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "DTH Interact")
+	bool bUseOverride = false;
+
+	// Kept while the override is off and when the shaft is measured again.
+	UPROPERTY(BlueprintReadOnly, Category = "DTH Interact")
+	float OverrideCircumference = 0.f;
+
+	bool IsOverridden() const { return bUseOverride && OverrideCircumference > 0.f; }
+	float Effective() const { return IsOverridden() ? OverrideCircumference : MeasuredCircumference; }
+};
+
+// Parent class of the generated post-process anim blueprint.
 UCLASS(Blueprintable)
 class DTHINTERACT_API UDTHShaftGuideAnimInstance : public UAnimInstance
 {
 	GENERATED_BODY()
 
 public:
-	// Median shaft diameter of the mesh in its reference pose.
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "DTH Interact", meta = (Units = "cm"))
+	// What guides built before plugin version 10 stored. Only read until
+	// such a guide is built again.
+	UPROPERTY()
 	float ShaftDiameter = 0.f;
 
 	// The post-process anim blueprint of the mesh, which runs before the guide.
@@ -130,9 +158,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DTH Interact")
 	TObjectPtr<AActor> FixedPartner;
 
-	// Overrides the diameter measured in the editor when above zero.
+	// For this figure only: overrides the circumference of its shaft guide
+	// when above zero.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DTH Interact", meta = (ClampMin = "0", Units = "cm"))
-	float ShaftDiameterOverride = 0.f;
+	float ShaftCircumferenceOverride = 0.f;
 
 	UPROPERTY(Transient, VisibleInstanceOnly, BlueprintReadOnly, Category = "DTH Interact|State")
 	TObjectPtr<UDTHInteractComponent> Partner;
@@ -150,7 +179,7 @@ public:
 	float GuideWeight = 0.f;
 
 	UPROPERTY(Transient, VisibleInstanceOnly, BlueprintReadOnly, Category = "DTH Interact|State")
-	float ShaftDiameter = 0.f;
+	float ShaftCircumference = 0.f;
 
 	UFUNCTION(BlueprintPure, Category = "DTH Interact")
 	USkeletalMeshComponent* GetFigureMesh() const { return Mesh.Get(); }
@@ -172,7 +201,7 @@ public:
 	void UpdateGuide();
 	// What the guide node reads. Safe while an anim instance updates.
 	void RefreshGuideInput();
-	float CurrentDiameter() const;
+	float CurrentCircumference() const;
 
 	const FDTHGuideInput& GetGuideInput() const { return GuideInput; }
 	void ReportGuide(float InWeight, const FVector& InAnimatedTip);
@@ -198,7 +227,7 @@ private:
 	bool bOrdered = false;
 	uint64 ReportFrame = 0;
 	float WrittenMorph = 0.f;
-	float MeasuredDiameter = 0.f;
+	float GuideCircumference = 0.f;
 	FVector AnimatedTip = FVector::ZeroVector;
 	FDTHGuideInput GuideInput;
 };

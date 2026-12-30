@@ -550,8 +550,9 @@ An edit to the C++ owes, on a machine with the engines (run from
    compiler output. About a minute per engine (measured 2026-12-30). It keeps
    one build, so the last engine you compile for is the one left in the cache.
 2. **Run the `DTHInteract.*` automation tests.** They cover the engine-free
-   math in `DTHInteractCore.h`, the guide name, which guides count as orphaned
-   and that the Tools menu holds the clean-up entry. Nothing that needs a level.
+   math in `DTHInteractCore.h`, the guide name, that a calibration override
+   reaches the compiled class and shows in the Details panel, which guides
+   count as orphaned and that the Tools menu holds the clean-up entry. Nothing that needs a level.
    Headless, without touching a real project (measured 2026-12-30 on UE 5.7,
    about 30 s): make an empty folder with a `Scratch.uproject` holding
    `{"FileVersion":3,"EngineAssociation":"5.7","Plugins":[{"Name":"DTHCharacterStudioInteract","Enabled":true}]}`,

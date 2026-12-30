@@ -48,9 +48,13 @@ export const UNREAL_INTERACT_UPLUGIN = `${UNREAL_INTERACT_NAME}.uplugin`
  *   already holds the guide node keeps the generated guide off, the editor
  *   says when it creates a guide asset, and guides without a mesh stay out
  *   of cooks.
- * - 9 — the first version in a release. Tools → Clean Up Shaft Guides in the
+ * - 9 — never released. Tools → Clean Up Shaft Guides in the
  *   Unreal editor lists the guides without a mesh in the editor's delete
  *   dialog; nothing is deleted without that confirmation.
+ * - 10 — the first version in a release. The shaft is sized by its
+ *   circumference, measured around cross-sections. The DTH Shaft Guide node
+ *   holds that value, measures it again on request (Recalibrate) and takes
+ *   an override that survives measuring and rebuilding.
  */
 export const UNREAL_INTERACT_VERSION = bridgeVersionFrom(manifest)
 

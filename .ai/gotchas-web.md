@@ -977,6 +977,20 @@ C++). The median largest-weight on those vertices was 0.262, so a 0.5 weight
 cutoff dropped the shaft. `dk9PenisScale` at 0 and at 1 left `dk9_shaft_07`
 scale at 1. The measurement does not include morph targets.
 
+Since plugin v10 the editor measures circumference instead: the convex hull
+around a cut through the middle of each segment from `dk9_shaft_03` to
+`dk9_shaft_10`, median of the seven. The same mesh gave 19.24 cm. The cut has
+to include every triangle below `dk9_shaft_01`, because foreskin bones hold
+the largest weight on most of the skin around `dk9_shaft_08`. Cuts before
+`dk9_shaft_03` ran into the skin that blends into the body.
+
+`genVaginaOpen` is whatever the character's art direction put on that frame.
+On one Golden Palace export (`GP_Vagina_Open4` + `GP_Vagina_Open4_Stretch`,
+both 1) the canal measured 9.2 × 4.8 cm and 23.1 cm around at weight 1 in the
+reference pose, and 19.4 cm around at 0.78. The default
+`FullOpenCircumference` is the shaft of that one test figure, so it is no fit
+to any opening.
+
 ## `RunUAT BuildPlugin` rewrites the `.uplugin` (measured 2026-12-30, UE 5.7)
 
 The manifest that goes into the compile is not the one that comes out. The

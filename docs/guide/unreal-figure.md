@@ -101,7 +101,8 @@ again, because it has to be compiled for that engine.
 
 In play, the plugin pairs a mesh that has `gp9_vagina` and `genVaginaOpen` with
 the nearest mesh that has `dk9_glans_tip`. It sets `genVaginaOpen` as the tip
-approaches the opening. A thinner shaft opens it less. `genVaginaStretch` stays
+approaches the opening. A thinner shaft opens it less: the value reaches 1 at
+the **Full Open Circumference** in the project settings. `genVaginaStretch` stays
 as the figure already has it.
 
 The plugin also bends the Dicktator shaft in a smooth curve into the opening
@@ -113,10 +114,18 @@ meant to work the same way and has not been tested.
 When both kinds of figure are in the open level, the editor creates one anim
 blueprint per male mesh in `/Game/DTHCharacterStudioInteract` and shows a
 notice. It runs the figure's own DazToHue post-process first and the **DTH
-Shaft Guide** node after it, and it stores the shaft diameter measured on that
+Shaft Guide** node after it, and it stores the shaft circumference measured on that
 mesh. The DazToHue assets and the `DG_DTH_DQS` deformer stay as they are. If a
 figure is only spawned in play, place it in a level once so this asset exists
 before you package.
+
+The circumference is measured once. After you reimport a changed mesh, open
+its guide asset, select the **DTH Shaft Guide** node and click **Recalibrate**
+in the Details panel. The same **Shaft Calibration** section is under **Class
+Defaults**. Tick **Override Circumference** there to enter your own value.
+Recalibrating keeps that override, and unticking it returns to the measured
+value. **Resulting Opening** shows how far the value opens `genVaginaOpen`.
+Save the asset afterwards.
 
 The editor saves these assets without asking and does not add them to source
 control. Add them yourself: on a machine without them the game runs with
@@ -133,11 +142,13 @@ Distances, speeds and the automatic setup are under **Project Settings →
 Plugins → DTH Character Studio Interact**.
 
 Each figure gets a **DTH Interact** component when play starts. Add one
-yourself to fix a partner, switch guidance off or override the diameter. In
+yourself to fix a partner, switch guidance off or override the circumference for that
+one figure. In
 play it shows depth, offset and weights.
 
 To use your own graph, put the **DTH Shaft Guide** node last in that graph and
-enter the diameter under **Shaft Diameter Override**. The plugin then keeps the
+click **Recalibrate** on it. It measures the preview mesh of that anim
+blueprint. The plugin then keeps the
 generated blueprint off for that figure. Turn off **Auto Prepare** if you do
 not want it created at all. This setup has not been tested yet.
 

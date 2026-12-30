@@ -170,15 +170,19 @@ a plain browser with native features as no-ops):
   - `DTHInteract` (Runtime): `UDTHInteractSubsystem` attaches a
     `UDTHInteractComponent` to each figure in game worlds and pairs them. The
     component drives `genVaginaOpen` from the distance between `gp9_vagina`
-    and `dk9_glans_tip`, scaled by shaft diameter. `FAnimNode_DTHShaftGuide`
+    and `dk9_glans_tip`, scaled by shaft circumference. `FAnimNode_DTHShaftGuide`
     bends `dk9_shaft_01..10` plus one rigid segment to the tip along a Bezier
     curve into the opening. The math is engine-free in `DTHInteractCore.h`,
     tested by the `DTHInteract.*` automation tests.
   - `DTHInteractEditor` (UncookedOnly): the graph node, and one generated
     post-process anim blueprint per male mesh in
     `/Game/DTHCharacterStudioInteract` (input pose, the mesh's own post-process
-    as a linked graph, then the guide node). Its class defaults hold the
-    measured diameter. The runtime finds it by a path derived from the mesh
+    as a linked graph, then the guide node). The node holds the calibration
+    (`FDTHShaftCalibration`: measured circumference and an override), shown in
+    its Details panel and in Class Defaults. An edit is written to the graph
+    node and to its compiled copy, so it needs no compile; a rebuild carries
+    the override over. The runtime takes the component's override first, then
+    the node of a graph the figure runs itself, then the generated guide's. It finds that guide by a path derived from the mesh
     and sets it as post-process override; a `ModifyCook` hook adds the guides
     to cooks, minus those no skeletal mesh maps to any more. It never deletes
     a guide on its own, and shows an editor notice when it creates one.

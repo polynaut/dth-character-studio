@@ -14,8 +14,44 @@ bool FDTHInteractContactTest::RunTest(const FString&)
 	TestEqual(TEXT("halfway in the approach"), EvaluateContact(O, A, FVec(0, 0, -4), S).Open, 0.5);
 	TestFalse(TEXT("beside the axis"), EvaluateContact(O, A, FVec(11, 0, 5), S).bInContact);
 	TestFalse(TEXT("too far"), EvaluateContact(O, A, FVec(0, 0, 50), S).bInContact);
-	TestEqual(TEXT("half diameter"), ScaleByDiameter(1.0, S.FullOpenDiameter / 2, S), 0.5);
-	TestEqual(TEXT("unknown diameter"), ScaleByDiameter(0.7, 0.0, S), 0.7);
+	TestEqual(TEXT("half circumference"), ScaleByCircumference(1.0, S.FullOpenCircumference / 2, S), 0.5);
+	TestEqual(TEXT("unknown circumference"), ScaleByCircumference(0.7, 0.0, S), 0.7);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDTHInteractCircumferenceTest, "DTHInteract.Circumference", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDTHInteractCircumferenceTest::RunTest(const FString&)
+{
+	using namespace DTHInteract;
+	// An elliptic tube along X, off centre, with a narrower tube inside it.
+	std::vector<FTri> Tube;
+	double Expected = 0;
+	const int Sides = 64;
+	const auto Ring = [Sides](int I, double X, double Scale)
+	{
+		const double T = 2 * 3.14159265358979 * I / Sides;
+		return FVec(X, 0.5 + 3.0 * Scale * std::cos(T), 2.5 * Scale * std::sin(T));
+	};
+	for (int I = 0; I < Sides; ++I)
+	{
+		Expected += Length(Ring(I + 1, 0, 1) - Ring(I, 0, 1));
+		for (const double Scale : {1.0, 0.3})
+		{
+			Tube.push_back({Ring(I, 0, Scale), Ring(I + 1, 0, Scale), Ring(I, 10, Scale)});
+			Tube.push_back({Ring(I + 1, 0, Scale), Ring(I + 1, 10, Scale), Ring(I, 10, Scale)});
+		}
+	}
+	TestTrue(TEXT("tape around the outer wall"), std::abs(SectionCircumference(Tube, FVec(4, 0, 0), FVec(1, 0, 0), 10) - Expected) < 1e-6);
+	TestEqual(TEXT("no section past the end"), SectionCircumference(Tube, FVec(12, 0, 0), FVec(1, 0, 0), 10), 0.0);
+
+	FDTHShaftCalibration C;
+	C.MeasuredCircumference = 18.f;
+	C.OverrideCircumference = 15.f;
+	TestEqual(TEXT("measured while the override is off"), C.Effective(), 18.f);
+	C.bUseOverride = true;
+	TestEqual(TEXT("overridden"), C.Effective(), 15.f);
+	C.OverrideCircumference = 0.f;
+	TestEqual(TEXT("an empty override is none"), C.Effective(), 18.f);
 	return true;
 }
 

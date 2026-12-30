@@ -13,6 +13,7 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Containers/Ticker.h"
+#include "DTHInteractCore.h"
 #include "EdGraphSchema_K2.h"
 #include "Editor.h"
 #include "Engine/MemberReference.h"
@@ -56,7 +57,7 @@ FText UAnimGraphNode_DTHShaftGuide::GetMenuCategory() const
 namespace
 {
 	// Bump when the generated graph or the measurement changes.
-	constexpr int32 GuideBuildVersion = 1;
+	constexpr int32 GuideBuildVersion = 2;
 
 	template <typename T>
 	T* AddGraphNode(UEdGraph* Graph, int32 X, TFunctionRef<void(T*)> Setup)
@@ -86,7 +87,7 @@ namespace
 		return Out && In && Graph->GetSchema()->TryCreateConnection(Out, In);
 	}
 
-	bool BuildGraph(UAnimBlueprint* Blueprint, UClass* Inner)
+	bool BuildGraph(UAnimBlueprint* Blueprint, UClass* Inner, const FDTHShaftCalibration& Calibration)
 	{
 		UEdGraph* Graph = nullptr;
 		for (UEdGraph* G : Blueprint->FunctionGraphs)
@@ -123,7 +124,7 @@ namespace
 			if (!Connect(Graph, Last, Linked)) return false;
 			Last = Linked;
 		}
-		UEdGraphNode* Guide = AddGraphNode<UAnimGraphNode_DTHShaftGuide>(Graph, Root->NodePosX - 300, [](UAnimGraphNode_DTHShaftGuide*) {});
+		UEdGraphNode* Guide = AddGraphNode<UAnimGraphNode_DTHShaftGuide>(Graph, Root->NodePosX - 300, [&Calibration](UAnimGraphNode_DTHShaftGuide* Node) { Node->Node.Calibration = Calibration; });
 		return Connect(Graph, Last, Guide) && Connect(Graph, Guide, Root);
 	}
 
@@ -164,6 +165,11 @@ namespace
 	{
 		return FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
 	}
+}
+
+void DTHInteractEditor::Notify(const FText& Text)
+{
+	::Notify(Text);
 }
 
 void DTHInteractEditor::SplitGuides(const TArray<FAssetData>& Guides, const TArray<FAssetData>& Meshes, TArray<FAssetData>& OutLive, TArray<FAssetData>& OutOrphaned)
@@ -222,47 +228,65 @@ int32 UDTHInteractEditorLibrary::CleanUpShaftGuides()
 	return ObjectTools::DeleteAssets(Orphaned, true);
 }
 
-float UDTHInteractEditorLibrary::MeasureShaftDiameter(USkeletalMesh* Mesh)
+float UDTHInteractEditorLibrary::MeasureShaftCircumference(USkeletalMesh* Mesh)
 {
 	if (!Mesh) return 0.f;
 	const FReferenceSkeleton& Skeleton = Mesh->GetRefSkeleton();
 	const TArray<int32> Chain = DTHInteract::ShaftChain(Skeleton);
 	const FSkeletalMeshModel* Model = Mesh->GetImportedModel();
-	if (Chain.Num() < 2 || !Model || Model->LODModels.Num() == 0) return 0.f;
+	if (Chain.Num() < 11 || !Model || Model->LODModels.Num() == 0) return 0.f;
 
 	TArray<FVector> Joints;
-	TMap<int32, int32> Segment;
-	for (int32 I = 0; I < Chain.Num(); ++I)
-	{
-		Joints.Add(FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, Chain[I]).GetLocation());
-		if (I + 1 < Chain.Num()) Segment.Add(Chain[I], I);
-	}
-	const int32 Glans = Skeleton.FindBoneIndex(TEXT("dk9_glans"));
-	if (Glans != INDEX_NONE) Joints.Last() = FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, Glans).GetLocation();
+	for (const int32 Bone : Chain) Joints.Add(FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, Bone).GetLocation());
 
-	TArray<double> Radii;
-	for (const FSkelMeshSection& Section : Model->LODModels[0].Sections)
+	// Everything below the first shaft bone: the foreskin covers part of the
+	// shaft, and the scrotum hangs off the bone above.
+	const FSkeletalMeshLODModel& LOD = Model->LODModels[0];
+	TArray<FVector> Positions;
+	TArray<bool> OnShaft;
+	Positions.SetNumZeroed(LOD.NumVertices);
+	OnShaft.SetNumZeroed(LOD.NumVertices);
+	for (const FSkelMeshSection& Section : LOD.Sections)
 	{
-		for (const FSoftSkinVertex& V : Section.SoftVertices)
+		for (int32 I = 0; I < Section.SoftVertices.Num(); ++I)
 		{
+			const FSoftSkinVertex& V = Section.SoftVertices[I];
+			const int32 Index = int32(Section.BaseVertexIndex) + I;
+			if (!Positions.IsValidIndex(Index)) continue;
 			int32 Best = 0;
 			for (int32 K = 1; K < MAX_TOTAL_INFLUENCES; ++K)
 			{
 				if (V.InfluenceWeights[K] > V.InfluenceWeights[Best]) Best = K;
 			}
 			if (!Section.BoneMap.IsValidIndex(V.InfluenceBones[Best])) continue;
-			const int32* I = Segment.Find(Section.BoneMap[V.InfluenceBones[Best]]);
-			if (!I) continue;
-			const FVector Axis = (Joints[*I + 1] - Joints[*I]).GetSafeNormal();
-			if (Axis.IsZero()) continue;
-			const FVector D = FVector(V.Position) - Joints[*I];
-			const double Radius = (D - Axis * FVector::DotProduct(D, Axis)).Size();
-			if (Radius <= 6.0) Radii.Add(Radius);
+			const int32 Bone = Section.BoneMap[V.InfluenceBones[Best]];
+			Positions[Index] = FVector(V.Position);
+			OnShaft[Index] = Bone == Chain[0] || Skeleton.BoneIsChildOf(Bone, Chain[0]);
 		}
 	}
-	if (Radii.IsEmpty()) return 0.f;
-	Radii.Sort();
-	return float(Radii[Radii.Num() / 2] * 2.0);
+	const auto Core = [&Positions](uint32 I) { return DTHInteract::FVec(Positions[I].X, Positions[I].Y, Positions[I].Z); };
+	std::vector<DTHInteract::FTri> Triangles;
+	for (int32 I = 0; I + 2 < LOD.IndexBuffer.Num(); I += 3)
+	{
+		const uint32 A = LOD.IndexBuffer[I], B = LOD.IndexBuffer[I + 1], C = LOD.IndexBuffer[I + 2];
+		if (!OnShaft.IsValidIndex(A) || !OnShaft.IsValidIndex(B) || !OnShaft.IsValidIndex(C)) continue;
+		if (OnShaft[A] && OnShaft[B] && OnShaft[C]) Triangles.push_back({Core(A), Core(B), Core(C)});
+	}
+
+	// One cut in the middle of each segment from dk9_shaft_03 to dk9_shaft_10.
+	// Nearer the body the skin blends into it, further out the glans begins.
+	const double ShaftLength = FVector::Dist(Joints[0], Joints[9]);
+	TArray<double> Cuts;
+	for (int32 I = 2; I < 9; ++I)
+	{
+		const FVector Middle = (Joints[I] + Joints[I + 1]) * 0.5;
+		const FVector Axis = Joints[I + 1] - Joints[I];
+		const double Cut = DTHInteract::SectionCircumference(Triangles, {Middle.X, Middle.Y, Middle.Z}, {Axis.X, Axis.Y, Axis.Z}, ShaftLength * 0.5);
+		if (Cut > 0) Cuts.Add(Cut);
+	}
+	if (Cuts.IsEmpty()) return 0.f;
+	Cuts.Sort();
+	return float(Cuts[Cuts.Num() / 2]);
 }
 
 UClass* UDTHInteractEditorLibrary::PrepareShaftGuide(USkeletalMesh* Mesh, bool bRebuild)
@@ -306,7 +330,10 @@ UClass* UDTHInteractEditorLibrary::PrepareShaftGuide(USkeletalMesh* Mesh, bool b
 		if (UAnimBlueprintGeneratedClass* Generated = Cast<UAnimBlueprintGeneratedClass>(Class)) Generated->TargetSkeleton = Mesh->GetSkeleton();
 	}
 
-	if (!BuildGraph(Blueprint, Inner))
+	FDTHShaftCalibration Calibration;
+	if (const UAnimGraphNode_DTHShaftGuide* Old = DTHInteractEditor::FindGuideNode(Blueprint)) Calibration = Old->Node.Calibration;
+	Calibration.MeasuredCircumference = UDTHInteractEditorLibrary::MeasureShaftCircumference(Mesh);
+	if (!BuildGraph(Blueprint, Inner, Calibration))
 	{
 		UE_LOG(LogDTHInteractEditor, Error, TEXT("Could not build the shaft guide graph for %s."), *Mesh->GetName());
 		return nullptr;
@@ -319,7 +346,7 @@ UClass* UDTHInteractEditorLibrary::PrepareShaftGuide(USkeletalMesh* Mesh, bool b
 		UE_LOG(LogDTHInteractEditor, Error, TEXT("The shaft guide for %s did not compile."), *Mesh->GetName());
 		return nullptr;
 	}
-	Defaults->ShaftDiameter = MeasureShaftDiameter(Mesh);
+	Defaults->ShaftDiameter = 0.f;
 	Defaults->InnerPostProcess = Inner;
 	Defaults->BuildVersion = GuideBuildVersion;
 	Package->MarkPackageDirty();
@@ -327,7 +354,7 @@ UClass* UDTHInteractEditorLibrary::PrepareShaftGuide(USkeletalMesh* Mesh, bool b
 	{
 		Notify(FText::Format(LOCTEXT("GuideCreated", "DTH Character Studio Interact created {0} for {1}. Add it to source control with the project."), FText::FromString(PackageName), FText::FromString(Mesh->GetName())));
 	}
-	UE_LOG(LogDTHInteractEditor, Log, TEXT("Prepared %s, shaft diameter %.3f cm."), *PackageName, Defaults->ShaftDiameter);
+	UE_LOG(LogDTHInteractEditor, Log, TEXT("Prepared %s, shaft circumference %.3f cm."), *PackageName, Calibration.MeasuredCircumference);
 	return Blueprint->GeneratedClass;
 }
 
@@ -357,6 +384,7 @@ public:
 		if (IsRunningCommandlet()) return;
 		if (GIsEditor)
 		{
+			DTHInteractEditor::RegisterCalibrationDetails();
 			UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FDTHInteractEditorModule::RegisterMenus));
 		}
 		TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FDTHInteractEditorModule::Tick), 2.f);
@@ -368,6 +396,7 @@ public:
 		FGameDelegates::Get().GetModifyCookDelegate().Remove(CookHandle);
 		FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
 		FEditorDelegates::PreBeginPIE.Remove(PieHandle);
+		DTHInteractEditor::UnregisterCalibrationDetails();
 		UToolMenus::UnRegisterStartupCallback(this);
 		UToolMenus::UnregisterOwner(this);
 	}

@@ -9,7 +9,7 @@ public class DTHInteractEditor : ModuleRules
 		{
 			"Core", "CoreUObject", "Engine", "AnimationCore", "DeveloperSettings",
 			"DTHInteract", "AnimGraph", "BlueprintGraph", "UnrealEd", "AssetRegistry",
-			"Slate", "SlateCore", "ToolMenus"
+			"Slate", "SlateCore", "InputCore", "ToolMenus", "PropertyEditor"
 		});
 	}
 }

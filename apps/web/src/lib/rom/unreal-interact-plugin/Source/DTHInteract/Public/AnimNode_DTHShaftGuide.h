@@ -17,6 +17,11 @@ struct DTHINTERACT_API FAnimNode_DTHShaftGuide : public FAnimNode_Base
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Links)
 	FPoseLink Source;
 
+	// Edited through the graph node's own Details panel, which also writes
+	// the compiled copy, so a change needs no compile.
+	UPROPERTY()
+	FDTHShaftCalibration Calibration;
+
 	virtual void Initialize_AnyThread(const FAnimationInitializeContext& Context) override;
 	virtual void CacheBones_AnyThread(const FAnimationCacheBonesContext& Context) override;
 	virtual void Update_AnyThread(const FAnimationUpdateContext& Context) override;
