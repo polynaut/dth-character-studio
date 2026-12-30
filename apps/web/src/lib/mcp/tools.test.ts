@@ -632,7 +632,7 @@ describe('the export run tools', () => {
         pipeline: null,
         interrupting: false,
         interrupted: false,
-        dazClosing: false,
+        dazClosing: null,
         ...view,
       }),
       loadHipSets: vi.fn(async () => {}),

@@ -13,6 +13,7 @@ import {
 import * as api from '#/lib/rom/api.ts'
 import { characterSaveBlocker, saveBlockerMessage } from '#/lib/character-save-blockers.ts'
 import { dirOf, normalizePath, normalizePathLower } from '#/lib/path.ts'
+import { dazCloseProblemText } from '#/lib/rom/daz-close-wait.ts'
 import { DTH_FPS, sameFolder } from '#/lib/rom/houdini-defaults.ts'
 import {
   exportRunController,
@@ -82,8 +83,16 @@ function liveRunReport(projectId: string, characterId: string) {
     interrupting: view.interrupting || view.interrupted || view.progress?.interrupted === true,
     ...(view.dazClosing
       ? {
-          waitingForDazToClose:
-            'Daz Studio was running but did not pick the job up (it is probably closing). The character page’s dialog restarts it — open the page with show_character, or stop the run.',
+          waitingForDazToClose: {
+            waiting:
+              'Daz Studio was running but did not pick the job up, so it is probably still closing. The studio waits for it to exit and then starts a fresh one by itself; nothing to do.',
+            starting: 'The studio started a fresh Daz Studio and waits for it to pick the job up.',
+            stalled:
+              'Daz Studio was started several times and never picked the job up. Ask the user to start it by hand (the job stays queued and runs on launch), or call stop_export.',
+          }[view.dazClosing.phase],
+          ...(view.dazClosing.problem
+            ? { waitingProblem: dazCloseProblemText(view.dazClosing.problem, 'export') }
+            : {}),
         }
       : {}),
   }

@@ -18,6 +18,8 @@ const api = vi.hoisted(() => ({
   fetchUnrealImportProgress: vi.fn(),
   fetchHoudiniRunProgress: vi.fn(),
   interruptExportRun: vi.fn(),
+  launchDazForPendingJobs: vi.fn(),
+  pendingExportHandoffState: vi.fn(),
   verifyDazExportsLanded: vi.fn(),
   openUnrealForPendingJob: vi.fn(),
   scanCharacterHoudiniProjects: vi.fn(),
@@ -109,6 +111,8 @@ beforeEach(() => {
   api.verifyDazExportsLanded.mockResolvedValue([])
   api.watchExportRunFiles.mockResolvedValue(null)
   api.awaitBatchPickup.mockResolvedValue(true)
+  api.launchDazForPendingJobs.mockResolvedValue(true)
+  api.pendingExportHandoffState.mockResolvedValue('waiting')
 })
 
 afterEach(() => {
@@ -186,6 +190,60 @@ describe('a run with no page on screen', () => {
       'Daz: 1/1 scene exported in 1m 05s\nLara: 1 network exported in 2m 00s',
     )
     expect(liveExportRun(PROJECT, 'lara-1')).toBeNull()
+  })
+})
+
+describe('a batch the running Daz never picks up', () => {
+  /** Armed against a Daz that is shutting down, with no page on screen. */
+  async function unclaimedRun() {
+    const run = exportRunController(PROJECT, 'lara-1', 'Lara')
+    api.exporterJobsPending.mockResolvedValue(true)
+    api.fetchExportRunProgress.mockResolvedValue({ state: 'pending', characterId: 'lara-1', total: 1 })
+    api.awaitBatchPickup.mockResolvedValue(false)
+    run.begin(start({ dazLaunched: false, dazWasRunning: true }))
+    await settle()
+    return run
+  }
+
+  it('waits the exit out and starts a fresh Daz itself', async () => {
+    const run = await unclaimedRun()
+    expect(run.getSnapshot().dazClosing).toEqual({ phase: 'waiting', problem: null })
+    expect(api.launchDazForPendingJobs).not.toHaveBeenCalled()
+
+    api.pendingExportHandoffState.mockResolvedValue('launch')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(api.launchDazForPendingJobs).toHaveBeenCalledTimes(1)
+    expect(run.getSnapshot().dazClosing?.phase).toBe('starting')
+
+    api.pendingExportHandoffState.mockResolvedValue('working')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(run.getSnapshot().dazClosing).toBeNull()
+    expect(toasts.success.mock.calls[0][0]).toContain('Daz Studio started')
+  })
+
+  it.each([
+    ['the run is aborted', (run: ReturnType<typeof exportRunController>) => run.abort()],
+    ['the dialog is closed', async (run: ReturnType<typeof exportRunController>) => run.dazCloseCancelled()],
+  ])('never starts Daz once %s', async (_, leave) => {
+    const run = await unclaimedRun()
+    await leave(run)
+    api.pendingExportHandoffState.mockResolvedValue('launch')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(run.getSnapshot().dazClosing).toBeNull()
+    expect(api.launchDazForPendingJobs).not.toHaveBeenCalled()
+  })
+
+  it('ignores a claim wait that times out after its run was aborted', async () => {
+    const run = exportRunController(PROJECT, 'lara-1', 'Lara')
+    let answer: (claimed: boolean) => void = () => {}
+    api.awaitBatchPickup.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)))
+    run.begin(start({ dazLaunched: false, dazWasRunning: true }))
+    await settle()
+    await run.abort()
+    answer(false)
+    await settle()
+    expect(run.getSnapshot().dazClosing).toBeNull()
+    expect(api.pendingExportHandoffState).not.toHaveBeenCalled()
   })
 })
 
