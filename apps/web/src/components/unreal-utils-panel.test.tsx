@@ -59,6 +59,8 @@ const installUnrealPlugin = vi.fn(
   async (_: { data: { pluginPath: string; uprojectPath: string; overwrite: boolean } }) => 5,
 )
 const installUnrealBridge = vi.fn(async (_: { data: { uprojectPath: string } }) => 3)
+const installUnrealInteract = vi.fn(async (_: { data: { uprojectPath: string } }) => 3)
+const fetchUnrealInteractVersion = vi.fn(async (_: { data: { uprojectPath: string } }) => 0)
 const installUnrealImporterPipeline = vi.fn(async (_: { data: { uprojectPath: string } }) => 1)
 const unrealImporterPipelineState = vi.fn(async (): Promise<string> => 'installed')
 const detectUnrealEngines = vi.fn(async () => ({
@@ -76,6 +78,9 @@ vi.mock('#/lib/rom/api.ts', () => ({
     data: { pluginPath: string; uprojectPath: string; overwrite: boolean }
   }) => installUnrealPlugin(args),
   installUnrealBridge: (args: { data: { uprojectPath: string } }) => installUnrealBridge(args),
+  installUnrealInteract: (args: { data: { uprojectPath: string } }) => installUnrealInteract(args),
+  fetchUnrealInteractVersion: (args: { data: { uprojectPath: string } }) =>
+    fetchUnrealInteractVersion(args),
   installUnrealImporterPipeline: (args: { data: { uprojectPath: string } }) =>
     installUnrealImporterPipeline(args),
   unrealImporterPipelineState: () => unrealImporterPipelineState(),
@@ -83,6 +88,7 @@ vi.mock('#/lib/rom/api.ts', () => ({
 }))
 
 import { UnrealUtilsPanel } from './unreal-utils-panel'
+import { UNREAL_INTERACT_VERSION } from '#/lib/rom/unreal-interact'
 import { UNREAL_BRIDGE_VERSION } from '#/lib/rom/unreal-jobs'
 
 const UPROJECT = 'C:/UE/Game/Game.uproject'
@@ -96,17 +102,18 @@ describe('UnrealUtilsPanel', () => {
     expect(screen.getByRole('tab', { name: 'Install' })).toBeTruthy()
     // Engine read from the .uproject; the 5.6 build is filtered out — ONE
     // DazToUnreal row (the 5.7 build), plus the any-engine tool, plus the
-    // studio's own two engine-independent entries. Nothing is installed in
-    // this project, so every row is something it is missing.
+    // studio's own three entries. Nothing is installed in this project, so
+    // every row but the opt-in C++ plugin starts ticked.
     expect(screen.getByText('Unreal Engine 5.7')).toBeTruthy()
     const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
-    expect(boxes).toHaveLength(4)
-    expect(boxes.every((box) => box.checked)).toBe(true)
+    expect(boxes).toHaveLength(5)
+    expect(boxes.map((box) => box.checked)).toEqual([true, true, false, true, true])
     expect(screen.getByText('Plugins/DTHCharacterStudioRunner')).toBeTruthy()
+    expect(screen.getByText('Plugins/DTHCharacterStudioInteract')).toBeTruthy()
     expect(screen.getByText('DazToUnreal')).toBeTruthy()
     expect(screen.getByText('AnyTool')).toBeTruthy()
-    // Exactly one row is the app's own — the scanned builds must not claim it.
-    expect(screen.getAllByText('built in')).toHaveLength(1)
+    // The scanned builds must not claim the app's own rows.
+    expect(screen.getAllByText('built in')).toHaveLength(2)
   })
 
   it('installs the checked items with overwrite and reports back', async () => {
@@ -115,7 +122,7 @@ describe('UnrealUtilsPanel', () => {
     render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={onClose} onInstalled={onInstalled} />)
     await waitFor(() => expect(screen.getByText('DTH content')).toBeTruthy())
 
-    // Uncheck the any-engine tool — only DTH content + DazToUnreal install.
+    // Uncheck the any-engine tool — only DTH content, the bridge + DazToUnreal install.
     const anyTool = screen.getByText('AnyTool').closest('label')!
     fireEvent.click(anyTool.querySelector('input')!)
     fireEvent.click(screen.getByRole('button', { name: /Install$/ }))
@@ -132,7 +139,32 @@ describe('UnrealUtilsPanel', () => {
       uprojectPath: UPROJECT,
       overwrite: true,
     })
+    expect(installUnrealInteract).not.toHaveBeenCalled()
     expect(onInstalled).toHaveBeenCalledWith(true)
+  })
+
+  it('compiles the C++ contact plugin only when ticked', async () => {
+    const onClose = vi.fn()
+    render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={onClose} onInstalled={() => {}} />)
+    const row = (await screen.findByText('Plugins/DTHCharacterStudioInteract')).closest('label')!
+    expect(row.textContent).toContain('compiles C++')
+    fireEvent.click(row.querySelector('input')!)
+    fireEvent.click(screen.getByRole('button', { name: /Install$/ }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(installUnrealInteract.mock.calls[0][0].data).toEqual({ uprojectPath: UPROJECT })
+  })
+
+  it('pre-ticks an outdated contact plugin', async () => {
+    unrealProjectState.mockResolvedValueOnce({
+      engineAssociation: '5.7',
+      dthPresent: true,
+      installedPlugins: ['DTHCharacterStudioInteract'],
+      bridgeVersion: 0,
+    })
+    fetchUnrealInteractVersion.mockResolvedValueOnce(UNREAL_INTERACT_VERSION - 1)
+    render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={() => {}} onInstalled={() => {}} />)
+    const row = (await screen.findByText('Plugins/DTHCharacterStudioInteract')).closest('label')!
+    expect(row.querySelector('input')!.checked).toBe(true)
   })
 
   it('leaves an already-installed item unticked — and installs it when ticked', async () => {
@@ -176,9 +208,9 @@ describe('UnrealUtilsPanel', () => {
     await waitFor(() => expect(screen.getByText('DTH content')).toBeTruthy())
 
     expect(screen.getByText(/Engine version unknown/)).toBeTruthy()
-    // ALL builds listed (both DazToUnreal builds + AnyTool + the studio's two)…
+    // ALL builds listed (both DazToUnreal builds + AnyTool + the studio's three)…
     const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
-    expect(boxes).toHaveLength(5)
+    expect(boxes).toHaveLength(6)
     // …but only the engine-independent pair starts checked: DTH content and the
     // bridge carry no binaries, so an unknown engine cannot make them wrong.
     expect(boxes.filter((box) => box.checked)).toHaveLength(2)
@@ -217,8 +249,8 @@ describe('UnrealUtilsPanel', () => {
     expect(screen.getAllByText('KawaiiPhysics')).toHaveLength(1)
     expect(screen.queryByText(/built for another engine build/)).toBeNull()
     const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
-    expect(boxes).toHaveLength(3)
-    expect(boxes.every((box) => box.checked)).toBe(true)
+    expect(boxes).toHaveLength(4)
+    expect(boxes.map((box) => box.checked)).toEqual([true, true, false, true])
 
     fireEvent.click(screen.getByRole('button', { name: /Install$/ }))
     await waitFor(() => expect(installUnrealPlugin).toHaveBeenCalledTimes(1))
@@ -242,7 +274,7 @@ describe('UnrealUtilsPanel', () => {
     // went wrong.
     await waitFor(() => {
       const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
-      expect(boxes.map((box) => box.checked)).toEqual([false, false, true, true])
+      expect(boxes.map((box) => box.checked)).toEqual([false, false, false, true, true])
     })
   })
 

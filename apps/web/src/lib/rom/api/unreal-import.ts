@@ -34,6 +34,11 @@ import { normalizeRelFolder } from '../library'
 // Staleness is caught by reading the installed `.uplugin`'s version instead.
 import bridgeScript from '../unreal-runtime/dth_runner.py?raw'
 import bridgeInit from '../unreal-runtime/init_unreal.py?raw'
+import {
+  UNREAL_INTERACT_UPLUGIN,
+  interactPluginFiles,
+  unrealInteractDir,
+} from '../unreal-interact'
 
 // The Unreal leg of the round trip: hand a `.dth` to a watching editor.
 //
@@ -74,6 +79,34 @@ export async function installUnrealBridge({ data }: { data: unknown }): Promise<
   // Distinct paths, so nothing races; the mkdir above already made the folder.
   await Promise.all(files.map(([path, text]) => storage.writeTextFileAtomic(path, text)))
   return files.length
+}
+
+/**
+ * Compile the C++ contact plugin for the project's engine and install it.
+ * Takes minutes the first time for an engine build; later installs reuse the
+ * cached build. Returns how many files were installed.
+ */
+export async function installUnrealInteract({ data }: { data: unknown }): Promise<number> {
+  const { uprojectPath } = z.object({ uprojectPath: z.string().min(1) }).parse(data)
+  if (!isTauri()) throw new Error('Installing the contact plugin needs the desktop app.')
+  return z.number().parse(
+    await invoke('build_unreal_interact', {
+      request: { uprojectPath, files: interactPluginFiles() },
+    }),
+  )
+}
+
+/** Installed contact-plugin `Version`, or 0 when the plugin is absent. */
+export async function fetchUnrealInteractVersion({ data }: { data: unknown }): Promise<number> {
+  const { uprojectPath } = z.object({ uprojectPath: z.string().min(1) }).parse(data)
+  if (!isTauri()) return 0
+  const manifest = `${unrealInteractDir(uprojectPath)}/${UNREAL_INTERACT_UPLUGIN}`
+  try {
+    if (!(await exists(manifest))) return 0
+    return bridgeVersionFrom(await readTextFile(manifest))
+  } catch {
+    return 0
+  }
 }
 
 const importInput = charScopeInput.extend({

@@ -18,13 +18,20 @@ import { ImporterPipelineSection } from '#/components/unreal-importer-pipeline.t
 import unrealLogo from '#/assets/unreal-logo.svg'
 import {
   detectUnrealEngines,
+  fetchUnrealInteractVersion,
   installUnrealBridge,
   installUnrealDthContent,
+  installUnrealInteract,
   installUnrealPlugin,
   scanUnrealPlugins,
   unrealProjectState,
 } from '#/lib/rom/api.ts'
 import { UNREAL_BRIDGE_FOLDER, UNREAL_BRIDGE_NAME, bridgeOutdated } from '#/lib/rom/unreal-jobs.ts'
+import {
+  UNREAL_INTERACT_FOLDER,
+  UNREAL_INTERACT_NAME,
+  UNREAL_INTERACT_VERSION,
+} from '#/lib/rom/unreal-interact.ts'
 import {
   EMPTY_UNREAL_SCAN,
   allPluginBuilds,
@@ -46,6 +53,7 @@ function uprojectDisplayName(uprojectPath: string): string {
  *  both engine-independent (content, and a content-only Python plugin). */
 const DTH_CONTENT_KEY = 'dth-content'
 const DTH_BRIDGE_KEY = 'dth-bridge'
+const DTH_INTERACT_KEY = 'dth-interact'
 /** Pre-checked even when the project's engine is unknown, unlike a build. */
 const ENGINE_FREE_KEYS = [DTH_CONTENT_KEY, DTH_BRIDGE_KEY]
 
@@ -63,7 +71,7 @@ interface ChecklistItem {
    *  drawer offers what the project is missing, and a stale bridge is missing
    *  the fixes. */
   outdated?: boolean
-  /** Absent for the studio's own two entries (content and bridge). */
+  /** Absent for the studio's own entries (content, Runner, Interact). */
   plugin?: UnrealPluginSource
   /** Ships INSIDE the app rather than coming from the user's plugin folders —
    *  said out loud on the row, because every other line in this list is
@@ -73,6 +81,8 @@ interface ChecklistItem {
    *  project uses — Unreal will refuse to load it. Such an item is listed but
    *  never pre-checked (same rule as an unknown engine association). */
   buildMismatch?: boolean
+  /** A muted line on the row about what installing it involves. */
+  hint?: string
 }
 
 /** The checklist items for one plugin scan + engine verdict. `null` engine
@@ -86,6 +96,8 @@ function buildItems(
     installedPlugins: ReadonlyArray<string>
     /** The bridge version found in the project (0 = none/unreadable). */
     bridgeVersion?: number
+    /** Installed contact-plugin Version, or 0 when it is absent. */
+    interactVersion?: number
   },
   /** The engine this project actually uses, when the studio found it — its
    *  `buildId` both PICKS the build to offer per name (a matching one beats a
@@ -112,6 +124,17 @@ function buildItems(
       installed: installed.has(UNREAL_BRIDGE_NAME.toLowerCase()),
       outdated: bridgeOutdated(state?.bridgeVersion ?? 0),
       builtIn: true,
+    },
+    {
+      key: DTH_INTERACT_KEY,
+      label: 'DTH Character Studio Interact',
+      detail: UNREAL_INTERACT_FOLDER,
+      installed: installed.has(UNREAL_INTERACT_NAME.toLowerCase()),
+      outdated:
+        (state?.interactVersion ?? 0) > 0 &&
+        (state?.interactVersion ?? 0) !== UNREAL_INTERACT_VERSION,
+      builtIn: true,
+      hint: 'optional — compiles C++ for this engine, which can take a few minutes',
     },
     ...builds.map((plugin) => ({
       key: plugin.path,
@@ -140,6 +163,9 @@ function buildItems(
  */
 function preselected(item: ChecklistItem, engineVersion: string | null): boolean {
   if (item.buildMismatch) return false
+  // Compiling C++ takes minutes and needs a toolchain, so the first install
+  // is the user's choice. Only an outdated copy is offered.
+  if (item.key === DTH_INTERACT_KEY) return engineVersion !== null && item.outdated === true
   if (item.installed && !item.outdated) return false
   return engineVersion !== null || ENGINE_FREE_KEYS.includes(item.key)
 }
@@ -162,6 +188,7 @@ function installItem(item: ChecklistItem, uprojectPath: string): Promise<number>
     })
   }
   if (item.key === DTH_BRIDGE_KEY) return installUnrealBridge({ data: { uprojectPath } })
+  if (item.key === DTH_INTERACT_KEY) return installUnrealInteract({ data: { uprojectPath } })
   return installUnrealDthContent({ data: { uprojectPath, overwrite: true } })
 }
 
@@ -240,11 +267,12 @@ function InstallChecklist({
               {item.builtIn && (
                 <span
                   className="rounded bg-primary/15 px-1 py-0.5 text-xs font-medium text-primary"
-                  title="Ships with DTH Character Studio — it is what Send to Unreal hands its jobs to. Not from your plugin folders."
+                  title="Ships with DTH Character Studio. Not from your plugin folders."
                 >
                   built in
                 </span>
               )}
+              {item.hint && <span className="text-xs text-muted-foreground">{item.hint}</span>}
               {/* Why this row is (or isn't) pre-ticked, said on the row: an
                   installed item is left alone unless the copy in the project is
                   older than the one this app ships — which only the studio's
@@ -280,7 +308,7 @@ function InstallChecklist({
   )
 }
 
-/** Whether the checklist holds any SCANNED build — the studio's own two entries
+/** Whether the checklist holds any SCANNED build — the studio's own entries
  *  are always there and don't count as "plugins were found". */
 function hasPluginBuilds(items: ReadonlyArray<ChecklistItem>): boolean {
   return items.some((item) => item.plugin !== undefined)
@@ -341,16 +369,17 @@ export function UnrealUtilsPanel({
   const load = useCallback(async (): Promise<Array<ChecklistItem> | null> => {
     setLoadState('loading')
     try {
-      const [state, scan, engines] = await Promise.all([
+      const [state, scan, engines, interactVersion] = await Promise.all([
         unrealProjectState({ data: { uprojectPath } }),
         scanUnrealPlugins(),
         // The engine's own BuildId is what a plugin's binaries are judged
         // against; a failed detection just means no build check.
         detectUnrealEngines().catch(() => EMPTY_UNREAL_SCAN),
+        fetchUnrealInteractVersion({ data: { uprojectPath } }),
       ])
       const version = engineVersionFromAssociation(state.engineAssociation)
       const engine = engines.installs.find((e) => e.version === version) ?? null
-      const list = buildItems(scan, version, state, engine)
+      const list = buildItems(scan, version, { ...state, interactVersion }, engine)
       setAssociation(state.engineAssociation)
       setEngineVersion(version)
       setItems(list)
@@ -401,7 +430,8 @@ export function UnrealUtilsPanel({
   // because the alternative reading of a checklist with no ticks is "the drawer
   // failed to work out what I need" — and the Install button is off either way.
   const nothingMissing =
-    loadState === 'ready' && items.every((item) => item.installed && !item.outdated)
+    loadState === 'ready' &&
+    items.every((item) => (item.installed || item.key === DTH_INTERACT_KEY) && !item.outdated)
 
   return (
     <SidePanel
@@ -461,6 +491,13 @@ export function UnrealUtilsPanel({
                   Python, no binaries): it lets <em>Send to Unreal</em> hand this project a
                   character&apos;s Houdini export. Unreal loads plugins at startup, so restart the
                   editor once after installing it.
+                </p>
+                <p>
+                  <strong>DTH Character Studio Interact</strong> is the other built-in plugin. In
+                  Play and in a packaged game, it opens the Golden Palace morph from the distance
+                  between the figures and keeps the Dicktator shaft on that opening. It is C++, so
+                  the studio compiles it for this project&apos;s engine. That needs Windows and the
+                  Visual Studio C++ build tools, and the project must be closed in Unreal.
                 </p>
                 <p>
                   Plugins come from your configured folders (Settings → General →{' '}

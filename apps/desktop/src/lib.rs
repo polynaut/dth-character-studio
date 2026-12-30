@@ -29,6 +29,7 @@ mod shellopen;
 #[cfg(test)]
 mod testutil;
 mod uninstall;
+mod unreal_build;
 mod unreal_install;
 mod windows;
 
@@ -197,6 +198,7 @@ pub fn run() {
             unreal_install::scan_unreal_plugins,
             unreal_install::unreal_project_state,
             unreal_install::install_unreal_plugin,
+            unreal_build::build_unreal_interact,
             drives::unc_for_path,
             drives::ensure_network_drives,
             elevation::elevated_session,

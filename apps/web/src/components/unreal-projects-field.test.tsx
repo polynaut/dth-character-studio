@@ -29,6 +29,8 @@ vi.mock('#/lib/rom/api.ts', () => ({
   installUnrealDthContent: async () => 0,
   installUnrealPlugin: async () => 0,
   installUnrealBridge: (args: { data: { uprojectPath: string } }) => installUnrealBridge(args),
+  installUnrealInteract: async () => 3,
+  fetchUnrealInteractVersion: async () => 0,
   openScene: async () => {},
   revealPath: async () => {},
 }))

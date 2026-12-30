@@ -77,4 +77,54 @@ For your own poses and animations DazToHue ships **modular Control Rig**
 modules, body and face among them. The Quick Start's *Adding a
 control rig* section sets one up.
 
+## Contact between two figures
+
+A Genesis 9 woman with Golden Palace and a Genesis 9 man with Dicktator can
+share a level and play a paired animation. The body motion comes from that
+animation. The opening of the Golden Palace morphs is a separate step.
+
+Daz couple animations keep the body preset and the genital preset apart. A
+DazToHue retarget brings the body animation onto the Unreal skeleton. The
+studio does not retarget those files, and it does not ship them.
+
+**DTH Character Studio Interact** is the studio's contact plugin. It is
+written in C++, so it runs in Play, in Simulate and in a packaged game. Close
+the project in Unreal and tick the plugin in the project's
+[Utils drawer](./03-first-project.md#linking-unreal-projects). The studio
+compiles it for the project's engine, which takes a minute or more. This needs
+Windows, an engine from the Epic launcher and the Visual Studio C++ build tools.
+
+In play, the plugin pairs a mesh that has `gp9_vagina` and `genVaginaOpen` with
+the nearest mesh that has `dk9_glans_tip`. It sets `genVaginaOpen` as the tip
+approaches the opening. A thinner shaft opens it less. `genVaginaStretch` stays
+as the figure already has it.
+
+The plugin also bends the Dicktator shaft in a smooth curve into the opening
+and along the vaginal path. The base of the shaft stays with the body, so the
+hips no longer need a perfect match. The male figure can use **Use Animation
+Asset** or an anim blueprint of its own.
+
+When both kinds of figure are in the open level, the editor creates one anim
+blueprint per male mesh in `/Game/DTHCharacterStudioInteract`. It runs the
+figure's own DazToHue post-process first and the **DTH Shaft Guide** node after
+it, and it stores the shaft diameter measured on that mesh. The DazToHue assets
+and the `DG_DTH_DQS` deformer stay as they are. If a figure is only spawned in
+play, place it in a level once so this asset exists before you package.
+
+<details>
+<summary><strong>Settings and manual setup</strong></summary>
+
+Distances, speeds and the automatic setup are under **Project Settings →
+Plugins → DTH Character Studio Interact**.
+
+Each figure gets a **DTH Interact** component when play starts. Add one
+yourself to fix a partner, switch guidance off or override the diameter. In
+play it shows depth, offset and weights.
+
+To use your own graph, turn off **Auto Prepare**, put the **DTH Shaft Guide**
+node last in that graph and enter the diameter under **Shaft Diameter
+Override**.
+
+</details>
+
 [← The docs index](./README.md)

@@ -73,12 +73,15 @@ ContentImportSettings=(PipelineStacks=(("Assets", (Pipelines=("/I/A.A")))))
   await expect(dialog).toBeVisible()
   // The engine is read from the .uproject; the project holds NONE of the three,
   // so every offered item is pre-checked, and only the 5.7 build of the bridge
-  // plugin is offered (one row, not two). Three rows: DTH content, the studio's
-  // own DTHCharacterStudioRunner, that one build.
+  // plugin is offered (one row, not two). Four rows: DTH content, the studio's
+  // own DTHCharacterStudioRunner and DTHCharacterStudioInteract, that one build.
   await expect(dialog.getByText('Unreal Engine 5.7')).toBeVisible()
   const boxes = dialog.getByRole('checkbox')
-  await expect(boxes).toHaveCount(3)
-  for (const box of await boxes.all()) await expect(box).toBeChecked()
+  await expect(boxes).toHaveCount(4)
+  for (const i of [0, 1, 3]) await expect(boxes.nth(i)).toBeChecked()
+  // The C++ plugin compiles on install, so it is opt-in.
+  await expect(boxes.nth(2)).not.toBeChecked()
+  await boxes.nth(2).check()
 
   // The importer pipeline is a project setting with its own check and button;
   // once written, the check reads it back and the button goes away.
@@ -95,6 +98,7 @@ ContentImportSettings=(PipelineStacks=(("Assets", (Pipelines=("/I/A.A")))))
   // The bridge is written by the FS layer, not by a native install command —
   // the one item whose whole install path runs above the mocked boundary.
   await expect(page.getByText(/DTH Character Studio Runner \(3 files\)/)).toBeVisible()
+  await expect(page.getByText(/DTH Character Studio Interact \(12 files\)/)).toBeVisible()
   await expect(dialog).toHaveCount(0)
 })
 

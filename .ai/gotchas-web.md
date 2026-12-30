@@ -912,3 +912,73 @@ choice, never remove it.
   also what CI uploads as evidence, so `playwright.design-system.config.ts`
   writes to `test-results-design-system/`. Sharing the directory wipes smoke
   traces whenever the check runs after it.
+
+## The posed Golden Palace vagina axis is local +Z (measured 2026-12-29)
+
+The contact plugin first treated `gp9_vagina` local +Y as forward, from a bind-pose
+read, and used the opposite as inward. On the live 012 pose in UE 5.8, local +Z
+pointed toward the pelvis (dot 0.9995 to 0.9996) and the Dicktator shaft followed
+that axis. The tip stayed 10 to 16 cm from the vagina bone while `dk9_shaft_07`
+came within 0.9 cm, because the shaft had already passed the opening. A contact
+read on local -Y therefore saw a lateral miss and left `genVaginaOpen` at 0.
+Editor-world bone reads during Simulate are not the live pose: one such read
+showed a 33 cm gap while the Simulate pose matched the source at 8.1 cm. Read
+contact from the game world while the clips are playing.
+
+## Guide a shaft after the post-process, on the same frame (measured 2026-12-30)
+
+`SkeletalMeshComponent` has no bone-write API, and `GetComponentSpaceTransforms`
+is const. A `ControlRigComponent` driving the visible mesh replaced its
+`AnimSingleNodeInstance`, so the user saw no clip on the figure. A native
+`UAnimInstance` cannot be a post-process either: the engine feeds the input
+pose only to `DefaultLinkedInstanceInputNode`, which is private and filled
+from a compiled anim blueprint. Hence the generated wrapper blueprint.
+
+- The override is transient, so it is applied in every play session.
+  `InitializeAnimScriptInstance` respawns a single-node instance; restore
+  clip, rate and position.
+- `UAnimGraphNode_LinkedAnimGraph` only creates its input pin when the
+  protected `FunctionReference` is set. Set it through reflection.
+- Solving outside the animation graph lags a frame: with rotations computed in
+  a Python tick, tip lateral was max 1.66 cm at rate 1. Inside the graph, with
+  the opening passed one frame late, max 0.26 cm. With the male mesh ticking
+  after the female one (`AddTickPrerequisiteComponent`) and the node reading
+  the opening in `PreUpdate`, it measured 0.000 cm over a 3 s run.
+- At one held frame the wrapper produced the same 74 nonzero curves and body
+  bone positions as the DazToHue blueprint alone.
+
+## The Dicktator bone chain is not a straight line (measured 2026-12-30)
+
+The anim node rotates only the `dk9_shaft_*` joints, on purpose. An
+earlier solver took every bone from `dk9_penis_root` to `dk9_glans_tip`:
+
+- The bones between `dk9_shaft_10` and `dk9_glans_tip` zigzag in the reference
+  pose (11.1 cm along the chain, 7.9 cm straight). Treated as a chain, the
+  glans twisted by up to 126 degrees.
+- `dk9_scrotum` hangs off `dk9_penis_root`. Rotating that root dragged the
+  scrotum up to 3.6 cm.
+- A polyline with a corner at the opening, fitted with FABRIK to the clip's
+  depth, bent single joints by up to 82 degrees while the tip sat within
+  0.3 cm of the axis. A small tip error says nothing about the shape; measure
+  the bend per joint. The Bezier solver measured at most 15 degrees on the
+  same clip.
+
+A DazToHue retarget with the Direct method delivered `dk9_root` rotated 179
+degrees, with its children compensated. Positions were right and the skin
+weighted to `dk9_root` was pulled about 16 cm inward. To rewrite such keys,
+read them with `AnimPoseExtensions` (evaluation type SOURCE, retargeting off);
+`get_bone_pose_for_frame` returned retargeted values.
+
+## Unreal Python does not ship (checked 2026-12-30)
+
+`PythonScriptPlugin` is an `UncookedOnly` module in UE 5.8, so logic a
+packaged game needs has to be C++ or Blueprint. `RunUAT BuildPlugin` for the
+contact plugin took about a minute and produced 200 MB, 120 MB of it `.pdb`.
+
+## Shaft diameter is readable from the skinned mesh (measured 2026-12-29)
+
+On the live Matt mesh, vertices whose largest skin weight is a `dk9_shaft_*`
+bone had a median diameter of 6.133 cm (6.135 cm from the reference pose in
+C++). The median largest-weight on those vertices was 0.262, so a 0.5 weight
+cutoff dropped the shaft. `dk9PenisScale` at 0 and at 1 left `dk9_shaft_07`
+scale at 1. The measurement does not include morph targets.

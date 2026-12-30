@@ -1236,6 +1236,11 @@ export function installTauriMock(seed: TauriMockSeed): void {
         extraDirs.add(`${up.slice(0, up.lastIndexOf('/'))}/Content/DazToHue`)
         return 7
       }
+      case 'build_unreal_interact': {
+        const up = norm(args.request.uprojectPath)
+        extraDirs.add(`${up.slice(0, up.lastIndexOf('/'))}/Plugins/DTHCharacterStudioInteract`)
+        return Object.keys(args.request.files).length
+      }
       case 'install_unreal_plugin': {
         const src = norm(args.request.pluginPath)
         const plugin = (seed.unrealPlugins ?? []).find((p) => norm(p.path) === src)

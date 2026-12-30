@@ -243,6 +243,14 @@ fn merge_engine_installs(
     out
 }
 
+/// Install folder and `BuildId` of one engine version.
+pub(crate) fn engine_for_version(version: &str) -> Option<(PathBuf, String)> {
+    all_engine_installs()
+        .into_iter()
+        .find(|e| e.version == version)
+        .map(|e| (PathBuf::from(e.path), e.build_id))
+}
+
 /// Registry + launcher manifest, deduped by VERSION — see
 /// {@link merge_engine_installs} — with each engine's own `BuildId` filled in.
 fn all_engine_installs() -> Vec<UnrealEngineInstall> {
@@ -743,7 +751,7 @@ fn engine_version_from_uplugin_json(raw: &str) -> Option<String> {
 }
 
 /// The `.uproject` file checks shared by every command that takes one.
-fn uproject_dir(uproject_path: &str) -> Result<PathBuf, String> {
+pub(crate) fn uproject_dir(uproject_path: &str) -> Result<PathBuf, String> {
     let uproject = Path::new(uproject_path);
     let is_uproject =
         uproject.extension().map(|e| e.eq_ignore_ascii_case("uproject")).unwrap_or(false);
@@ -887,7 +895,7 @@ fn install_plugin_from_zip(
 /// An archive entry name as a relative path that cannot escape its destination.
 /// Rejects absolute paths, drive letters and any `..` component outright rather
 /// than normalizing them away — a refusal is auditable, a rewrite is not.
-fn safe_relative(rel: &str) -> Option<PathBuf> {
+pub(crate) fn safe_relative(rel: &str) -> Option<PathBuf> {
     let rel = rel.trim_start_matches('/');
     if rel.is_empty() || rel.contains(':') {
         return None;

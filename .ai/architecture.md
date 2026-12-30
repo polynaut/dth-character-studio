@@ -141,6 +141,27 @@ a plain browser with native features as no-ops):
   records: it opens a character scene, sets the morph, height and mapped reset dials
   (`apply-shape.ts`), adjusts the rigging and leaves the scene open, unsaved. Both
   scripts include `shape-common.dsa` when they are written.
+- **Unreal contact plugin.** The Utils drawer also installs
+  `DTHCharacterStudioInteract`, a C++ plugin separate from the Runner. Its
+  sources live in `lib/rom/unreal-interact-plugin/Source` and are bundled raw
+  by `lib/rom/unreal-interact.ts` (versioned by `UNREAL_INTERACT_VERSION`).
+  `build_unreal_interact` (`unreal_build.rs`) compiles them for the project's
+  engine with `RunUAT BuildPlugin`, caches the newest build in `%TEMP%/dthue`
+  and replaces the installed folder as a whole. The row is opt-in.
+  - `DTHInteract` (Runtime): `UDTHInteractSubsystem` attaches a
+    `UDTHInteractComponent` to each figure in game worlds and pairs them. The
+    component drives `genVaginaOpen` from the distance between `gp9_vagina`
+    and `dk9_glans_tip`, scaled by shaft diameter. `FAnimNode_DTHShaftGuide`
+    bends `dk9_shaft_01..10` plus one rigid segment to the tip along a Bezier
+    curve into the opening. The math is engine-free in `DTHInteractCore.h`,
+    tested by the `DTHInteract.*` automation tests.
+  - `DTHInteractEditor` (UncookedOnly): the graph node, and one generated
+    post-process anim blueprint per male mesh in
+    `/Game/DTHCharacterStudioInteract` (input pose, the mesh's own post-process
+    as a linked graph, then the guide node). Its class defaults hold the
+    measured diameter. The runtime finds it by a path derived from the mesh
+    and sets it as post-process override; a `ModifyCook` hook adds the folder
+    to cooks.
 - `lib/rom/export-run/` — **the DTH Export run, driven from one place.**
   `controller.ts`: one run controller per character per window
   (`exportRunController(projectId, characterId)`) owns the whole lifecycle that
@@ -260,7 +281,7 @@ Renaming a project
 (`storage.renameManifestFile`) and calls `sync_renamed_project_window` to
 live-re-title + re-pin every open window on the old file (no close/reopen).
 
-**FFI surface: 63 commands** (count re-verified 2026-12-06 by counting the
+**FFI surface: 64 commands** (count re-verified 2026-12-30 by counting the
 `generate_handler!` entries — it has drifted twice before; count it, don't
 trust it) registered in
 `generate_handler!` — installs
@@ -269,7 +290,8 @@ plus `install_unreal_plugin` and `install_dth_plugins_elevated` — the same plu
 copy, run by an elevated helper process; see elevate.rs), the Unreal side (`unreal_engine_installs` — HKLM
 Epic-launcher registry, `scan_unreal_plugins` — the configured plugin-source
 folders, `unreal_project_state` — a `.uproject`'s engine association + what it
-already carries; see unreal_install.rs),
+already carries; see unreal_install.rs; `build_unreal_interact` in
+unreal_build.rs),
 scans (`list_daz_assets`, `scan_duf_files`, `pose_asset_frames`,
 `scene_wearables`, `find_dim_owners` — which installed product a DIM install
 manifest claims a PATH for, the Utils drawer's missing-texture product lookup;
