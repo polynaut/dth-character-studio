@@ -124,8 +124,7 @@ guidance off. When a mesh is renamed, moved or deleted, its old asset stays
 behind. The plugin leaves it out of cooks, names it in the Output Log and
 shows a notice when the editor starts. **Tools → Clean Up Shaft Guides…** in
 Unreal lists these assets in Unreal's own delete dialog. Nothing is deleted
-until you confirm there. This clean-up has been tested without a window only;
-the dialog itself has not been run yet.
+until you confirm there.
 
 <details>
 <summary><strong>Settings and manual setup</strong></summary>
