@@ -88,11 +88,14 @@ DazToHue retarget brings the body animation onto the Unreal skeleton. The
 studio does not retarget those files, and it does not ship them.
 
 **DTH Character Studio Interact** is the studio's contact plugin. It is
-written in C++, so it runs in Play, in Simulate and in a packaged game. Close
-the project in Unreal and tick the plugin in the project's
+written in C++ so that it can also run in a packaged game. So far it has only
+been tested in the editor (Simulate, Unreal Engine 5.8), not in a packaged
+game. Close Unreal and tick the plugin in the project's
 [Utils drawer](./03-first-project.md#linking-unreal-projects). The studio
 compiles it for the project's engine, which takes a minute or more. This needs
 Windows, an engine from the Epic launcher and the Visual Studio C++ build tools.
+After the project moves to another engine version, the drawer offers the plugin
+again, because it has to be compiled for that engine.
 
 In play, the plugin pairs a mesh that has `gp9_vagina` and `genVaginaOpen` with
 the nearest mesh that has `dk9_glans_tip`. It sets `genVaginaOpen` as the tip
@@ -101,15 +104,23 @@ as the figure already has it.
 
 The plugin also bends the Dicktator shaft in a smooth curve into the opening
 and along the vaginal path. The base of the shaft stays with the body, so the
-hips no longer need a perfect match. The male figure can use **Use Animation
-Asset** or an anim blueprint of its own.
+hips no longer need a perfect match. This was tested with the male figure on
+**Use Animation Asset**. A figure that runs an anim blueprint of its own is
+meant to work the same way and has not been tested.
 
 When both kinds of figure are in the open level, the editor creates one anim
-blueprint per male mesh in `/Game/DTHCharacterStudioInteract`. It runs the
-figure's own DazToHue post-process first and the **DTH Shaft Guide** node after
-it, and it stores the shaft diameter measured on that mesh. The DazToHue assets
-and the `DG_DTH_DQS` deformer stay as they are. If a figure is only spawned in
-play, place it in a level once so this asset exists before you package.
+blueprint per male mesh in `/Game/DTHCharacterStudioInteract` and shows a
+notice. It runs the figure's own DazToHue post-process first and the **DTH
+Shaft Guide** node after it, and it stores the shaft diameter measured on that
+mesh. The DazToHue assets and the `DG_DTH_DQS` deformer stay as they are. If a
+figure is only spawned in play, place it in a level once so this asset exists
+before you package.
+
+The editor saves these assets without asking and does not add them to source
+control. Add them yourself: on a machine without them the game runs with
+guidance off. When a mesh is renamed, moved or deleted, its old asset stays
+behind. The plugin leaves it out of cooks and names it in the Output Log;
+delete it by hand.
 
 <details>
 <summary><strong>Settings and manual setup</strong></summary>
@@ -121,9 +132,10 @@ Each figure gets a **DTH Interact** component when play starts. Add one
 yourself to fix a partner, switch guidance off or override the diameter. In
 play it shows depth, offset and weights.
 
-To use your own graph, turn off **Auto Prepare**, put the **DTH Shaft Guide**
-node last in that graph and enter the diameter under **Shaft Diameter
-Override**.
+To use your own graph, put the **DTH Shaft Guide** node last in that graph and
+enter the diameter under **Shaft Diameter Override**. The plugin then keeps the
+generated blueprint off for that figure. Turn off **Auto Prepare** if you do
+not want it created at all. This setup has not been tested yet.
 
 </details>
 

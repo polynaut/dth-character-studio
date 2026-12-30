@@ -17,6 +17,8 @@
 #include "Engine/MemberReference.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Framework/Notifications/NotificationManager.h"
 #include "GameDelegates.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
@@ -27,6 +29,7 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "UObject/UObjectIterator.h"
+#include "Widgets/Notifications/SNotificationList.h"
 
 #define LOCTEXT_NAMESPACE "DTHInteractEditor"
 
@@ -121,15 +124,51 @@ namespace
 		return Connect(Graph, Last, Guide) && Connect(Graph, Guide, Root);
 	}
 
-	void SaveGuide(UPackage* Package, UObject* Asset)
+	// The guides are written without being asked for, so the editor says so
+	// where it is seen. Nothing is shown without a window (commandlets, tests).
+	void Notify(const FText& Text)
+	{
+		if (IsRunningCommandlet() || !FSlateApplication::IsInitialized()) return;
+		FNotificationInfo Info(Text);
+		Info.ExpireDuration = 8.f;
+		FSlateNotificationManager::Get().AddNotification(Info);
+	}
+
+	bool SaveGuide(UPackage* Package, UObject* Asset)
 	{
 		const FString File = FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension());
 		FSavePackageArgs Args;
 		Args.TopLevelFlags = RF_Public | RF_Standalone;
 		Args.SaveFlags = SAVE_NoError;
-		if (!UPackage::SavePackage(Package, Asset, *File, Args))
+		if (UPackage::SavePackage(Package, Asset, *File, Args)) return true;
+		UE_LOG(LogDTHInteractEditor, Warning, TEXT("Could not save %s. Save it by hand before packaging."), *File);
+		Notify(FText::Format(LOCTEXT("GuideNotSaved", "DTH Character Studio Interact could not save {0}. Check it out or save it by hand before packaging."), FText::FromString(Package->GetName())));
+		return false;
+	}
+
+	// The guides in the folder, and of those the ones no skeletal mesh of the
+	// project maps to any more: its mesh was renamed, moved or deleted. A
+	// guide is found from its mesh, never the other way round, so every mesh
+	// the asset registry knows is asked for the name its guide would have.
+	// Reads the registry only and loads nothing.
+	void FindGuides(IAssetRegistry& Registry, TArray<FName>& OutLive, TArray<FName>& OutOrphaned)
+	{
+		TArray<FAssetData> Guides;
+		Registry.GetAssetsByPath(FName(DTHInteract::GuideFolder), Guides, true);
+		TArray<FAssetData> Meshes;
+		Registry.GetAssetsByClass(USkeletalMesh::StaticClass()->GetClassPathName(), Meshes, true);
+		TSet<FName> Wanted;
+		for (const FAssetData& Mesh : Meshes)
 		{
-			UE_LOG(LogDTHInteractEditor, Warning, TEXT("Could not save %s. Save it by hand before packaging."), *File);
+			Wanted.Add(FName(*DTHInteract::GuidePackageName(Mesh.AssetName.ToString(), Mesh.GetObjectPathString())));
+		}
+		for (const FAssetData& Guide : Guides)
+		{
+			if (!Guide.AssetName.ToString().StartsWith(TEXT("ABP_DTH_Guide_"))) continue;
+			// No mesh at all means the registry could not be read, not that
+			// every guide lost its mesh. Leaving a guide out of a cook by
+			// mistake turns guidance off in the game, so the doubt keeps it.
+			(Meshes.IsEmpty() || Wanted.Contains(Guide.PackageName) ? OutLive : OutOrphaned).AddUnique(Guide.PackageName);
 		}
 	}
 }
@@ -204,6 +243,7 @@ UClass* UDTHInteractEditorLibrary::PrepareShaftGuide(USkeletalMesh* Mesh, bool b
 	if (GEditor && GEditor->PlayWorld) return nullptr;
 
 	UPackage* Package = Blueprint ? Blueprint->GetOutermost() : CreatePackage(*PackageName);
+	const bool bCreated = !Blueprint;
 	if (!Blueprint)
 	{
 		Blueprint = Cast<UAnimBlueprint>(FKismetEditorUtilities::CreateBlueprint(UDTHShaftGuideAnimInstance::StaticClass(), Package, FName(*AssetName), BPTYPE_Normal, UAnimBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass()));
@@ -234,7 +274,10 @@ UClass* UDTHInteractEditorLibrary::PrepareShaftGuide(USkeletalMesh* Mesh, bool b
 	Defaults->InnerPostProcess = Inner;
 	Defaults->BuildVersion = GuideBuildVersion;
 	Package->MarkPackageDirty();
-	SaveGuide(Package, Blueprint);
+	if (SaveGuide(Package, Blueprint) && bCreated)
+	{
+		Notify(FText::Format(LOCTEXT("GuideCreated", "DTH Character Studio Interact created {0} for {1}. Add it to source control with the project."), FText::FromString(PackageName), FText::FromString(Mesh->GetName())));
+	}
 	UE_LOG(LogDTHInteractEditor, Log, TEXT("Prepared %s, shaft diameter %.3f cm."), *PackageName, Defaults->ShaftDiameter);
 	return Blueprint->GeneratedClass;
 }
@@ -248,12 +291,18 @@ public:
 		CookHandle = FGameDelegates::Get().GetModifyCookDelegate().AddLambda([](TConstArrayView<const ITargetPlatform*>, TArray<FName>& Packages, TArray<FName>&)
 		{
 			IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+			// The meshes decide which guides are still wanted, so the whole
+			// registry has to be there, not only the guide folder.
+			Registry.WaitForCompletion();
 			Registry.ScanPathsSynchronous({FString(DTHInteract::GuideFolder)});
-			TArray<FAssetData> Assets;
-			Registry.GetAssetsByPath(FName(DTHInteract::GuideFolder), Assets, true);
-			for (const FAssetData& Asset : Assets)
+			TArray<FName> Live, Orphaned;
+			FindGuides(Registry, Live, Orphaned);
+			for (const FName& Guide : Live) Packages.AddUnique(Guide);
+			// A guide without a mesh would drag its skeleton and the old
+			// post-process blueprint into the cook for nothing.
+			for (const FName& Guide : Orphaned)
 			{
-				if (Asset.AssetName.ToString().StartsWith(TEXT("ABP_DTH_Guide_"))) Packages.AddUnique(Asset.PackageName);
+				UE_LOG(LogDTHInteractEditor, Warning, TEXT("%s is left out of the cook: no skeletal mesh in the project maps to it any more. Delete it."), *Guide.ToString());
 			}
 		});
 		if (IsRunningCommandlet()) return;
@@ -277,7 +326,9 @@ private:
 
 	void Prepare()
 	{
-		if (!GEditor || GEditor->PlayWorld || !GetDefault<UDTHInteractSettings>()->bAutoPrepare) return;
+		if (!GEditor || GEditor->PlayWorld) return;
+		ReportOrphans();
+		if (!GetDefault<UDTHInteractSettings>()->bAutoPrepare) return;
 		UWorld* World = GEditor->GetEditorWorldContext().World();
 		if (!World) return;
 
@@ -302,6 +353,23 @@ private:
 		}
 	}
 
+	// Once a session, as soon as the asset registry has read the project:
+	// name the guides whose mesh is gone. They are never deleted from here.
+	void ReportOrphans()
+	{
+		if (bOrphansReported) return;
+		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+		if (Registry.IsLoadingAssets()) return;
+		bOrphansReported = true;
+		TArray<FName> Live, Orphaned;
+		FindGuides(Registry, Live, Orphaned);
+		for (const FName& Guide : Orphaned)
+		{
+			UE_LOG(LogDTHInteractEditor, Warning, TEXT("%s belongs to no skeletal mesh in the project any more. It is left out of cooks and can be deleted."), *Guide.ToString());
+		}
+	}
+
+	bool bOrphansReported = false;
 	FDelegateHandle CookHandle;
 	FDelegateHandle PieHandle;
 	FTSTicker::FDelegateHandle TickHandle;

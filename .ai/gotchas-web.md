@@ -963,12 +963,6 @@ earlier solver took every bone from `dk9_penis_root` to `dk9_glans_tip`:
   the bend per joint. The Bezier solver measured at most 15 degrees on the
   same clip.
 
-A DazToHue retarget with the Direct method delivered `dk9_root` rotated 179
-degrees, with its children compensated. Positions were right and the skin
-weighted to `dk9_root` was pulled about 16 cm inward. To rewrite such keys,
-read them with `AnimPoseExtensions` (evaluation type SOURCE, retargeting off);
-`get_bone_pose_for_frame` returned retargeted values.
-
 ## Unreal Python does not ship (checked 2026-12-30)
 
 `PythonScriptPlugin` is an `UncookedOnly` module in UE 5.8, so logic a
@@ -982,3 +976,33 @@ bone had a median diameter of 6.133 cm (6.135 cm from the reference pose in
 C++). The median largest-weight on those vertices was 0.262, so a 0.5 weight
 cutoff dropped the shaft. `dk9PenisScale` at 0 and at 1 left `dk9_shaft_07`
 scale at 1. The measurement does not include morph targets.
+
+## `RunUAT BuildPlugin` rewrites the `.uplugin` (measured 2026-12-30, UE 5.7)
+
+The manifest that goes into the compile is not the one that comes out. The
+packaged copy had `"Installed": true` and `"EngineVersion": "5.7.0"` added and
+`EnabledByDefault` dropped; `Version` and `Modules` were kept. So a test on the
+source manifest says nothing about those fields in a project, and the installed
+copy carries an engine label the drawer must not read as proof (the BuildId is
+the proof, see `gotchas-releases.md`). The same build: 63 to 88 s, 48 files,
+69 MB after the `.pdb` files are removed, 68 MB of it `Intermediate`. An engine
+folder with a space in its path (`D:\Unreal Library\UE_5.7`) compiled fine.
+
+## Tick order between two figures (read in the UE 5.8 source, not run)
+
+- `USceneComponent::AttachToComponent` makes the child tick after its parent
+  (`SceneComponent.cpp`, `PrimaryComponentTick.AddPrerequisite(Parent, …)`). A
+  skeletal mesh actor's root is its mesh, so one figure attached to the other
+  already has an order.
+- Adding the opposite prerequisite is a cycle. `TickTaskManager.cpp` then
+  drops one of the two and logs *"could not use … because it would form a
+  cycle"*, every time the tick is queued. Hence `OrderAfterPartner`: the shaft
+  only waits for the opening when the opening does not already wait for it.
+- Anim instances of one mesh update linked first, then the main one, then the
+  post-process (`TickAnimInstances`). Re-creating the post-process instance
+  from a node's `PreUpdate` therefore runs inside that update; the guide is
+  only attached from the subsystem tick.
+- `Editor` modules load whenever `GIsEditor`, the cook commandlet included.
+  `UncookedOnly` loads wherever cooked data is not required, an uncooked
+  `-game` run included (`ModuleDescriptor.cpp`). Cooking is not what tells
+  them apart.

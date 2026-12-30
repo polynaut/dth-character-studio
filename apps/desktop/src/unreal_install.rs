@@ -106,6 +106,16 @@ pub struct UnrealProjectState {
     /// it was installed. This is what the project card's staleness warning and
     /// the pre-send check both read.
     pub bridge_version: u32,
+    /// The `Version` of the installed DTH Character Studio Interact, or 0 —
+    /// read like `bridge_version`, and here for the same reason this whole
+    /// probe is Rust-side.
+    pub interact_version: u32,
+    /// The `BuildId` the installed Interact binaries were compiled against, or
+    /// `''` when there are none to read. Interact is the one plugin the studio
+    /// COMPILES, so a project that moved to another engine build holds a copy
+    /// whose `Version` is current and whose binaries Unreal refuses to load —
+    /// only this value shows it.
+    pub interact_build_id: String,
 }
 
 /// Every Unreal Engine the Epic launcher has registered, in registry order
@@ -140,7 +150,7 @@ fn build_id_from_modules_json(raw: &str) -> Option<String> {
     if id.is_empty() { None } else { Some(id.to_string()) }
 }
 
-fn engine_build_id(engine_dir: &Path) -> String {
+pub(crate) fn engine_build_id(engine_dir: &Path) -> String {
     read_build_id(&engine_dir.join("Engine/Binaries/Win64/UnrealEditor.modules"))
 }
 
@@ -243,12 +253,34 @@ fn merge_engine_installs(
     out
 }
 
-/// Install folder and `BuildId` of one engine version.
-pub(crate) fn engine_for_version(version: &str) -> Option<(PathBuf, String)> {
+/// Install folder and `BuildId` of the engine a `.uproject`'s
+/// `EngineAssociation` names. `None` for an association that names no release
+/// (a source build's GUID) and for a release that is not installed.
+pub(crate) fn engine_for_association(association: &str) -> Option<(PathBuf, String)> {
+    let version = engine_version_from_association(association)?;
     all_engine_installs()
         .into_iter()
         .find(|e| e.version == version)
         .map(|e| (PathBuf::from(e.path), e.build_id))
+}
+
+/// `major.minor` out of an `EngineAssociation`, or `None` when it names no
+/// release. The same rule as `engineVersionFromAssociation` in
+/// `lib/unreal-install.ts`, on purpose: `5.7.1` reads as `5.7` on both sides,
+/// so the drawer never shows an engine the install then cannot find.
+pub(crate) fn engine_version_from_association(association: &str) -> Option<String> {
+    let parts: Vec<&str> = association.trim().split('.').collect();
+    let all_digits =
+        parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    if !(2..=3).contains(&parts.len()) || !all_digits {
+        return None;
+    }
+    // Leading zeros go, like `Number()` on the TS side; all-zero stays `0`.
+    let plain = |p: &str| {
+        let trimmed = p.trim_start_matches('0');
+        if trimmed.is_empty() { "0".to_string() } else { trimmed.to_string() }
+    };
+    Some(format!("{}.{}", plain(parts[0]), plain(parts[1])))
 }
 
 /// Registry + launcher manifest, deduped by VERSION — see
@@ -788,8 +820,16 @@ pub fn unreal_project_state(uproject_path: String) -> Result<UnrealProjectState,
         })
         .unwrap_or_default();
     installed_plugins.sort();
-    let bridge_version = bridge_version_at(&dir);
-    Ok(UnrealProjectState { engine_association, dth_present, installed_plugins, bridge_version })
+    let bridge_version = plugin_version_at(&dir, "DTHCharacterStudioRunner");
+    let interact = dir.join("Plugins").join(crate::unreal_build::PLUGIN);
+    Ok(UnrealProjectState {
+        engine_association,
+        dth_present,
+        installed_plugins,
+        bridge_version,
+        interact_version: plugin_version_at(&dir, crate::unreal_build::PLUGIN),
+        interact_build_id: read_build_id(&interact.join("Binaries/Win64/UnrealEditor.modules")),
+    })
 }
 
 #[derive(Deserialize)]
@@ -983,6 +1023,19 @@ mod tests {
         match install_plugin_from_zip(Path::new(&zip), Path::new(&project), true) {
             Ok(n) => println!("installed {n} files"),
             Err(e) => println!("FAILED: {e}"),
+        }
+    }
+
+    #[test]
+    fn an_engine_association_reads_as_the_release_it_names() {
+        // The same table as `engineVersionFromAssociation` on the TS side.
+        for (association, version) in
+            [("5.7", Some("5.7")), ("5.7.1", Some("5.7")), (" 5.10 ", Some("5.10")), ("05.07", Some("5.7"))]
+        {
+            assert_eq!(engine_version_from_association(association).as_deref(), version, "{association}");
+        }
+        for not_a_release in ["", "5", "5.7.1.2", "5.x", "{B1F0A1C2-0000-0000-0000-000000000000}"] {
+            assert_eq!(engine_version_from_association(not_a_release), None, "{not_a_release}");
         }
     }
 
@@ -1473,6 +1526,17 @@ mod tests {
         let bridge = project.join("Plugins").join("DTHCharacterStudioRunner");
         fs::create_dir_all(&bridge).unwrap();
         fs::write(bridge.join("DTHCharacterStudioRunner.uplugin"), r#"{ "Version": 3 }"#).unwrap();
+        // The compiled plugin is read the same way, plus what its binaries
+        // were built against — the one thing its `Version` cannot say.
+        let interact = project.join("Plugins").join("DTHCharacterStudioInteract");
+        fs::create_dir_all(interact.join("Binaries").join("Win64")).unwrap();
+        fs::write(interact.join("DTHCharacterStudioInteract.uplugin"), r#"{ "Version": 8 }"#)
+            .unwrap();
+        fs::write(
+            interact.join("Binaries").join("Win64").join("UnrealEditor.modules"),
+            r#"{ "BuildId": "47537391" }"#,
+        )
+        .unwrap();
         let uproject = project.join("Game.uproject");
         fs::write(&uproject, r#"{ "FileVersion": 3, "EngineAssociation": "5.7" }"#).unwrap();
 
@@ -1482,8 +1546,14 @@ mod tests {
             UnrealProjectState {
                 engine_association: "5.7".into(),
                 dth_present: true,
-                installed_plugins: vec!["DTHCharacterStudioRunner".into(), "DazToUnreal".into()],
+                installed_plugins: vec![
+                    "DTHCharacterStudioInteract".into(),
+                    "DTHCharacterStudioRunner".into(),
+                    "DazToUnreal".into(),
+                ],
                 bridge_version: 3,
+                interact_version: 8,
+                interact_build_id: "47537391".into(),
             }
         );
         // A bare project: no association, nothing installed — still not an error.
@@ -1498,6 +1568,7 @@ mod tests {
         // No bridge is 0 — which readers must treat as "not installed", never
         // as "out of date": different message, different fix.
         assert_eq!(state.bridge_version, 0);
+        assert_eq!((state.interact_version, state.interact_build_id.as_str()), (0, ""));
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -1636,17 +1707,15 @@ mod tests {
     }
 }
 
-/// The installed bridge's `Version`, or 0 — one small JSON read.
+/// The `Version` of one of the studio's own plugins in a project, or 0 — one
+/// small JSON read.
 ///
 /// Tolerant on purpose: a missing plugin, an unreadable file, a manifest that
 /// is not JSON or carries no `Version` all answer 0, and every reader treats
 /// that as "not installed" rather than "out of date". The two need different
 /// words in the UI and have different fixes.
-fn bridge_version_at(project_dir: &Path) -> u32 {
-    let manifest = project_dir
-        .join("Plugins")
-        .join("DTHCharacterStudioRunner")
-        .join("DTHCharacterStudioRunner.uplugin");
+fn plugin_version_at(project_dir: &Path, plugin: &str) -> u32 {
+    let manifest = project_dir.join("Plugins").join(plugin).join(format!("{plugin}.uplugin"));
     std::fs::read_to_string(manifest)
         .ok()
         .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())

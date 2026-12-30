@@ -34,11 +34,7 @@ import { normalizeRelFolder } from '../library'
 // Staleness is caught by reading the installed `.uplugin`'s version instead.
 import bridgeScript from '../unreal-runtime/dth_runner.py?raw'
 import bridgeInit from '../unreal-runtime/init_unreal.py?raw'
-import {
-  UNREAL_INTERACT_UPLUGIN,
-  interactPluginFiles,
-  unrealInteractDir,
-} from '../unreal-interact'
+import { interactPluginFiles } from '../unreal-interact'
 
 // The Unreal leg of the round trip: hand a `.dth` to a watching editor.
 //
@@ -94,19 +90,6 @@ export async function installUnrealInteract({ data }: { data: unknown }): Promis
       request: { uprojectPath, files: interactPluginFiles() },
     }),
   )
-}
-
-/** Installed contact-plugin `Version`, or 0 when the plugin is absent. */
-export async function fetchUnrealInteractVersion({ data }: { data: unknown }): Promise<number> {
-  const { uprojectPath } = z.object({ uprojectPath: z.string().min(1) }).parse(data)
-  if (!isTauri()) return 0
-  const manifest = `${unrealInteractDir(uprojectPath)}/${UNREAL_INTERACT_UPLUGIN}`
-  try {
-    if (!(await exists(manifest))) return 0
-    return bridgeVersionFrom(await readTextFile(manifest))
-  } catch {
-    return 0
-  }
 }
 
 const importInput = charScopeInput.extend({

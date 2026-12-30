@@ -142,12 +142,25 @@ a plain browser with native features as no-ops):
   (`apply-shape.ts`), adjusts the rigging and leaves the scene open, unsaved. Both
   scripts include `shape-common.dsa` when they are written.
 - **Unreal contact plugin.** The Utils drawer also installs
-  `DTHCharacterStudioInteract`, a C++ plugin separate from the Runner. Its
-  sources live in `lib/rom/unreal-interact-plugin/Source` and are bundled raw
-  by `lib/rom/unreal-interact.ts` (versioned by `UNREAL_INTERACT_VERSION`).
-  `build_unreal_interact` (`unreal_build.rs`) compiles them for the project's
-  engine with `RunUAT BuildPlugin`, caches the newest build in `%TEMP%/dthue`
-  and replaces the installed folder as a whole. The row is opt-in.
+  `DTHCharacterStudioInteract`, a C++ plugin separate from the Runner.
+  `lib/rom/unreal-interact-plugin/` is the complete plugin folder (`.uplugin`
+  + `Source`), bundled raw by `lib/rom/unreal-interact.ts`. Its version is the
+  `.uplugin`'s `Version` (`UNREAL_INTERACT_VERSION` reads it), and a vitest pin
+  ties the sources to it. None of the C++ is compiled or run by CI:
+  `testing.md` → section 6 is what an edit owes.
+  `build_unreal_interact` (`unreal_build.rs`) compiles the folder for the
+  project's engine with `RunUAT BuildPlugin`, caches the newest build in
+  `%TEMP%/dthue` and replaces the installed folder as a whole.
+  - The compile runs in a Windows job object, so its process tree ends when
+    the build is given up on (a chosen 30-minute limit) or the app exits.
+  - It refuses while an editor has the project open OR an editor's project
+    cannot be read (`UnrealOpenProjects.unknown`), before the compile and
+    again right before the install.
+  - The row is opt-in, and only offered when the studio found the project's
+    engine (so not on macOS and not for a source build).
+    `unreal_project_state` reports the installed copy's `interactVersion` and
+    `interactBuildId`; `interactOutdated` offers a re-install for another
+    version or for binaries of another engine build.
   - `DTHInteract` (Runtime): `UDTHInteractSubsystem` attaches a
     `UDTHInteractComponent` to each figure in game worlds and pairs them. The
     component drives `genVaginaOpen` from the distance between `gp9_vagina`
@@ -160,8 +173,9 @@ a plain browser with native features as no-ops):
     `/Game/DTHCharacterStudioInteract` (input pose, the mesh's own post-process
     as a linked graph, then the guide node). Its class defaults hold the
     measured diameter. The runtime finds it by a path derived from the mesh
-    and sets it as post-process override; a `ModifyCook` hook adds the folder
-    to cooks.
+    and sets it as post-process override; a `ModifyCook` hook adds the guides
+    to cooks, minus those no skeletal mesh maps to any more. It never deletes
+    a guide, and shows an editor notice when it creates one.
 - `lib/rom/export-run/` — **the DTH Export run, driven from one place.**
   `controller.ts`: one run controller per character per window
   (`exportRunController(projectId, characterId)`) owns the whole lifecycle that

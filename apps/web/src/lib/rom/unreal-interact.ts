@@ -7,10 +7,17 @@
  * versioned by {@link UNREAL_BRIDGE_VERSION}; this plugin only watches a level
  * that is already set up. A project can take one without the other.
  *
- * Unlike the Runner this is C++, because it has to run in a packaged game.
- * The app ships the sources in `unreal-interact-plugin/`; installing compiles
- * them against the project's engine (`unreal_build.rs`).
+ * Unlike the Runner this is C++, so that it can run outside the editor. The
+ * app ships the plugin as source in `unreal-interact-plugin/`, a complete
+ * Unreal plugin folder; installing compiles it against the project's engine
+ * (`unreal_build.rs`).
+ *
+ * None of that C++ is compiled or run by CI. Editing it has a ritual:
+ * `.ai/testing.md` → "The Unreal contact plugin".
  */
+
+import manifest from './unreal-interact-plugin/DTHCharacterStudioInteract.uplugin?raw'
+import { bridgeVersionFrom } from './unreal-jobs'
 
 const sources = import.meta.glob<string>('./unreal-interact-plugin/Source/**/*.{h,cpp,cs}', {
   query: '?raw',
@@ -24,53 +31,57 @@ export const UNREAL_INTERACT_FOLDER = `Plugins/${UNREAL_INTERACT_NAME}`
 export const UNREAL_INTERACT_UPLUGIN = `${UNREAL_INTERACT_NAME}.uplugin`
 
 /**
- * Bumped on ANY change to the files this plugin writes. The Utils drawer reads
- * the installed `.uplugin` and offers a re-install when the number is behind.
+ * The `Version` in the plugin's `.uplugin`, which is where it is bumped — on
+ * ANY change to the plugin's files (`unreal-interact.test.ts` pins the sources
+ * to it). The Utils drawer compares it with the copy in a project and offers a
+ * re-install when they differ.
  *
  * History:
- * - 1 — first shipped contact plugin: pair a Golden Palace figure with a
- *   Dicktator figure and drive `genVaginaOpen` / `genVaginaStretch`.
- * - 2 — inward follows posed `gp9_vagina` local +Z; full contact weight holds
- *   through the measured tip swing, and the lateral gate is 10 cm.
- * - 3 — while a paired male clip plays, the Dicktator chain is guided onto
- *   the posed vaginal axis. The body clip stays on a hidden driver mesh.
- * - 4 — only `genVaginaOpen` is driven, scaled by the measured shaft
- *   diameter. A Control Rig left behind by a finished Simulate session no
- *   longer stops the tick.
- * - 5 — the hidden clip driver is put back into single-node playback when a
- *   Simulate copy leaves it on the Control Rig anim instance.
- * - 6 — the visible male mesh stays on Use Animation Asset. A post-process
- *   anim blueprint runs the figure's DazToHue post-process, then a Control
- *   Rig solves the shaft on the same frame.
+ * - 1 to 6 — never released. Prototypes on the development machine: a Python
+ *   plugin that drove `genVaginaOpen` / `genVaginaStretch`, then a hidden
+ *   driver mesh, then a Control Rig behind a post-process anim blueprint.
  * - 7 — rewritten as a C++ runtime plugin. A component pairs the figures and
  *   drives the morph, the DTH Shaft Guide anim node bends the shaft along a
  *   smooth curve, and the diameter is measured once in the editor.
+ * - 8 — the first version in a release. The shaft no longer waits on a
+ *   Golden Palace figure that is attached to it (a tick cycle), a graph that
+ *   already holds the guide node keeps the generated guide off, the editor
+ *   says when it creates a guide asset, and guides without a mesh stay out
+ *   of cooks.
  */
-export const UNREAL_INTERACT_VERSION = 7
+export const UNREAL_INTERACT_VERSION = bridgeVersionFrom(manifest)
 
+/**
+ * The manifest as it is handed to the compile. The installed one differs:
+ * `RunUAT BuildPlugin` rewrites it (measured on UE 5.7, 2026-12-30: it sets
+ * `Installed: true`, adds `EngineVersion` and drops `EnabledByDefault`).
+ * `Version` survives, which is all the drawer reads.
+ *
+ * The editor module is `UncookedOnly`, the engine's own type for anim graph
+ * node modules: it loads wherever uncooked data can be loaded, an uncooked
+ * `-game` run included. (`Editor` modules load in the cook commandlet too, so
+ * cooking is not the reason.)
+ */
 export function interactUpluginJson(): string {
-  return `${JSON.stringify(
-    {
-      FileVersion: 3,
-      Version: UNREAL_INTERACT_VERSION,
-      VersionName: `2.${UNREAL_INTERACT_VERSION}`,
-      FriendlyName: 'DTH Character Studio Interact',
-      Description:
-        'Drives Golden Palace opening morphs and guides the Dicktator shaft onto the vaginal path.',
-      Category: 'Pipeline',
-      CreatedBy: 'DTH Character Studio',
-      CanContainContent: false,
-      EnabledByDefault: true,
-      Installed: false,
-      Modules: [
-        { Name: 'DTHInteract', Type: 'Runtime', LoadingPhase: 'Default' },
-        // UncookedOnly: the anim graph node must also load while cooking.
-        { Name: 'DTHInteractEditor', Type: 'UncookedOnly', LoadingPhase: 'Default' },
-      ],
-    },
-    null,
-    2,
-  )}\n`
+  return manifest
+}
+
+/**
+ * Whether the copy in a project should be re-installed: another `Version`
+ * than this app ships, or binaries compiled against another engine build
+ * than the project's engine — Unreal refuses to load those, whatever the
+ * version says. A `BuildId` that cannot be read on either side is never a
+ * mismatch, the rule `pluginBuildMismatch` follows too.
+ */
+export function interactOutdated(
+  installed: { version: number; buildId: string },
+  engineBuildId: string | null | undefined,
+): 'version' | 'engine' | null {
+  if (installed.version <= 0) return null
+  if (installed.version !== UNREAL_INTERACT_VERSION) return 'version'
+  const built = installed.buildId.trim()
+  const engine = (engineBuildId ?? '').trim()
+  return built !== '' && engine !== '' && built !== engine ? 'engine' : null
 }
 
 /** Every file of the uncompiled plugin, keyed by its path inside the plugin. */

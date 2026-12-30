@@ -1,0 +1,24 @@
+{
+  "FileVersion": 3,
+  "Version": 8,
+  "VersionName": "2.8",
+  "FriendlyName": "DTH Character Studio Interact",
+  "Description": "Drives Golden Palace opening morphs and guides the Dicktator shaft onto the vaginal path.",
+  "Category": "Pipeline",
+  "CreatedBy": "DTH Character Studio",
+  "CanContainContent": false,
+  "EnabledByDefault": true,
+  "Installed": false,
+  "Modules": [
+    {
+      "Name": "DTHInteract",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    },
+    {
+      "Name": "DTHInteractEditor",
+      "Type": "UncookedOnly",
+      "LoadingPhase": "Default"
+    }
+  ]
+}

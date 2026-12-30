@@ -32,8 +32,11 @@ namespace DTHInteract
 	// bone and the tip zigzag, so they move as one rigid piece.
 	DTHINTERACT_API TArray<int32> ShaftChain(const FReferenceSkeleton& Skeleton);
 
-	// Package path of the guide anim blueprint generated for a mesh.
+	// Package path of the guide anim blueprint generated for a mesh. The second
+	// form takes the asset name and object path ("/Game/A/Mesh.Mesh"), for a
+	// mesh that is only known from the asset registry.
 	DTHINTERACT_API FString GuidePackageName(const USkeletalMesh* Mesh);
+	DTHINTERACT_API FString GuidePackageName(const FString& MeshName, const FString& MeshPath);
 }
 
 UCLASS(config = Game, defaultconfig, meta = (DisplayName = "DTH Character Studio Interact"))
@@ -160,10 +163,15 @@ public:
 	void AttachGuide();
 	void DetachGuide();
 	void SetPartner(UDTHInteractComponent* InPartner);
+	// Shaft only: tick after the partner's mesh, unless that closes a cycle.
+	void OrderAfterPartner();
 	FVector AnchorLocation() const;
 	void GetOpening(FVector& OutLocation, FVector& OutInward) const;
 	void UpdateContact(float DeltaSeconds);
+	// From the subsystem tick only: it may swap the post-process anim instance.
 	void UpdateGuide();
+	// What the guide node reads. Safe while an anim instance updates.
+	void RefreshGuideInput();
 	float CurrentDiameter() const;
 
 	const FDTHGuideInput& GetGuideInput() const { return GuideInput; }
@@ -186,6 +194,9 @@ private:
 	bool bGuideAttached = false;
 	bool bGuideTried = false;
 	bool bHasAnimatedTip = false;
+	// This shaft made its mesh tick after the partner's, and takes that back.
+	bool bOrdered = false;
+	uint64 ReportFrame = 0;
 	float WrittenMorph = 0.f;
 	float MeasuredDiameter = 0.f;
 	FVector AnimatedTip = FVector::ZeroVector;

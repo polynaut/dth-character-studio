@@ -526,3 +526,42 @@ curve and the method are worth more than re-deriving them:
   `cargo test --locked` + `pnpm --filter @dth/web smoke`. No cargo fmt (see
   gotchas). Findings land as fixes + tests + a changeset + .ai learnings in
   ONE PR per round.
+
+## 6. The Unreal contact plugin (C++, not in CI)
+
+`apps/web/src/lib/rom/unreal-interact-plugin/` is C++ the app ships as source
+and compiles on the user's machine. **CI neither compiles nor runs it**: no
+runner has an Unreal Engine. A typo there passes every gate and reaches users
+as "Compiling the plugin failed". What CI does hold:
+
+- `unreal-interact.test.ts` pins a hash of the sources to the `.uplugin`
+  `Version`. Any edit under `Source/` fails it until the pin is renewed, and
+  its comment sends you here.
+- The `unreal_build.rs` unit tests cover the file allow-list, the cache key,
+  the open-editor rule, the failure text and the job object (a real child
+  process, Windows only).
+
+An edit to the C++ owes, on a machine with the engines (run from
+`apps/desktop`; Git Bash syntax):
+
+1. **Compile for every installed engine**, through the code the app runs:
+   `DTH_UE_BUILD='D:\Unreal Library\UE_5.7' cargo test --locked unreal_build_here -- --ignored --nocapture`.
+   It prints the cached build folder; `%TEMP%/dthue/build.log` holds the
+   compiler output. About a minute per engine (measured 2026-12-30). It keeps
+   one build, so the last engine you compile for is the one left in the cache.
+2. **Run the `DTHInteract.*` automation tests.** They cover the engine-free
+   math in `DTHInteractCore.h` and the guide name, nothing that needs a level.
+   Headless, without touching a real project (measured 2026-12-30 on UE 5.7,
+   about 30 s): make an empty folder with a `Scratch.uproject` holding
+   `{"FileVersion":3,"EngineAssociation":"5.7","Plugins":[{"Name":"DTHCharacterStudioInteract","Enabled":true}]}`,
+   copy the cached build from step 1 to its `Plugins/DTHCharacterStudioInteract`,
+   then run
+   `UnrealEditor-Cmd.exe <Scratch.uproject> -ExecCmds="Automation RunTests DTHInteract; Quit" -unattended -nopause -nosplash -nullrhi -nosound -stdout > run.log`.
+   The log names each test with `Result={Success}` and ends in
+   `TEST COMPLETE. EXIT CODE: 0`. It also proves both modules load in that
+   engine.
+3. **Bump `Version` and `VersionName` in the `.uplugin`**, add the history
+   line in `unreal-interact.ts`, renew the pin. Without the bump a project
+   that already has the plugin is never offered the new one.
+4. Say in the PR which engines compiled and what ran in an editor. A compile
+   is not a run: pairing, the guide and a cook are only verified by hand.

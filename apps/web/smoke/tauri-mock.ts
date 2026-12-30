@@ -1216,6 +1216,9 @@ export function installTauriMock(seed: TauriMockSeed): void {
                 .sort()
             : [],
           bridgeVersion,
+          // The fake compile leaves no manifest and no binaries to read back.
+          interactVersion: 0,
+          interactBuildId: '',
         }
       }
       // Default: no editor in the fake world — which is what makes the
@@ -1239,7 +1242,10 @@ export function installTauriMock(seed: TauriMockSeed): void {
       case 'build_unreal_interact': {
         const up = norm(args.request.uprojectPath)
         extraDirs.add(`${up.slice(0, up.lastIndexOf('/'))}/Plugins/DTHCharacterStudioInteract`)
-        return Object.keys(args.request.files).length
+        // The real command answers with the files of the BUILT plugin it
+        // copied — binaries and intermediates, 48 in a UE 5.7 build measured
+        // 2026-12-30 — which has nothing to do with how many sources went in.
+        return 48
       }
       case 'install_unreal_plugin': {
         const src = norm(args.request.pluginPath)

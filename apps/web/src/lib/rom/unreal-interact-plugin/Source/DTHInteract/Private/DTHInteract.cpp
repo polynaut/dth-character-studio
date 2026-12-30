@@ -1,5 +1,7 @@
 #include "DTHInteract.h"
 
+#include "AnimNode_DTHShaftGuide.h"
+#include "Animation/AnimClassInterface.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "DTHInteractCore.h"
@@ -64,15 +66,55 @@ namespace DTHInteract
 		return Chain;
 	}
 
-	FString GuidePackageName(const USkeletalMesh* Mesh)
+	FString GuidePackageName(const FString& MeshName, const FString& MeshPath)
 	{
-		FString Token = Mesh->GetName();
+		FString Token = MeshName;
 		for (TCHAR& C : Token)
 		{
 			if (!FChar::IsAlnum(C) || C > 127) C = TEXT('_');
 		}
-		const uint32 Hash = FCrc::StrCrc32(*Mesh->GetPathName().ToLower());
+		const uint32 Hash = FCrc::StrCrc32(*MeshPath.ToLower());
 		return FString::Printf(TEXT("%s/ABP_DTH_Guide_%s_%08x"), GuideFolder, *Token, Hash);
+	}
+
+	FString GuidePackageName(const USkeletalMesh* Mesh)
+	{
+		return GuidePackageName(Mesh->GetName(), Mesh->GetPathName());
+	}
+
+	static bool GraphHasGuideNode(const UAnimInstance* Instance)
+	{
+		const IAnimClassInterface* Class = Instance ? IAnimClassInterface::GetFromClass(Instance->GetClass()) : nullptr;
+		if (!Class) return false;
+		for (const FStructProperty* Property : Class->GetAnimNodeProperties())
+		{
+			if (Property && Property->Struct && Property->Struct->IsChildOf(FAnimNode_DTHShaftGuide::StaticStruct())) return true;
+		}
+		return false;
+	}
+
+	// A graph the mesh runs by itself already holds a DTH Shaft Guide node.
+	// The generated guide on top of it would guide the shaft twice.
+	static bool RunsOwnGuide(const USkeletalMeshComponent* Mesh)
+	{
+		if (GraphHasGuideNode(Mesh->GetAnimInstance()) || GraphHasGuideNode(Mesh->GetPostProcessInstance())) return true;
+		for (const UAnimInstance* Linked : Mesh->GetLinkedAnimInstances())
+		{
+			if (GraphHasGuideNode(Linked)) return true;
+		}
+		return false;
+	}
+
+	// A already ticks after B: it is attached below B (the engine orders an
+	// attached component after its parent), or it was told to wait for B.
+	static bool TicksAfter(const USkeletalMeshComponent* A, const USkeletalMeshComponent* B)
+	{
+		if (A->IsAttachedTo(B)) return true;
+		for (const FTickPrerequisite& Prerequisite : A->PrimaryComponentTick.GetPrerequisites())
+		{
+			if (Prerequisite.PrerequisiteObject.Get() == B) return true;
+		}
+		return false;
 	}
 
 	static TSubclassOf<UAnimInstance> LoadGuideClass(const USkeletalMesh* Mesh)
@@ -201,6 +243,11 @@ void UDTHInteractComponent::AttachGuide()
 		UE_LOG(LogDTHInteract, Warning, TEXT("%s runs another post-process than its shaft guide was built for. Shaft guidance stays off."), *GetNameSafe(GetOwner()));
 		return;
 	}
+	if (DTHInteract::RunsOwnGuide(M))
+	{
+		UE_LOG(LogDTHInteract, Log, TEXT("%s has a DTH Shaft Guide node in its own graph. The generated guide stays off."), *GetNameSafe(GetOwner()));
+		return;
+	}
 	DTHInteract::SwapPostProcess(M, GuideClass);
 	bGuideAttached = true;
 }
@@ -223,17 +270,44 @@ void UDTHInteractComponent::SetPartner(UDTHInteractComponent* InPartner)
 		Old->Partner = nullptr;
 		UDTHInteractComponent* Shaft = bShaft ? this : Old;
 		UDTHInteractComponent* Opening = bShaft ? Old : this;
-		if (Shaft->Mesh.IsValid() && Opening->Mesh.IsValid()) Shaft->Mesh->RemoveTickPrerequisiteComponent(Opening->Mesh.Get());
+		// Only an order this pair set up is taken back, never one the level has.
+		if (Shaft->bOrdered && Shaft->Mesh.IsValid() && Opening->Mesh.IsValid()) Shaft->Mesh->RemoveTickPrerequisiteComponent(Opening->Mesh.Get());
+		Shaft->bOrdered = false;
 	}
 	if (InPartner)
 	{
 		InPartner->SetPartner(nullptr);
 		Partner = InPartner;
 		InPartner->Partner = this;
-		// The opening moves first, so the guide reads its pose of the same frame.
 		UDTHInteractComponent* Shaft = bShaft ? this : InPartner;
-		UDTHInteractComponent* Opening = bShaft ? InPartner : this;
-		if (Shaft->Mesh.IsValid() && Opening->Mesh.IsValid()) Shaft->Mesh->AddTickPrerequisiteComponent(Opening->Mesh.Get());
+		Shaft->OrderAfterPartner();
+	}
+}
+
+void UDTHInteractComponent::OrderAfterPartner()
+{
+	USkeletalMeshComponent* Shaft = Mesh.Get();
+	USkeletalMeshComponent* Opening = IsValid(Partner) ? Partner->Mesh.Get() : nullptr;
+	if (!bShaft || !Shaft || !Opening) return;
+	if (DTHInteract::TicksAfter(Opening, Shaft))
+	{
+		// The opening figure already waits for the shaft figure, for example
+		// because it is attached to it. Waiting the other way round as well
+		// is a tick cycle, which the engine reports every frame and then
+		// breaks at a place of its choosing. The guide reads the opening one
+		// frame late instead.
+		if (bOrdered)
+		{
+			bOrdered = false;
+			Shaft->RemoveTickPrerequisiteComponent(Opening);
+		}
+		return;
+	}
+	// The opening moves first, so the guide reads its pose of the same frame.
+	if (!bOrdered && !DTHInteract::TicksAfter(Shaft, Opening))
+	{
+		Shaft->AddTickPrerequisiteComponent(Opening);
+		bOrdered = true;
 	}
 }
 
@@ -263,6 +337,12 @@ float UDTHInteractComponent::CurrentDiameter() const
 
 void UDTHInteractComponent::ReportGuide(float InWeight, const FVector& InAnimatedTip)
 {
+	// One report a frame, the first. Graphs update before the post-process,
+	// so with two guide nodes on one mesh the first one saw the animated tip
+	// and the second one a tip that is already guided. Pairing on that would
+	// let guidance hold a pair together by itself.
+	if (bHasAnimatedTip && ReportFrame == GFrameCounter) return;
+	ReportFrame = GFrameCounter;
 	GuideWeight = InWeight;
 	AnimatedTip = InAnimatedTip;
 	bHasAnimatedTip = true;
@@ -271,6 +351,13 @@ void UDTHInteractComponent::ReportGuide(float InWeight, const FVector& InAnimate
 void UDTHInteractComponent::UpdateGuide()
 {
 	if (bEnabled) AttachGuide();
+	// An attachment made after the pair formed can turn the order into a cycle.
+	OrderAfterPartner();
+	RefreshGuideInput();
+}
+
+void UDTHInteractComponent::RefreshGuideInput()
+{
 	const UDTHInteractSettings* S = GetDefault<UDTHInteractSettings>();
 	GuideInput.Speed = S->GuideSpeed;
 	GuideInput.Tolerance = S->GuideTolerance;

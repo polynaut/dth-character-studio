@@ -98,7 +98,7 @@ ContentImportSettings=(PipelineStacks=(("Assets", (Pipelines=("/I/A.A")))))
   // The bridge is written by the FS layer, not by a native install command —
   // the one item whose whole install path runs above the mocked boundary.
   await expect(page.getByText(/DTH Character Studio Runner \(3 files\)/)).toBeVisible()
-  await expect(page.getByText(/DTH Character Studio Interact \(12 files\)/)).toBeVisible()
+  await expect(page.getByText(/DTH Character Studio Interact \(48 files\)/)).toBeVisible()
   await expect(dialog).toHaveCount(0)
 })
 

@@ -8,7 +8,8 @@ public class DTHInteractEditor : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new[]
 		{
 			"Core", "CoreUObject", "Engine", "AnimationCore", "DeveloperSettings",
-			"DTHInteract", "AnimGraph", "BlueprintGraph", "UnrealEd", "AssetRegistry"
+			"DTHInteract", "AnimGraph", "BlueprintGraph", "UnrealEd", "AssetRegistry",
+			"Slate", "SlateCore"
 		});
 	}
 }

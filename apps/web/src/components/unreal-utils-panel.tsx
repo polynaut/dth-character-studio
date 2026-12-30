@@ -18,7 +18,6 @@ import { ImporterPipelineSection } from '#/components/unreal-importer-pipeline.t
 import unrealLogo from '#/assets/unreal-logo.svg'
 import {
   detectUnrealEngines,
-  fetchUnrealInteractVersion,
   installUnrealBridge,
   installUnrealDthContent,
   installUnrealInteract,
@@ -30,7 +29,7 @@ import { UNREAL_BRIDGE_FOLDER, UNREAL_BRIDGE_NAME, bridgeOutdated } from '#/lib/
 import {
   UNREAL_INTERACT_FOLDER,
   UNREAL_INTERACT_NAME,
-  UNREAL_INTERACT_VERSION,
+  interactOutdated,
 } from '#/lib/rom/unreal-interact.ts'
 import {
   EMPTY_UNREAL_SCAN,
@@ -71,6 +70,9 @@ interface ChecklistItem {
    *  drawer offers what the project is missing, and a stale bridge is missing
    *  the fixes. */
   outdated?: boolean
+  /** What the row says instead of "out of date" when the copy is current but
+   *  no longer fits — Interact's binaries after the project changed engine. */
+  outdatedNote?: string
   /** Absent for the studio's own entries (content, Runner, Interact). */
   plugin?: UnrealPluginSource
   /** Ships INSIDE the app rather than coming from the user's plugin folders —
@@ -98,6 +100,8 @@ function buildItems(
     bridgeVersion?: number
     /** Installed contact-plugin Version, or 0 when it is absent. */
     interactVersion?: number
+    /** The `BuildId` its installed binaries carry, `''` when unreadable. */
+    interactBuildId?: string
   },
   /** The engine this project actually uses, when the studio found it — its
    *  `buildId` both PICKS the build to offer per name (a matching one beats a
@@ -107,6 +111,33 @@ function buildItems(
   const builds =
     engineVersion === null ? allPluginBuilds(scan) : matchPluginsToEngine(scan, engineVersion, engine)
   const installed = new Set((state?.installedPlugins ?? []).map((name) => name.toLowerCase()))
+  const interactInstalled = installed.has(UNREAL_INTERACT_NAME.toLowerCase())
+  const interactStale = interactOutdated(
+    { version: state?.interactVersion ?? 0, buildId: state?.interactBuildId ?? '' },
+    engine?.buildId,
+  )
+  // Interact is compiled with the project's own engine. Where the studio
+  // found no such engine — macOS, a source build, an engine that is not
+  // installed — it cannot be built, so the row is only there to show a copy
+  // the project already holds.
+  const interact: Array<ChecklistItem> =
+    engine || interactInstalled
+      ? [
+          {
+            key: DTH_INTERACT_KEY,
+            label: 'DTH Character Studio Interact',
+            detail: UNREAL_INTERACT_FOLDER,
+            installed: interactInstalled,
+            outdated: interactStale !== null,
+            outdatedNote:
+              interactStale === 'engine'
+                ? 'compiled for another engine build — a check recompiles it'
+                : undefined,
+            builtIn: true,
+            hint: 'optional — compiles C++ for this engine, which can take a few minutes',
+          },
+        ]
+      : []
   return [
     {
       key: DTH_CONTENT_KEY,
@@ -125,17 +156,7 @@ function buildItems(
       outdated: bridgeOutdated(state?.bridgeVersion ?? 0),
       builtIn: true,
     },
-    {
-      key: DTH_INTERACT_KEY,
-      label: 'DTH Character Studio Interact',
-      detail: UNREAL_INTERACT_FOLDER,
-      installed: installed.has(UNREAL_INTERACT_NAME.toLowerCase()),
-      outdated:
-        (state?.interactVersion ?? 0) > 0 &&
-        (state?.interactVersion ?? 0) !== UNREAL_INTERACT_VERSION,
-      builtIn: true,
-      hint: 'optional — compiles C++ for this engine, which can take a few minutes',
-    },
+    ...interact,
     ...builds.map((plugin) => ({
       key: plugin.path,
       label: plugin.name,
@@ -201,10 +222,14 @@ async function runChecked(
   uprojectPath: string,
   items: ReadonlyArray<ChecklistItem>,
   checked: ReadonlySet<string>,
+  /** Told which item is being installed, so its row can say so: one of them
+   *  compiles for minutes, and the others would look stuck behind it. */
+  onItem: (key: string | null) => void,
 ): Promise<InstallOutcome> {
   const outcome: InstallOutcome = { installed: [], failed: [], dthInstalled: false }
   for (const item of items) {
     if (!checked.has(item.key)) continue
+    onItem(item.key)
     try {
       // Every item copies into the SAME Unreal project tree (overlapping
       // Plugins/ and Content/ folders), so these are not independent writes —
@@ -221,6 +246,7 @@ async function runChecked(
       })
     }
   }
+  onItem(null)
   return outcome
 }
 
@@ -239,11 +265,14 @@ function InstallChecklist({
   items,
   checked,
   busy,
+  activeKey,
   onToggle,
 }: {
   items: Array<ChecklistItem>
   checked: ReadonlySet<string>
   busy: boolean
+  /** The item being installed right now, if any. */
+  activeKey: string | null
   onToggle: (key: string, on: boolean) => void
 }) {
   return (
@@ -272,7 +301,14 @@ function InstallChecklist({
                   built in
                 </span>
               )}
-              {item.hint && <span className="text-xs text-muted-foreground">{item.hint}</span>}
+              {item.hint && activeKey !== item.key && (
+                <span className="text-xs text-muted-foreground">{item.hint}</span>
+              )}
+              {activeKey === item.key && (
+                <span className="text-xs text-muted-foreground" role="status">
+                  {item.key === DTH_INTERACT_KEY ? 'compiling now…' : 'installing now…'}
+                </span>
+              )}
               {/* Why this row is (or isn't) pre-ticked, said on the row: an
                   installed item is left alone unless the copy in the project is
                   older than the one this app ships — which only the studio's
@@ -280,7 +316,7 @@ function InstallChecklist({
               {item.installed &&
                 (item.outdated ? (
                   <StatusIndicator tone="warning" size="sm">
-                    out of date — a check re-installs it
+                    {item.outdatedNote ?? 'out of date — a check re-installs it'}
                   </StatusIndicator>
                 ) : (
                   <span className="text-xs text-muted-foreground">
@@ -365,21 +401,21 @@ export function UnrealUtilsPanel({
   const [items, setItems] = useState<Array<ChecklistItem>>([])
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [busy, setBusy] = useState(false)
+  const [activeKey, setActiveKey] = useState<string | null>(null)
 
   const load = useCallback(async (): Promise<Array<ChecklistItem> | null> => {
     setLoadState('loading')
     try {
-      const [state, scan, engines, interactVersion] = await Promise.all([
+      const [state, scan, engines] = await Promise.all([
         unrealProjectState({ data: { uprojectPath } }),
         scanUnrealPlugins(),
         // The engine's own BuildId is what a plugin's binaries are judged
         // against; a failed detection just means no build check.
         detectUnrealEngines().catch(() => EMPTY_UNREAL_SCAN),
-        fetchUnrealInteractVersion({ data: { uprojectPath } }),
       ])
       const version = engineVersionFromAssociation(state.engineAssociation)
       const engine = engines.installs.find((e) => e.version === version) ?? null
-      const list = buildItems(scan, version, { ...state, interactVersion }, engine)
+      const list = buildItems(scan, version, state, engine)
       setAssociation(state.engineAssociation)
       setEngineVersion(version)
       setItems(list)
@@ -404,7 +440,7 @@ export function UnrealUtilsPanel({
   async function onInstall() {
     setBusy(true)
     try {
-      const outcome = await runChecked(uprojectPath, items, checked)
+      const outcome = await runChecked(uprojectPath, items, checked, setActiveKey)
       toastOutcome(displayName, outcome)
       if (outcome.installed.length > 0) onInstalled(outcome.dthInstalled)
       if (outcome.failed.length === 0) {
@@ -422,6 +458,7 @@ export function UnrealUtilsPanel({
         }
       }
     } finally {
+      setActiveKey(null)
       setBusy(false)
     }
   }
@@ -494,10 +531,11 @@ export function UnrealUtilsPanel({
                 </p>
                 <p>
                   <strong>DTH Character Studio Interact</strong> is the other built-in plugin. In
-                  Play and in a packaged game, it opens the Golden Palace morph from the distance
-                  between the figures and keeps the Dicktator shaft on that opening. It is C++, so
-                  the studio compiles it for this project&apos;s engine. That needs Windows and the
-                  Visual Studio C++ build tools, and the project must be closed in Unreal.
+                  Play, it opens the Golden Palace morph from the distance between the figures and
+                  keeps the Dicktator shaft on that opening. It is C++ so that it can also run in a
+                  packaged game, which has not been tested yet. The studio compiles it for this
+                  project&apos;s engine. That needs Windows, an engine from the Epic launcher and
+                  the Visual Studio C++ build tools, and Unreal must be closed.
                 </p>
                 <p>
                   Plugins come from your configured folders (Settings → General →{' '}
@@ -544,6 +582,7 @@ export function UnrealUtilsPanel({
                 items={items}
                 checked={checked}
                 busy={busy}
+                activeKey={activeKey}
                 onToggle={(key, on) =>
                   setChecked((current) => {
                     const next = new Set(current)

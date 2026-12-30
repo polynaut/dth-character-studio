@@ -15,6 +15,9 @@ const state = {
    *  (zod defaults it), and the drawer reads it to tell a CURRENT bridge from
    *  a stale one — the one installed row it still pre-ticks. */
   bridgeVersion: 0,
+  /** The compiled plugin: its Version, and what its binaries were built for. */
+  interactVersion: 0,
+  interactBuildId: '',
 }
 const unrealProjectState = vi.fn(async (_: { data: { uprojectPath: string } }) => ({ ...state }))
 // `buildId` on every entry — the native scan always sends the field, and a mock
@@ -60,7 +63,6 @@ const installUnrealPlugin = vi.fn(
 )
 const installUnrealBridge = vi.fn(async (_: { data: { uprojectPath: string } }) => 3)
 const installUnrealInteract = vi.fn(async (_: { data: { uprojectPath: string } }) => 3)
-const fetchUnrealInteractVersion = vi.fn(async (_: { data: { uprojectPath: string } }) => 0)
 const installUnrealImporterPipeline = vi.fn(async (_: { data: { uprojectPath: string } }) => 1)
 const unrealImporterPipelineState = vi.fn(async (): Promise<string> => 'installed')
 const detectUnrealEngines = vi.fn(async () => ({
@@ -79,8 +81,6 @@ vi.mock('#/lib/rom/api.ts', () => ({
   }) => installUnrealPlugin(args),
   installUnrealBridge: (args: { data: { uprojectPath: string } }) => installUnrealBridge(args),
   installUnrealInteract: (args: { data: { uprojectPath: string } }) => installUnrealInteract(args),
-  fetchUnrealInteractVersion: (args: { data: { uprojectPath: string } }) =>
-    fetchUnrealInteractVersion(args),
   installUnrealImporterPipeline: (args: { data: { uprojectPath: string } }) =>
     installUnrealImporterPipeline(args),
   unrealImporterPipelineState: () => unrealImporterPipelineState(),
@@ -156,15 +156,52 @@ describe('UnrealUtilsPanel', () => {
 
   it('pre-ticks an outdated contact plugin', async () => {
     unrealProjectState.mockResolvedValueOnce({
+      ...state,
       engineAssociation: '5.7',
       dthPresent: true,
       installedPlugins: ['DTHCharacterStudioInteract'],
       bridgeVersion: 0,
+      interactVersion: UNREAL_INTERACT_VERSION - 1,
+      interactBuildId: '47537391',
     })
-    fetchUnrealInteractVersion.mockResolvedValueOnce(UNREAL_INTERACT_VERSION - 1)
     render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={() => {}} onInstalled={() => {}} />)
     const row = (await screen.findByText('Plugins/DTHCharacterStudioInteract')).closest('label')!
     expect(row.querySelector('input')!.checked).toBe(true)
+    expect(row.textContent).toContain('out of date')
+  })
+
+  it('pre-ticks a current contact plugin whose binaries are for another engine build', async () => {
+    // The project moved from 5.6 to 5.7: the Version still matches, and Unreal
+    // refuses the binaries. Only the BuildId says so.
+    unrealProjectState.mockResolvedValueOnce({
+      ...state,
+      engineAssociation: '5.7',
+      dthPresent: true,
+      installedPlugins: ['DTHCharacterStudioInteract'],
+      bridgeVersion: 0,
+      interactVersion: UNREAL_INTERACT_VERSION,
+      interactBuildId: '43139311',
+    })
+    render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={() => {}} onInstalled={() => {}} />)
+    const row = (await screen.findByText('Plugins/DTHCharacterStudioInteract')).closest('label')!
+    expect(row.querySelector('input')!.checked).toBe(true)
+    expect(row.textContent).toContain('compiled for another engine build')
+  })
+
+  it('leaves a current contact plugin for this engine build alone', async () => {
+    unrealProjectState.mockResolvedValueOnce({
+      ...state,
+      engineAssociation: '5.7',
+      dthPresent: true,
+      installedPlugins: ['DTHCharacterStudioInteract'],
+      bridgeVersion: 0,
+      interactVersion: UNREAL_INTERACT_VERSION,
+      interactBuildId: '47537391',
+    })
+    render(<UnrealUtilsPanel open uprojectPath={UPROJECT} onClose={() => {}} onInstalled={() => {}} />)
+    const row = (await screen.findByText('Plugins/DTHCharacterStudioInteract')).closest('label')!
+    expect(row.querySelector('input')!.checked).toBe(false)
+    expect(row.textContent).toContain('installed — a check overwrites it')
   })
 
   it('leaves an already-installed item unticked — and installs it when ticked', async () => {
@@ -174,6 +211,7 @@ describe('UnrealUtilsPanel', () => {
     // drawer says so and leaves the row off — re-installing is a deliberate
     // tick, never the default.
     unrealProjectState.mockResolvedValueOnce({
+      ...state,
       engineAssociation: '5.7',
       dthPresent: false,
       installedPlugins: ['DTHCharacterStudioRunner'],
@@ -199,6 +237,7 @@ describe('UnrealUtilsPanel', () => {
 
   it('lists every build UNCHECKED when the engine association is a source-build GUID', async () => {
     unrealProjectState.mockResolvedValueOnce({
+      ...state,
       engineAssociation: '{1AC42E62-5A4F-2D31-A3C4-9DA2BBBB78A2}',
       dthPresent: false,
       installedPlugins: [],
@@ -208,9 +247,12 @@ describe('UnrealUtilsPanel', () => {
     await waitFor(() => expect(screen.getByText('DTH content')).toBeTruthy())
 
     expect(screen.getByText(/Engine version unknown/)).toBeTruthy()
-    // ALL builds listed (both DazToUnreal builds + AnyTool + the studio's three)…
+    // ALL builds listed (both DazToUnreal builds + AnyTool + the studio's two).
+    // Interact is not: it is compiled with the project's engine, and the
+    // studio found none for a source build…
     const boxes = screen.getAllByRole<HTMLInputElement>('checkbox')
-    expect(boxes).toHaveLength(6)
+    expect(boxes).toHaveLength(5)
+    expect(screen.queryByText('Plugins/DTHCharacterStudioInteract')).toBeNull()
     // …but only the engine-independent pair starts checked: DTH content and the
     // bridge carry no binaries, so an unknown engine cannot make them wrong.
     expect(boxes.filter((box) => box.checked)).toHaveLength(2)
@@ -283,6 +325,7 @@ describe('UnrealUtilsPanel', () => {
     // arriving to find the very row it meant left unticked (because it IS
     // installed) would make the fix look like it wasn't offered.
     unrealProjectState.mockResolvedValueOnce({
+      ...state,
       engineAssociation: '5.7',
       dthPresent: true,
       installedPlugins: ['DTHCharacterStudioRunner'],
@@ -302,6 +345,7 @@ describe('UnrealUtilsPanel', () => {
 
   it('ticks nothing (and says so) when the project already has everything', async () => {
     unrealProjectState.mockResolvedValueOnce({
+      ...state,
       engineAssociation: '5.7',
       dthPresent: true,
       installedPlugins: ['DTHCharacterStudioRunner', 'DazToUnreal', 'AnyTool'],

@@ -49,7 +49,9 @@ void FAnimNode_DTHShaftGuide::PreUpdate(const UAnimInstance* InAnimInstance)
 		return;
 	}
 	if (bEvaluated) Component->ReportGuide(float(Weight), AnimatedTip);
-	Component->UpdateGuide();
+	// Not UpdateGuide: that may swap the post-process anim instance, and this
+	// runs while an anim instance of the same mesh updates.
+	Component->RefreshGuideInput();
 	const FDTHGuideInput& Next = Component->GetGuideInput();
 	// Keep the last target while fading out.
 	Input.bHasTarget = Next.bHasTarget;

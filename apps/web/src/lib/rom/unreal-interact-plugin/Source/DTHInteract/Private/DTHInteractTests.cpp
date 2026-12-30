@@ -1,3 +1,4 @@
+#include "DTHInteract.h"
 #include "DTHInteractCore.h"
 #include "Misc/AutomationTest.h"
 
@@ -15,6 +16,18 @@ bool FDTHInteractContactTest::RunTest(const FString&)
 	TestFalse(TEXT("too far"), EvaluateContact(O, A, FVec(0, 0, 50), S).bInContact);
 	TestEqual(TEXT("half diameter"), ScaleByDiameter(1.0, S.FullOpenDiameter / 2, S), 0.5);
 	TestEqual(TEXT("unknown diameter"), ScaleByDiameter(0.7, 0.0, S), 0.7);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDTHInteractGuideNameTest, "DTHInteract.GuideName", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDTHInteractGuideNameTest::RunTest(const FString&)
+{
+	// The runtime, the editor and the cook all find a guide by this name, from
+	// the mesh alone. It must not depend on how the path is spelled.
+	const FString Name = DTHInteract::GuidePackageName(TEXT("Matt G9"), TEXT("/Game/Characters/Matt/Matt G9.Matt G9"));
+	TestTrue(TEXT("lives in the guide folder"), Name.StartsWith(FString(DTHInteract::GuideFolder) + TEXT("/ABP_DTH_Guide_Matt_G9_")));
+	TestEqual(TEXT("ignores the case of the path"), DTHInteract::GuidePackageName(TEXT("Matt G9"), TEXT("/game/characters/matt/MATT G9.matt g9")), Name);
+	TestNotEqual(TEXT("differs per folder"), DTHInteract::GuidePackageName(TEXT("Matt G9"), TEXT("/Game/Other/Matt G9.Matt G9")), Name);
 	return true;
 }
 
