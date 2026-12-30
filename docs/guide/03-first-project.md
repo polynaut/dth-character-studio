@@ -78,8 +78,8 @@ never deletes anything.
     [Send to Unreal](./06-into-houdini.md#send-to-unreal) work. Restart the editor
     once after installing it;
   - the optional **DTH Character Studio Interact** plugin, also **built in**.
-    It opens the Golden Palace morph when a Dicktator figure meets a Golden
-    Palace figure, and keeps the Dicktator shaft on that opening. The studio
+    It opens the vaginal or anal morph when a Dicktator figure meets its
+    partner, and keeps the Dicktator shaft on that opening. The studio
     compiles it for your engine, so the row only shows once the studio has
     found that engine. It starts unticked, unless the project already holds
     an older copy of it. See

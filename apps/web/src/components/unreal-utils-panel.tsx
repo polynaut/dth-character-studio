@@ -582,8 +582,8 @@ export function UnrealUtilsPanel({
                 </p>
                 <p>
                   <strong>DTH Character Studio Interact</strong> is the other built-in plugin. In
-                  Play, it opens the Golden Palace morph from the distance between the figures and
-                  keeps the Dicktator shaft on that opening. It is C++ so that it can also run in a
+                  Play, it opens the vaginal or anal morph from the distance between the figures
+                  and keeps the Dicktator shaft on that opening. It is C++ so that it can also run in a
                   packaged game, which has not been tested yet. The studio compiles it for this
                   project&apos;s engine. That needs Windows, an engine from the Epic launcher and
                   the Visual Studio C++ build tools, and Unreal must be closed.

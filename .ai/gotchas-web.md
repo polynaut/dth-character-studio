@@ -1003,6 +1003,25 @@ expands it inline: once paired, the partner's state rows come first, then the
 selected component's own, followed by a second set of editable rows. The
 **State** subcategory starts collapsed.
 
+## The anal path runs along the rectum chain (measured 2026-12-30)
+
+Measured on the FBX exports of one Golden Palace and one Dicktator figure:
+
+- `rectum_01` sits within 0.03 cm of `anus_01`, at the entrance. `anus_02`
+  lies about 1.2 cm outside it. `rectum_01..07` is a straight 9.3 / 9.9 cm
+  chain, and the open canal stays within 0.2 cm of it.
+- The local bone axes differ: the chain runs along +Z on Golden Palace and
+  along +X on Dicktator. Hence the axis is taken from `rectum_01` to
+  `rectum_07`.
+- The morphs are `genAnusOpen` and `dk9AnusOpen`. `GP_Anus_Open` 0.9 gave
+  22.1 cm around at weight 1 and 19.5 cm at 0.8. `DK_Anus_Open1` 0.9 only
+  widened the entrance to about 1.5 cm.
+- The openings lie 4.9 cm and 45 degrees apart (up to 62 in a clip), and
+  their axes cross. On two vaginal clips a tip inside was at times
+  nearer the anal axis than the vaginal one, while the miss of the whole
+  shaft and its angle to the axis favoured the vaginal opening in every
+  sampled frame. No anal clip was available.
+
 ## `RunUAT BuildPlugin` rewrites the `.uplugin` (measured 2026-12-30, UE 5.7)
 
 The manifest that goes into the compile is not the one that comes out. The

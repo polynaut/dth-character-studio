@@ -30,7 +30,7 @@ import {
  * 3. replace this entry with the new version and the hash the failure prints.
  */
 const PINNED_SOURCES: Record<number, string> = {
-  10: '5d635be5dccd77e6',
+  11: 'fed322329cd84f7f',
 }
 
 function sourcesHash(files: Record<string, string>): string {
@@ -92,7 +92,7 @@ describe('unreal interact plugin', () => {
   it('keeps the defaults of the settings and the solver in step', () => {
     const core = files['Source/DTHInteract/Public/DTHInteractCore.h']
     const settings = files['Source/DTHInteract/Public/DTHInteract.h']
-    for (const name of ['PairDistance', 'ApproachDistance', 'FullOpenCircumference']) {
+    for (const name of ['PairDistance', 'ApproachDistance', 'FullOpenCircumference', 'AnalFullOpenCircumference']) {
       const value = (text: string) => Number(new RegExp(`${name} = ([\\d.]+)`).exec(text)?.[1])
       expect(value(settings)).toBe(value(core))
     }

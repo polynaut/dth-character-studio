@@ -169,9 +169,14 @@ a plain browser with native features as no-ops):
     version or for binaries of another engine build.
   - `DTHInteract` (Runtime): `UDTHInteractSubsystem` attaches a
     `UDTHInteractComponent` to each figure in game worlds and pairs them. The
-    component drives `genVaginaOpen` from the distance between `gp9_vagina`
-    and `dk9_glans_tip`, scaled by shaft circumference. `FAnimNode_DTHShaftGuide`
-    bends `dk9_shaft_01..10` plus one rigid segment to the tip along a Bezier
+    component drives the morph of one opening (`FindOpenings`: `genVaginaOpen`
+    at `gp9_vagina`, `genAnusOpen` / `dk9AnusOpen` along the `rectum_01..07`
+    chain) from its distance to `dk9_glans_tip`, scaled by shaft
+    circumference. A pair uses one opening at a time: the receiver's
+    `TargetOpening`, else the shaft's, else the project default, where `Auto`
+    scores miss distance plus angle (`OpeningCost`). A Dicktator figure
+    receives only with `bDicktatorReceives` on a hand-added component.
+    `FAnimNode_DTHShaftGuide` bends `dk9_shaft_01..10` plus one rigid segment to the tip along a Bezier
     curve into the opening. The math is engine-free in `DTHInteractCore.h`,
     tested by the `DTHInteract.*` automation tests.
   - `DTHInteractEditor` (UncookedOnly): the graph node, and one generated

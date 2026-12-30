@@ -1,7 +1,7 @@
 /**
- * The studio's Unreal contact plugin: Golden Palace opening morphs from the
- * live distance between `gp9_vagina` and `dk9_glans_tip`, and the Dicktator
- * shaft guided onto that posed axis.
+ * The studio's Unreal contact plugin: vaginal and anal opening morphs from the
+ * live distance between an opening and `dk9_glans_tip`, and the Dicktator
+ * shaft guided onto that opening's posed axis.
  *
  * Separate from the Runner on purpose. The Runner imports exports and is
  * versioned by {@link UNREAL_BRIDGE_VERSION}; this plugin only watches a level
@@ -55,6 +55,9 @@ export const UNREAL_INTERACT_UPLUGIN = `${UNREAL_INTERACT_NAME}.uplugin`
  *   circumference, measured around cross-sections. The DTH Shaft Guide node
  *   holds that value, measures it again on request (Recalibrate) and takes
  *   an override that survives measuring and rebuilding.
+ * - 11 — anal contact. A pair uses the vaginal or the anal opening, picked
+ *   from where the animated shaft points or set by hand, and a Dicktator
+ *   figure can take the receiving part.
  */
 export const UNREAL_INTERACT_VERSION = bridgeVersionFrom(manifest)
 

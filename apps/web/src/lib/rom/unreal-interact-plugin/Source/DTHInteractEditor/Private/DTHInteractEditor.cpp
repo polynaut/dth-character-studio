@@ -20,6 +20,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/Actor.h"
 #include "Framework/Notifications/NotificationManager.h"
 #include "GameDelegates.h"
 #include "Kismet2/BlueprintEditorUtils.h"
@@ -46,7 +47,7 @@ FText UAnimGraphNode_DTHShaftGuide::GetNodeTitle(ENodeTitleType::Type) const
 
 FText UAnimGraphNode_DTHShaftGuide::GetTooltipText() const
 {
-	return LOCTEXT("Tooltip", "Bends the Dicktator shaft through the opening of the paired Golden Palace figure. Place it last in the graph.");
+	return LOCTEXT("Tooltip", "Bends the Dicktator shaft through the vaginal or anal opening of the paired figure. Place it last in the graph.");
 }
 
 FText UAnimGraphNode_DTHShaftGuide::GetMenuCategory() const
@@ -436,10 +437,17 @@ private:
 			if (!IsValid(*It) || It->GetWorld() != World) continue;
 			USkeletalMesh* Mesh = It->GetSkeletalMeshAsset();
 			if (!Mesh) continue;
-			if (DTHInteract::HasShaft(Mesh)) Shafts.Add(Mesh);
+			if (DTHInteract::HasShaft(Mesh))
+			{
+				const AActor* Owner = It->GetOwner();
+				const UDTHInteractComponent* Component = Owner ? Owner->FindComponentByClass<UDTHInteractComponent>() : nullptr;
+				if (!Component || !Component->bDicktatorReceives) Shafts.Add(Mesh);
+				else if (!bAnyOpening) bAnyOpening = !DTHInteract::FindOpenings(Mesh).IsEmpty();
+			}
 			else if (!bAnyOpening) bAnyOpening = DTHInteract::HasOpening(Mesh);
 		}
-		// A project that only shows Dicktator figures gets no generated assets.
+		// A project that only shows Dicktator figures, none of them receiving,
+		// gets no generated assets.
 		if (!bAnyOpening) return;
 		for (USkeletalMesh* Mesh : Shafts)
 		{
