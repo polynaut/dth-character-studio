@@ -123,8 +123,9 @@ Three kinds, and they are NOT interchangeable:
   the coverage test asserts a 1:1 match and fails on either a missing file or an
   orphan.
 - **Clips** (`docs/guide/clips/*.webp`) — same idea via `pnpm clips`.
-- **Hand-taken** — Daz/Houdini captures the studio cannot produce. Only the user
-  can retake these.
+- **Hand-taken** — Daz/Houdini/Unreal captures the studio cannot produce
+  (user-attachments links, or `screenshots/capture-*.png` in the repo). Only
+  the user can retake these.
 
 Audit:
 
