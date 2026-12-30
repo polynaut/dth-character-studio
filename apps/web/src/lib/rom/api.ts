@@ -314,6 +314,7 @@ export type {
 
 // --- shape transfer: a shape's body onto Genesis 9, through Daz's own utility -
 export {
+  applyShape,
   existingTransferMorphs,
   fetchShapeTransferSetup,
   runShapeTransfer,

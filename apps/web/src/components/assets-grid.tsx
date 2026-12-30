@@ -7,6 +7,7 @@ import { Portrait } from '#/components/portrait.tsx'
 import { BulkDeleteDialog } from '#/components/bulk-delete-dialog.tsx'
 import houdiniLogo from '#/assets/houdini-logo.svg'
 import { deleteAsset, listAssets, openScene } from '#/lib/rom/api.ts'
+import { transferName } from '#/lib/rom/shape-transfer.ts'
 import { shapeLabel } from '#/lib/shape-scene.ts'
 import type { DazAsset } from '#/lib/rom/storage.ts'
 
@@ -128,9 +129,9 @@ export function AssetsGrid({
                 {asset.shape && (
                   <div className="text-xs text-muted-foreground">{shapeLabel(asset.shape)}</div>
                 )}
-                {asset.transfer && (
+                {asset.transfers && asset.transfers.length > 0 && (
                   <StatusIndicator tone="success" size="sm" className="mt-1">
-                    Transferred to Genesis 9: {asset.transfer.morphs.map((m) => m.name).join(', ')}
+                    Transferred to Genesis 9: {asset.transfers.map(transferName).join(', ')}
                   </StatusIndicator>
                 )}
                 {asset.description && (

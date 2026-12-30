@@ -44,10 +44,21 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 }))
 vi.mock('@tauri-apps/plugin-shell', () => ({ open: async () => {} }))
 
-const { existingTransferMorphs, fetchShapeTransferSetup, listAssets, runShapeTransfer } =
-  await import('./api')
-const { morphNameProblem, parseTransferResult, shapeTransferScript, transferMorphPath } =
-  await import('./shape-transfer.ts')
+const {
+  applyShape,
+  existingTransferMorphs,
+  fetchShapeTransferSetup,
+  listAssets,
+  runShapeTransfer,
+} = await import('./api')
+const { appliedDials, applyShapeScript, dialValues } = await import('./apply-shape.ts')
+const {
+  morphNameProblem,
+  parseRunResult,
+  shapeTransferScript,
+  transferMorphPath,
+  transferResultSchema,
+} = await import('./shape-transfer.ts')
 
 interface Job {
   runId: string
@@ -88,6 +99,16 @@ const report = (job: Job, extra: object) =>
     }),
   )
 const MORPH = { kind: 'body', name: 'Lara Body', file: transferMorphPath(LIBRARY, 'Lara Body') }
+
+const EARLIER = {
+  at: '2026-12-01T10:00:00.000Z',
+  morphs: [MORPH],
+  resetDials: [
+    { name: 'PBMLegsLength', label: 'Legs Length', value: 0.5 },
+    { name: 'Nipples Tip Adjust', label: 'Nipples Tip Adjust', value: 0.46 },
+  ],
+  proportionHeight: 0.235,
+}
 
 function transfer(extra: object = {}, signal = new AbortController().signal) {
   const stages: Array<string> = []
@@ -143,18 +164,24 @@ describe('the script of one run', () => {
     const script = shapeTransferScript(job)
     expect(script).toMatch(/^[\n\t\x20-\x7e]*$/)
     expect(jobIn(script)).toMatchObject(job)
-    // A broken template would otherwise only show in Daz.
-    // oxlint-disable-next-line no-implied-eval -- parsed, never run
-    expect(() => new Function(script)).not.toThrow()
+    const apply = applyShapeScript({ ...job, shape: [], dials: [] })
+    for (const text of [script, apply]) {
+      // A broken template would otherwise only show in Daz.
+      // oxlint-disable-next-line no-implied-eval -- parsed, never run
+      expect(() => new Function(text)).not.toThrow()
+      expect(text).toContain('function report(')
+      expect(text.replace(/\/\/.*/g, '')).not.toContain('__DTH_')
+    }
   })
 
   it('reads only a complete result of its own run', () => {
     const job = { runId: 'mine', resultPath: '/r', morphName: '', resetMorphs: [] }
     report(job, {})
     const text = files.get('/r')!
-    expect(parseTransferResult(text, 'mine')?.stage).toBe('waiting')
-    expect(parseTransferResult(text, 'other')).toBeNull()
-    expect(parseTransferResult(text.slice(0, 40), 'mine')).toBeNull()
+    const parse = (raw: string, runId: string) => parseRunResult(transferResultSchema, raw, runId)
+    expect(parse(text, 'mine')?.stage).toBe('waiting')
+    expect(parse(text, 'other')).toBeNull()
+    expect(parse(text.slice(0, 40), 'mine')).toBeNull()
   })
 
   it('refuses a name that is no file name', () => {
@@ -184,23 +211,41 @@ describe('a transfer', () => {
     expect(launches).toEqual([
       { installFolder: '/daz6', scenePath: '/appdata/shape-transfer.dsa' },
     ])
-    expect((await shape()).transfer).toEqual({
-      morphs: [MORPH],
-      resetDials: [{ name: 'PBMLegsLength', label: 'Legs Length', value: 0.5 }],
-      proportionHeight: 0.235,
-    })
+    expect((await shape()).transfers).toEqual([
+      {
+        at: expect.any(String),
+        morphs: [MORPH],
+        resetDials: [{ name: 'PBMLegsLength', label: 'Legs Length', value: 0.5 }],
+        proportionHeight: 0.235,
+      },
+    ])
     // The list equals the one in Settings, so the shape keeps following it.
     expect((await shape()).resetMorphs).toBeUndefined()
   })
 
   it('returns a cancelled conversion as failed and keeps the earlier transfer', async () => {
-    const earlier = { morphs: [MORPH], resetDials: [], proportionHeight: 0 }
-    files.set(REGISTRY, JSON.stringify([{ ...SHAPE, transfer: earlier }]))
+    files.set(REGISTRY, JSON.stringify([{ ...SHAPE, transfers: [EARLIER] }]))
     onLaunch = (job) => report(job, { stage: 'failed', error: 'No morph was created' })
     const { done } = transfer({ resetMorphs: ['Nipple', 'Hips'] })
     await vi.advanceTimersByTimeAsync(1000)
     expect((await done).error).toBe('No morph was created')
-    expect(await shape()).toMatchObject({ transfer: earlier, resetMorphs: ['Nipple', 'Hips'] })
+    expect(await shape()).toMatchObject({
+      transfers: [EARLIER],
+      resetMorphs: ['Nipple', 'Hips'],
+    })
+  })
+
+  it('remembers one transfer per morph name, the latest first', async () => {
+    const slim = { ...EARLIER, morphs: [{ ...MORPH, name: 'Slim Body' }] }
+    files.set(REGISTRY, JSON.stringify([{ ...SHAPE, transfers: [slim, EARLIER] }]))
+    onLaunch = (job) =>
+      report(job, { stage: 'done', morphs: [{ ...MORPH, name: 'LARA Body' }], proportionHeight: 0.1 })
+    const { done } = transfer({ morphName: 'LARA' })
+    await vi.advanceTimersByTimeAsync(1000)
+    await done
+    const names = (await shape()).transfers?.map((t) => t.morphs[0].name)
+    // "Lara Body" is the same file on Windows, so its record goes with it.
+    expect(names).toEqual(['LARA Body', 'Slim Body'])
   })
 
   it('ends when Daz Studio is closed, and puts the earlier morph back', async () => {
@@ -245,5 +290,107 @@ describe('a transfer', () => {
   it('names the morphs it would replace', async () => {
     files.set(MORPH.file, 'earlier')
     expect(await existingTransferMorphs('Lara', true)).toEqual(['Lara Body'])
+  })
+})
+
+describe('applying a transfer', () => {
+  const SCENE = '/games/Demo/Lara/Lara_Outfit.duf'
+  const run = (extra: object = {}) => {
+    const done = applyShape({
+      data: {
+        projectId: PROJECT,
+        assetId: 'lara',
+        transfer: 'Lara Body',
+        scenePath: SCENE,
+        ...extra,
+      },
+      signal: new AbortController().signal,
+    })
+    done.catch(() => {})
+    return done
+  }
+  beforeEach(() => {
+    files.set(REGISTRY, JSON.stringify([{ ...SHAPE, transfers: [EARLIER] }]))
+    files.set(MORPH.file, 'morph')
+    files.set(SCENE, 'scene')
+  })
+
+  it('sets the morph, the height and the dials Genesis 9 has', async () => {
+    let started: unknown
+    onLaunch = (job) => {
+      started = job
+      files.set(
+        job.resultPath,
+        JSON.stringify({
+          runId: job.runId,
+          stage: 'done',
+          error: '',
+          missingDials: [],
+          otherShapes: [{ label: 'Strong', value: 0.5 }],
+        }),
+      )
+    }
+    const done = run()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect((await done).otherShapes).toEqual([{ label: 'Strong', value: 0.5 }])
+    expect(launches).toEqual([{ installFolder: '/daz6', scenePath: '/appdata/apply-shape.dsa' }])
+    expect(started).toMatchObject({
+      scenePath: SCENE,
+      shape: [
+        { name: 'Lara Body', value: 1 },
+        { name: 'body_bs_ProportionHeight', value: 0.235 },
+      ],
+      dials: [{ name: 'body_bs_ProportionLegsLength', value: 0.415 }],
+    })
+  })
+
+  it('starts nothing without the scene, the morph or a closed Daz Studio', async () => {
+    dazRunning = true
+    await expect(run()).rejects.toThrow('Close Daz Studio first')
+    dazRunning = false
+    files.delete(MORPH.file)
+    await expect(run()).rejects.toThrow('Lara Body.dsf is missing')
+    files.set(MORPH.file, 'morph')
+    await expect(run({ scenePath: '/gone.duf' })).rejects.toThrow('/gone.duf is missing')
+    await expect(run({ transfer: 'Slim Body' })).rejects.toThrow('not in the project')
+    expect(launches).toEqual([])
+  })
+
+  it('says so when Daz Studio is closed halfway', async () => {
+    onLaunch = () => setTimeout(() => (dazRunning = false), 1500)
+    const done = run()
+    await vi.advanceTimersByTimeAsync(3000)
+    await expect(done).rejects.toThrow('closed before the shape was on the figure')
+  })
+
+  it('adds up dials that go to the same Genesis 9 dial', () => {
+    const resetDials = [
+      { name: 'PBMAreolaeDiameter', label: 'Areolae Diameter', value: 1 },
+      { name: 'Areola Size', label: 'Areola Size', value: 0.5 },
+      { name: 'Nipples Apply', label: 'Nipples Apply', value: 1 },
+    ]
+    expect(dialValues(appliedDials({ resetDials }, 'female'))).toEqual([
+      { name: 'body_bs_NipplesAreolaeDiameterFeminine', value: expect.closeTo(0.945) },
+    ])
+  })
+
+  it('picks the dial of the figure’s gender and names what has no counterpart', () => {
+    const resetDials = [
+      { name: 'PBMAreolaeDiameter', label: 'Areolae Diameter', value: 1 },
+      { name: 'PBMAreolaePerk', label: 'Areolae Perk', value: 1 },
+      { name: 'constructor', label: 'Odd', value: 1 },
+    ]
+    const targets = (gender: 'female' | 'male') =>
+      appliedDials({ resetDials }, gender).map((d) => d.target?.name ?? null)
+    expect(targets('female')).toEqual([
+      'body_bs_NipplesAreolaeDiameterFeminine',
+      'body_bs_NipplesAreolaeDepthFeminine',
+      null,
+    ])
+    expect(targets('male')).toEqual([
+      'body_bs_NipplesAreolaeDiameterMasculine',
+      null,
+      null,
+    ])
   })
 })

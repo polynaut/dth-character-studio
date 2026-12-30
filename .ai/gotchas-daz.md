@@ -809,6 +809,33 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
     figure the morph was off by up to 45 cm. Bones, figure transform and `/Pose Controls` dials at zero give the same morph to the
     last digit as a figure that never was posed.
   - `body_bs_ProportionHeight` is dialed on the target figure, not in the morph.
+- **"Adjust Rigging to Shape" from script** (measured 2026-12-29, DS 6.26; `apply-shape.dsa`):
+  `new DzShapeRiggingAdjuster()`, `setFigure(fig)`, `doAdjustments()`. It moved 138 bones by
+  up to 5.2 cm for one transferred body.
+  - The result is in the SCENE, not in the morph `.dsf`: it has to run once per scene, and
+    survives save and reopen. A second run on the same figure moves at most 0.05 cm.
+  - **On a posed figure the fit is up to 0.6 cm off.** Zero the pose, adjust, put it back:
+    then the bones match an unposed run exactly.
+- **The same G8.1 dial moves G9 by another amount** (0.5 on the stock figures, DS 6.26):
+  Legs Length 8.98 cm vs. 10.73, Torso Length 1.16 vs. 1.63, Shape Shift lengths equal.
+  Breasts Up-Down is a node-owned pose dial on G9 (`body_ctrl_BreastsUp-Down`), and
+  `body_bs_Navel_HD3` stands at 1 by default.
+  - **To find a counterpart, let Daz convert the dial.** Set ONE G8.1 dial to 1 on the stock
+    figure, run Shape Transfer, subtract the conversion of the untouched figure: that is the
+    dial on the G9 mesh. Fit the G9 morphs to it by least squares. The factor and the cosine
+    (1 = same shape) per dial, base mesh only, 28 female and 8 male dials against 370 morphs:
+    Up-Down 2.0 (0.97), Breasts Size → `body_bs_BreastsLarge` 0.9 (0.96), Cleavage 1.6 (0.95),
+    Voluptuous 1.6 (0.94), Areolae Diameter 0.73 (0.85), Areolae Perk → Areolae Depth 0.93
+    (0.82), Navel Depth 0.82 (0.74), Areolae Depth 0.32 (0.73), Navel Size 0.93 (0.55).
+    Zev0's Breast Control: Areola Depth 0.6 (0.76), Areola Size → Areolae Diameter 0.43 (0.71).
+    Male: Areolae Depth 0.81 (0.73), Areolae Diameter 1.31 (0.52). No nipple dial has a match
+    above 0.7. The table in `apply-shape.ts` is these numbers.
+  - The factors hold on a real body too. On two versions of a shaped G8.1F, applied to G9 and
+    rigging-adjusted: Up-Down 2.0 / 1.9 (cosine only 0.85), Cleavage 1.7 / 1.7, Large 0.88 / 0.89,
+    Voluptuous 1.6 / 1.6.
+  - Up-Down turns the pectoral bones, 10 degrees at 1 on both generations. Past 1 the L/R
+    dials it drives, the bones' XRotate and the corrective morph each clamp on their own, so
+    unclamping the dial alone does nothing. `freeDriven` in `shape-common.dsa` frees them.
 - **`openFile(scene, true)` into an EMPTY scene still names the scene** after that file,
   so a Ctrl+S overwrites it (measured 2026-12-29, DS 6.26). Add any node first and
   `Scene.getFilename()` stays empty.

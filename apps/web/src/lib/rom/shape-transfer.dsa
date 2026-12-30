@@ -11,16 +11,7 @@ var oJob = __DTH_SHAPE_TRANSFER_JOB__;
 var oResult = { runId: oJob.runId, stage: "preparing", error: "", cancelled: false, morphs: [],
 	resetDials: [], drivenDials: [], poseDials: [], posed: false, proportionHeight: 0 };
 
-function report(sStage){
-	oResult.stage = sStage;
-	var oFile = new DzFile(oJob.resultPath);
-	if(!oFile.open(DzFile.WriteOnly)) return;
-	// DzFile.write encodes in the system code page: keep the text ASCII.
-	oFile.write(JSON.stringify(oResult).replace(/[^\x00-\x7f]/g, function(sChar){
-		return "\\u" + ("000" + sChar.charCodeAt(0).toString(16)).slice(-4);
-	}));
-	oFile.close();
-}
+// __DTH_SHAPE_COMMON__
 
 function normalize(s){
 	return String(s || "").toLowerCase().replace(/[\s_\-]/g, "");
@@ -41,39 +32,6 @@ function isResetDial(oProp, oMod){
 	return false;
 }
 
-// Morph modifiers on the object, and the float dials the node itself owns.
-function forEachDial(oNode, fnVisit){
-	var oObj = oNode.getObject();
-	for(var i = 0; i < oObj.getNumModifiers(); i++){
-		var oMod = oObj.getModifier(i);
-		if(oMod.inherits("DzMorph")) fnVisit(oMod.getValueControl(), oMod);
-	}
-	for(var j = 0; j < oNode.getNumProperties(); j++){
-		var oProp = oNode.getProperty(j);
-		if(!oProp.inherits("DzFloatProperty")) continue;
-		var sPath = String(oProp.getPath());
-		if(sPath.indexOf("/Pose Controls") == 0 || sPath.indexOf("/Actor") == 0 || sPath.indexOf("/Shapes") == 0) fnVisit(oProp, null);
-	}
-}
-
-// A figure is a skeleton that follows nothing: a genital graft is a skeleton
-// named "Genesis8..." too, but it follows the character.
-function findFigure(rName){
-	var aFound = [];
-	for(var i = 0; i < Scene.getNumSkeletons(); i++){
-		var oSkeleton = Scene.getSkeleton(i);
-		if(!oSkeleton.getFollowTarget() && rName.test(String(oSkeleton.getName()))) aFound.push(oSkeleton);
-	}
-	return aFound.length == 1 ? aFound[0] : null;
-}
-
-function setZero(oProp){
-	var bLocked = oProp.isLocked();
-	if(bLocked) oProp.lock(false);
-	oProp.setValue(0);
-	if(bLocked) oProp.lock(true);
-}
-
 // Zero the reset dials. Only a dial's OWN value is recorded and cleared: what a
 // controller adds on top disappears with that controller, or stays in the shape.
 function resetDials(oFigure){
@@ -85,31 +43,10 @@ function resetDials(oFigure){
 	for(var i = 0; i < aDials.length; i++){
 		if(Math.abs(aDials[i].own) < 1e-6) continue;
 		oResult.resetDials.push({ name: aDials[i].name, label: String(aDials[i].prop.getLabel()), value: aDials[i].own });
-		setZero(aDials[i].prop);
+		setDial(aDials[i].prop, 0);
 	}
 	for(var j = 0; j < aDials.length; j++)
 		if(Math.abs(aDials[j].prop.getValue()) > 1e-6) oResult.drivenDials.push(String(aDials[j].prop.getLabel()));
-}
-
-// The utility converts the figure as it stands: a bent arm ends up in the body
-// morph, a smile in the head morph. Scales stay, they are part of the shape.
-function zeroPose(oFigure){
-	forEachDial(oFigure, function(oProp){
-		if(String(oProp.getPath()).indexOf("/Pose Controls") != 0 || Math.abs(oProp.getRawValue()) < 1e-6) return;
-		oResult.poseDials.push(String(oProp.getLabel()));
-		setZero(oProp);
-	});
-	var aNodes = [oFigure].concat(oFigure.getAllBones());
-	for(var i = 0; i < aNodes.length; i++){
-		var oNode = aNodes[i];
-		var aTransforms = [oNode.getXRotControl(), oNode.getYRotControl(), oNode.getZRotControl(),
-			oNode.getXPosControl(), oNode.getYPosControl(), oNode.getZPosControl()];
-		for(var j = 0; j < aTransforms.length; j++){
-			if(Math.abs(aTransforms[j].getRawValue()) < 1e-6) continue;
-			oResult.posed = true;
-			setZero(aTransforms[j]);
-		}
-	}
 }
 
 // Everything that is not the figure itself. A geograft adds points to the mesh
@@ -189,7 +126,13 @@ function run(){
 	var oShape = findFigure(/^Genesis8(_1)?(Female|Male)$/);
 	if(!oShape) return "The shape scene does not hold exactly one Genesis 8 or 8.1 character.";
 	resetDials(oShape);
-	zeroPose(oShape);
+	// The utility converts the figure as it stands: a bent arm would end up in
+	// the body morph, a smile in the head morph.
+	var aPose = zeroPose(oShape);
+	for(var p = 0; p < aPose.length; p++){
+		if(aPose[p].dial) oResult.poseDials.push(String(aPose[p].prop.getLabel()));
+		else oResult.posed = true;
+	}
 	stripFigure(oShape);
 	// The dialog names the morphs after the figure, and proposes the figure's
 	// resolution: at High it converts at a subdivision Genesis 9 can't take.

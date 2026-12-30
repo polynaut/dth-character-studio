@@ -51,8 +51,9 @@ export interface DazAsset {
   /** A shape's own list of morphs to reset before its transfer. Unset = the list
    *  in Settings. */
   resetMorphs?: Array<string>
-  /** What a shape's last successful transfer to Genesis 9 produced. */
-  transfer?: ShapeTransfer
+  /** What a shape's transfers to Genesis 9 produced, one per morph name, the
+   *  latest first. */
+  transfers?: Array<ShapeTransfer>
   /** Display name (defaults to the scene's file name; user-editable). */
   name: string
   /** Absolute path to the asset's Daz scene (.duf) — inside `.assets` when copied,
@@ -85,13 +86,18 @@ function readShapeInfo(raw: unknown): ShapeInfo | null {
  *  shape without its generation and gender can't be offered as one. */
 function readKind(
   a: Partial<DazAsset>,
-): Pick<DazAsset, 'kind' | 'shape' | 'resetMorphs' | 'transfer'> {
+): Pick<DazAsset, 'kind' | 'shape' | 'resetMorphs' | 'transfers'> {
   if (a.kind === 'houdini-project') return { kind: 'houdini-project' }
   const shape = a.kind === 'shape' ? readShapeInfo(a.shape) : null
   if (!shape) return { kind: 'daz-scene' }
   const resetMorphs = z.array(z.string()).safeParse(a.resetMorphs).data
-  const transfer = shapeTransferSchema.safeParse(a.transfer).data
-  return { kind: 'shape', shape, ...(resetMorphs && { resetMorphs }), ...(transfer && { transfer }) }
+  const transfers = z.array(shapeTransferSchema).safeParse(a.transfers).data
+  return {
+    kind: 'shape',
+    shape,
+    ...(resetMorphs && { resetMorphs }),
+    ...(transfers && { transfers }),
+  }
 }
 
 async function readAssetRegistry(base: string): Promise<Array<DazAsset>> {
@@ -159,7 +165,7 @@ export async function addAsset(base: string, asset: DazAsset): Promise<DazAsset>
 export async function updateAsset(
   base: string,
   id: string,
-  patch: Partial<Pick<DazAsset, 'resetMorphs' | 'transfer'>>,
+  patch: Partial<Pick<DazAsset, 'resetMorphs' | 'transfers'>>,
 ): Promise<void> {
   return queueAssetMutation(async () => {
     const assets = await readAssetRegistry(base)

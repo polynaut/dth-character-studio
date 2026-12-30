@@ -86,7 +86,7 @@ Daz Studio 6 as the active installation (**Settings › General**).
 2. Choose the shape and name the morph. **Create a head morph too** is off, so you get the
    body alone.
 3. Check **Reset before the transfer**. Genesis 9 has these dials itself, so they are set
-   to 0 first and their values are listed afterwards. The list comes from
+   to 0 first and their values are remembered. The list comes from
    **Settings › Daz scripts**; changes here count for this shape only.
 4. Close Daz Studio 6 if it is open, then press **Start Daz Studio**.
 5. When Daz shows its dialog, press **Convert** and change nothing else there.
@@ -96,8 +96,25 @@ transfer, all in memory: your shape scene is never saved. The new morph is on Ge
 under **Shape Transfer**, and the shape's card names it. Transferring again under the same
 name replaces the morph; if you cancel, the earlier one stays.
 
-The utility also sets **Proportion Height** on the converted figure. That is not part of
-the morph, and the studio does not apply it to your character yet.
+### Applying the shape to a scene
+
+After a transfer the dialog goes straight on to **Apply to scene**. You can also come back
+at any time: **Shape Transfer** lists what this shape was **Already transferred** to, one
+entry per morph name.
+
+1. Pick one of the character's scenes. The table shows what Genesis 9 gets: the morph at
+   100 %, the **Proportion Height** Daz worked out, and the dials that were reset.
+2. Close Daz Studio 6 if it is open, then press **Apply shape**.
+3. Daz opens the scene with the shape on it and the rigging adjusted. **The scene is not
+   saved**: check the figure, then save it yourself. Do this for each outfit scene.
+
+- The same dial moves Genesis 9 by another amount than Genesis 8, so the values are scaled:
+  **Legs Length** × 0.83, **Breasts Up-Down** × 2, and so on. The table names each factor,
+  and the Genesis 9 dial where it is called something else.
+- **Thigh, Shin** and **Pelvic Length** need the product Shape Shift for Genesis 9.
+- Dials without a similar one on Genesis 9 say **not transferred**, the nipple dials for
+  example. Where areola and navel dials are scaled, the match is a rough one.
+- Shapes the figure already had stay on and add up with the new one. The dialog names them.
 
 ## On disk
 
