@@ -58,7 +58,7 @@ export function ShapeTransferButton({
         <ShapeTransferDialog
           projectId={projectId}
           shapes={shapes}
-          settingsMorphs={setup.resetMorphs}
+          rules={setup.rules}
           scenes={scenes}
           onClose={() => {
             setOpen(false)

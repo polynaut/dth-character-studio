@@ -16,20 +16,16 @@ import {
   Switch,
 } from '@dth/ui'
 import { ApplyShapeStep, GraftChoice } from '#/components/apply-shape-step.tsx'
-import { MorphIndexProvider } from '#/components/rom/morph-index-provider.tsx'
 import { ScenePreview } from '#/components/scene-preview.tsx'
-import { TransferMorphList } from '#/components/transfer-morph-list.tsx'
+import { TransferDials, useTransferPlan } from '#/components/transfer-dials.tsx'
 import { useTransferDazOpen } from '#/components/use-transfer-daz-open.ts'
-import {
-  existingTransferMorphs,
-  fetchMorphIndex,
-  runShapeTransfer,
-} from '#/lib/rom/api.ts'
+import { existingTransferMorphs, runShapeTransfer, setTransferRule } from '#/lib/rom/api.ts'
 import { morphNameProblem, transferMorphNames, transferName } from '#/lib/rom/shape-transfer.ts'
+import { resetPlan } from '#/lib/rom/transfer-plan.ts'
 import { shapeLabel } from '#/lib/shape-scene.ts'
 
-import type { MorphIndexEntry } from '#/lib/rom/api.ts'
 import type { ShapeTransfer, TransferResult, TransferStage } from '#/lib/rom/shape-transfer.ts'
+import type { TransferRules } from '#/lib/rom/transfer-plan.ts'
 import type { DazAsset } from '#/lib/rom/storage.ts'
 
 type Phase =
@@ -56,15 +52,15 @@ function suggestedName(shape: DazAsset): string {
 export function ShapeTransferDialog({
   projectId,
   shapes,
-  settingsMorphs,
+  rules: initialRules,
   scenes,
   onClose,
 }: {
   projectId: string
   /** The shapes to choose from; at least one. */
   shapes: Array<DazAsset>
-  /** The reset list from Settings, for every shape without one of its own. */
-  settingsMorphs: Array<string>
+  /** Settings → Daz scripts: the transfer rules for every shape. */
+  rules: TransferRules
   /** The character's scenes, the primary first; none for a fresh Genesis 9. */
   scenes: Array<string>
   onClose: () => void
@@ -73,8 +69,9 @@ export function ShapeTransferDialog({
   const [shape, setShape] = useState(shapes[0])
   const [morphName, setMorphName] = useState(() => suggestedName(shapes[0]))
   const [headMorph, setHeadMorph] = useState(false)
-  const [resetMorphs, setResetMorphs] = useState(shapes[0].resetMorphs ?? settingsMorphs)
-  const [editing, setEditing] = useState(false)
+  const [rules, setRules] = useState(initialRules)
+  const [choices, setChoices] = useState(shapes[0].transferChoices ?? {})
+  const { planned, input } = useTransferPlan(shape, rules, choices)
   const [phase, setPhase] = useState<Phase>({ name: 'form' })
   const [applying, setApplying] = useState(false)
   // A fresh Genesis 9 only; asked here and again on the apply step.
@@ -109,7 +106,7 @@ export function ShapeTransferDialog({
     if (!next) return
     // Follow the shape's name until the user typed their own.
     if (morphName === suggestedName(shape)) setMorphName(suggestedName(next))
-    setResetMorphs(next.resetMorphs ?? settingsMorphs)
+    setChoices(next.transferChoices ?? {})
     setShape(next)
   }
 
@@ -124,7 +121,8 @@ export function ShapeTransferDialog({
           assetId: shape.id,
           morphName: name,
           headMorph,
-          resetMorphs: resetMorphs.filter((m) => m.trim() !== ''),
+          reset: resetPlan(planned ?? []),
+          choices,
         },
         signal: controller.signal,
         onStage: (stage) => setPhase({ name: 'running', stage }),
@@ -233,29 +231,16 @@ export function ShapeTransferDialog({
               )}
             </section>
           )}
-          <section className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm">
-                Reset before the transfer: {resetMorphs.length} morph
-                {resetMorphs.length === 1 ? '' : 's'}
-              </p>
-              <Button variant="outline" size="sm" onClick={() => setEditing(!editing)}>
-                {editing ? 'Hide list' : 'Edit list'}
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Genesis 9 has these dials itself. They are set to 0 for the transfer, and their values
-              are remembered.
-            </p>
-            {editing && (
-              <ResetMorphs
-                genesis={shape.shape?.genesis ?? 'G8.1'}
-                entries={resetMorphs}
-                settingsMorphs={settingsMorphs}
-                onChange={setResetMorphs}
-              />
-            )}
-          </section>
+          <TransferDials
+            planned={planned}
+            input={input}
+            onChoose={(dial, choice) => setChoices((now) => ({ ...now, [dial]: choice }))}
+            onAlways={(dial, choice) => {
+              // The rule decides from now on; this shape's own choice would hide it.
+              setChoices(({ [dial]: _, ...rest }) => rest)
+              void setTransferRule(dial, choice).then(setRules)
+            }}
+          />
           {replaced.length > 0 && (
             <StatusIndicator tone="warning" className="flex">
               {replaced.join(' and ')} already exist{replaced.length === 1 ? 's' : ''} and will be
@@ -271,7 +256,10 @@ export function ShapeTransferDialog({
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button disabled={dazOpen || nameProblem !== ''} onClick={() => void start()}>
+            <Button
+              disabled={dazOpen || nameProblem !== '' || !planned}
+              onClick={() => void start()}
+            >
               Start Daz Studio
             </Button>
           </div>
@@ -335,38 +323,6 @@ export function ShapeTransferDialog({
         </>
       )}
     </Modal>
-  )
-}
-
-/** The reset list with suggestions from the shape's own generation. */
-function ResetMorphs({
-  genesis,
-  entries,
-  settingsMorphs,
-  onChange,
-}: {
-  genesis: 'G8' | 'G8.1'
-  entries: Array<string>
-  settingsMorphs: Array<string>
-  onChange: (entries: Array<string>) => void
-}) {
-  const [index, setIndex] = useState<Array<MorphIndexEntry>>([])
-  useEffect(() => {
-    let current = true
-    void fetchMorphIndex(genesis).then((loaded) => current && setIndex(loaded))
-    return () => {
-      current = false
-    }
-  }, [genesis])
-  return (
-    <MorphIndexProvider morphIndex={index}>
-      <TransferMorphList
-        entries={entries}
-        index={index}
-        reset={{ label: 'Use the list from Settings', entries: settingsMorphs }}
-        onChange={onChange}
-      />
-    </MorphIndexProvider>
   )
 }
 

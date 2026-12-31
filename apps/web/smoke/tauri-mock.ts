@@ -91,6 +91,9 @@ export interface TauriMockSeed {
   /** The base figure node a scene reports (`scene_wearables`) — the create
    *  dialog's Genesis/gender auto-select source. Default: null (none found). */
   sceneFigure?: { id: string; label: string } | null
+  /** The figure's own non-zero dials a scene reports (`scene_wearables`), PER
+   *  scene path: Shape Transfer's list of what each dial will do. */
+  sceneDials?: Record<string, Array<{ name: string; value: number }>>
   /** Keyed frames on a scene's timeline (`scene_wearables`), PER scene path.
    *  Default 1 — an EMPTY timeline, which is what ADDING a scene demands. The
    *  Import-from-Daz-scene check inverts that (the keys are what it reads), so
@@ -721,6 +724,7 @@ export function installTauriMock(seed: TauriMockSeed): void {
           figure: seed.sceneFigure ?? null,
           figures: seed.sceneFigure ? [seed.sceneFigure] : [],
           animationFrames: seed.sceneAnimationFrames?.[norm(args.path)] ?? 1,
+          dials: seed.sceneDials?.[norm(args.path)] ?? [],
           error: '',
         }
       case 'write_text_file_if_unchanged': {

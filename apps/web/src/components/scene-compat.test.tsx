@@ -34,6 +34,7 @@ function scan(over: Partial<SceneWearables> = {}): SceneWearables {
     figure: { id: 'Genesis9', label: 'Genesis 9' },
     figures: [{ id: 'Genesis9', label: 'Genesis 9' }],
     animationFrames: 1,
+    dials: [],
     error: '',
     ...over,
   }

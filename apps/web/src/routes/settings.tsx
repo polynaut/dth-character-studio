@@ -776,7 +776,9 @@ function SettingsPage() {
     // The Daz-scripts tab's morph list — without this line an edit there never
     // arms Save and never reaches disk (the schema alone doesn't gate the button).
     JSON.stringify(settings.prepareTransferMorphs) !==
-      JSON.stringify(initial.prepareTransferMorphs)
+      JSON.stringify(initial.prepareTransferMorphs) ||
+    JSON.stringify(settings.transferAsDial) !== JSON.stringify(initial.transferAsDial) ||
+    JSON.stringify(settings.transferInMorph) !== JSON.stringify(initial.transferInMorph)
   // Leaving with unsaved settings asks first — covers BOTH the machine settings
   // and the Project-tab manifest edits (install flows save before acting; they
   // gate on `dirty` for the machine half specifically).
@@ -1075,6 +1077,47 @@ function SettingsPage() {
               )}
             </p>
           </section>
+          <Section
+            title="Shape Transfer rules"
+            description={
+              <>
+                <p>
+                  A shape dial that Genesis 9 has too can become a Genesis 9 dial (set to 0 for the
+                  transfer and set on Genesis 9 afterwards) or stay in the morph, exactly as it
+                  looks. Measured dials become Genesis 9 dials; dials Genesis 9 only has under the
+                  same name stay in the morph. These rules change that for every shape, matched like
+                  the list above (an entry <strong>contained</strong> in the name or label).
+                </p>
+                <p>
+                  The transfer dialog chooses for one shape, and its <strong>Always</strong> adds
+                  the choice here.
+                </p>
+              </>
+            }
+          >
+            <MorphIndexProvider morphIndex={transferIndex}>
+              <h3 className="text-sm font-medium">Always as a Genesis 9 dial</h3>
+              <TransferMorphList
+                entries={settings.transferAsDial}
+                index={transferIndex}
+                reset={{ label: 'Clear the list', entries: [] }}
+                verb="Makes"
+                addLabel="Add a Genesis 9 dial rule"
+                entryLabel="Genesis 9 dial rule"
+                onChange={(entries) => setSettings((s) => ({ ...s, transferAsDial: entries }))}
+              />
+              <h3 className="pt-2 text-sm font-medium">Always in the morph</h3>
+              <TransferMorphList
+                entries={settings.transferInMorph}
+                index={transferIndex}
+                reset={{ label: 'Clear the list', entries: [] }}
+                verb="Keeps"
+                addLabel="Add an in-the-morph rule"
+                entryLabel="In-the-morph rule"
+                onChange={(entries) => setSettings((s) => ({ ...s, transferInMorph: entries }))}
+              />
+            </MorphIndexProvider>
+          </Section>
         </TabsContent>
 
         <TabsContent value="general" className="space-y-5">

@@ -20,6 +20,6 @@ export async function sceneWearables({ data }: { data: unknown }) {
     return empty(error instanceof Error ? error.message : String(error))
   }
   function empty(error: string): z.infer<typeof sceneWearablesSchema> {
-    return { items: [], figure: null, figures: [], animationFrames: 0, error }
+    return { items: [], figure: null, figures: [], animationFrames: 0, dials: [], error }
   }
 }

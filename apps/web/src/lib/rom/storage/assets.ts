@@ -48,9 +48,10 @@ export interface DazAsset {
   kind: AssetKind
   /** Set exactly when `kind` is `shape`. */
   shape?: ShapeInfo
-  /** A shape's own list of morphs to reset before its transfer. Unset = the list
-   *  in Settings. */
-  resetMorphs?: Array<string>
+  /** A shape's own Shape Transfer choices, by exact dial name: a Genesis 9 dial,
+   *  or in the morph (see `transfer-plan.ts`). A `resetMorphs` list from before
+   *  the dials were matched is ignored. */
+  transferChoices?: Record<string, 'dial' | 'morph'>
   /** What a shape's transfers to Genesis 9 produced, one per morph name, the
    *  latest first. */
   transfers?: Array<ShapeTransfer>
@@ -86,16 +87,18 @@ function readShapeInfo(raw: unknown): ShapeInfo | null {
  *  shape without its generation and gender can't be offered as one. */
 function readKind(
   a: Partial<DazAsset>,
-): Pick<DazAsset, 'kind' | 'shape' | 'resetMorphs' | 'transfers'> {
+): Pick<DazAsset, 'kind' | 'shape' | 'transferChoices' | 'transfers'> {
   if (a.kind === 'houdini-project') return { kind: 'houdini-project' }
   const shape = a.kind === 'shape' ? readShapeInfo(a.shape) : null
   if (!shape) return { kind: 'daz-scene' }
-  const resetMorphs = z.array(z.string()).safeParse(a.resetMorphs).data
+  const transferChoices = z
+    .record(z.string(), z.enum(['dial', 'morph']))
+    .safeParse(a.transferChoices).data
   const transfers = z.array(shapeTransferSchema).safeParse(a.transfers).data
   return {
     kind: 'shape',
     shape,
-    ...(resetMorphs && { resetMorphs }),
+    ...(transferChoices && { transferChoices }),
     ...(transfers && { transfers }),
   }
 }
@@ -165,7 +168,7 @@ export async function addAsset(base: string, asset: DazAsset): Promise<DazAsset>
 export async function updateAsset(
   base: string,
   id: string,
-  patch: Partial<Pick<DazAsset, 'resetMorphs' | 'transfers'>>,
+  patch: Partial<Pick<DazAsset, 'transferChoices' | 'transfers'>>,
 ): Promise<void> {
   return queueAssetMutation(async () => {
     const assets = await readAssetRegistry(base)

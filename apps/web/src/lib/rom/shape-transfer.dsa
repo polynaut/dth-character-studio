@@ -13,23 +13,12 @@ var oResult = { runId: oJob.runId, stage: "preparing", error: "", cancelled: fal
 
 // __DTH_SHAPE_COMMON__
 
-function normalize(s){
-	return String(s || "").toLowerCase().replace(/[\s_\-]/g, "");
-}
-
-// The same rule as Prepare_For_Transfer.dsa and transfer-morphs.ts: an entry
-// matches a dial whose name or label CONTAINS it.
-var aEntries = [];
-for(var e = 0; e < oJob.resetMorphs.length; e++){
-	var sEntry = normalize(oJob.resetMorphs[e]);
-	if(sEntry) aEntries.push(sEntry);
-}
+// The studio decides which dials have a Genesis 9 counterpart (transfer-plan.ts)
+// and names them exactly: the modifier name, or a node dial's own name.
+var oResetNames = {};
+for(var e = 0; e < oJob.resetDials.length; e++) oResetNames[oJob.resetDials[e]] = true;
 function isResetDial(oProp, oMod){
-	var aCandidates = [normalize(oProp.getLabel()), normalize(oProp.getName()), oMod ? normalize(oMod.getName()) : ""];
-	for(var i = 0; i < aCandidates.length; i++)
-		for(var j = 0; j < aEntries.length; j++)
-			if(aCandidates[i].indexOf(aEntries[j]) != -1) return true;
-	return false;
+	return oResetNames[String(oMod ? oMod.getName() : oProp.getName())] === true;
 }
 
 // Zero the reset dials. Only a dial's OWN value is recorded and cleared: what a

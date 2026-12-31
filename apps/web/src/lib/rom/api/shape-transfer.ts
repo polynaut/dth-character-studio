@@ -26,9 +26,15 @@ import {
   transferResultSchema,
   withTransfer,
 } from '../shape-transfer.ts'
+import { fetchMorphIndex } from './characters'
 import { activeDazInstallFolder, joinPath, projectPath } from './core'
+import { sceneWearables } from './scene-wearables'
+
+import { withRule } from '../transfer-plan.ts'
 
 import type { ApplyResult } from '../apply-shape.ts'
+import type { DialChoice, TransferRules } from '../transfer-plan.ts'
+import type { MorphIndexEntry } from './characters'
 import type { TransferResult, TransferStage } from '../shape-transfer.ts'
 
 const POLL_MS = 1000
@@ -43,13 +49,49 @@ const PLUGIN = 'plugins/dsp_dzshapetransfer.dll'
 export interface ShapeTransferSetup {
   /** Why this machine can't transfer, or '' when it can. */
   problem: string
-  /** Settings → Daz scripts: the morphs to reset unless a shape has its own list. */
-  resetMorphs: Array<string>
+  /** Settings → Daz scripts: the transfer rules for every shape. */
+  rules: TransferRules
 }
 
 export async function fetchShapeTransferSetup(): Promise<ShapeTransferSetup> {
   const settings = await storage.getSettings()
-  return { problem: await setupProblem(settings), resetMorphs: settings.prepareTransferMorphs }
+  return { problem: await setupProblem(settings), rules: transferRules(settings) }
+}
+
+function transferRules(settings: storage.StudioSettings): TransferRules {
+  return { asDial: settings.transferAsDial, inMorph: settings.transferInMorph }
+}
+
+/** What the transfer dialog plans with: the shape's dials and both indexes. */
+export interface TransferDialsInput {
+  dials: Array<{ name: string; value: number }>
+  sourceIndex: Array<MorphIndexEntry>
+  genesis9Index: Array<MorphIndexEntry>
+  /** Why the shape scene could not be read, or ''. */
+  error: string
+}
+
+export async function fetchTransferDials(
+  scenePath: string,
+  genesis: 'G8' | 'G8.1',
+): Promise<TransferDialsInput> {
+  const [scene, sourceIndex, genesis9Index] = await Promise.all([
+    sceneWearables({ data: { scenePath } }),
+    fetchMorphIndex(genesis),
+    fetchMorphIndex('G9'),
+  ])
+  return { dials: scene.dials, sourceIndex, genesis9Index, error: scene.error }
+}
+
+/** Make a choice for a dial the rule for every shape (Settings → Daz scripts). */
+export async function setTransferRule(name: string, choice: DialChoice): Promise<TransferRules> {
+  const settings = await storage.getSettings()
+  const rules = withRule(transferRules(settings), name, choice)
+  await storage.saveSettings(
+    { ...settings, transferAsDial: [...rules.asDial], transferInMorph: [...rules.inMorph] },
+    settings,
+  )
+  return rules
 }
 
 async function setupProblem(settings: storage.StudioSettings): Promise<string> {
@@ -90,7 +132,15 @@ const transferInput = z.object({
   assetId: z.string().min(1),
   morphName: z.string().trim(),
   headMorph: z.boolean(),
-  resetMorphs: z.array(z.string()),
+  /** The dials to set to 0, with the Genesis 9 dial each one goes to. */
+  reset: z.array(
+    z.object({
+      name: z.string(),
+      target: z.object({ name: z.string(), label: z.string(), factor: z.number() }),
+    }),
+  ),
+  /** This shape's own choices, kept with it. */
+  choices: z.record(z.string(), z.enum(['dial', 'morph'])),
 })
 
 /**
@@ -119,10 +169,9 @@ export async function runShapeTransfer({
   if (!(await exists(shape.scenePath))) throw new Error(`${shape.scenePath} is missing.`)
   if (await transferDazRunning()) throw new Error('Close Daz Studio first.')
 
-  // The list stays with the shape only where it differs, so a later change in
-  // Settings still reaches every shape that never had its own.
-  const own = JSON.stringify(input.resetMorphs) !== JSON.stringify(settings.prepareTransferMorphs)
-  await storage.updateAsset(base, shape.id, { resetMorphs: own ? input.resetMorphs : undefined })
+  await storage.updateAsset(base, shape.id, {
+    transferChoices: Object.keys(input.choices).length > 0 ? input.choices : undefined,
+  })
 
   const libraryDir = settings.dazLibraryFolder.trim().replaceAll('\\', '/')
   try {
@@ -138,13 +187,18 @@ export async function runShapeTransfer({
           libraryDir,
           morphName: input.morphName,
           headMorph: input.headMorph,
-          resetMorphs: input.resetMorphs,
+          resetDials: input.reset.map((dial) => dial.name),
         }),
       signal,
       onStage,
     })
     if (result.stage === 'done') {
-      const { morphs, resetDials, proportionHeight } = result
+      const { morphs, proportionHeight } = result
+      const targets = new Map(input.reset.map((dial) => [dial.name, dial.target]))
+      const resetDials = result.resetDials.map((dial) => ({
+        ...dial,
+        target: targets.get(dial.name) ?? null,
+      }))
       await storage.updateAsset(base, shape.id, {
         transfers: withTransfer(shape.transfers ?? [], {
           at: new Date().toISOString(),
@@ -153,6 +207,7 @@ export async function runShapeTransfer({
           proportionHeight,
         }),
       })
+      return { ...result, resetDials }
     }
     return result
   } catch (e) {

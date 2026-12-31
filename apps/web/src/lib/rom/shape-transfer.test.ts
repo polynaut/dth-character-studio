@@ -67,7 +67,7 @@ interface Job {
   runId: string
   resultPath: string
   morphName: string
-  resetMorphs: Array<string>
+  resetDials: Array<string>
 }
 function jobIn(script: string): Job {
   return JSON.parse(/var oJob = (.*);/.exec(script)![1]) as Job
@@ -101,6 +101,10 @@ const report = (job: Job, extra: object) =>
       ...extra,
     }),
   )
+const LEGS = {
+  name: 'PBMLegsLength',
+  target: { name: 'body_bs_ProportionLegsLength', label: 'Proportion Legs Length', factor: 0.83 },
+}
 const MORPH = { kind: 'body', name: 'Lara Body', file: transferMorphPath(LIBRARY, 'Lara Body') }
 
 const EARLIER = {
@@ -121,7 +125,8 @@ function transfer(extra: object = {}, signal = new AbortController().signal) {
       assetId: 'lara',
       morphName: 'Lara',
       headMorph: false,
-      resetMorphs: ['Nipple'],
+      reset: [LEGS],
+      choices: {},
       ...extra,
     },
     signal,
@@ -162,7 +167,7 @@ describe('the script of one run', () => {
       libraryDir: LIBRARY,
       morphName: 'Lära $1',
       headMorph: true,
-      resetMorphs: ['Nipple'],
+      resetDials: ['PBMLegsLength', 'pCTRLBreastsUp-Down'],
     }
     const script = shapeTransferScript(job)
     expect(script).toMatch(/^[\n\t\x20-\x7e]*$/)
@@ -191,7 +196,7 @@ describe('the script of one run', () => {
   })
 
   it('reads only a complete result of its own run', () => {
-    const job = { runId: 'mine', resultPath: '/r', morphName: '', resetMorphs: [] }
+    const job = { runId: 'mine', resultPath: '/r', morphName: '', resetDials: [] }
     report(job, {})
     const text = files.get('/r')!
     const parse = (raw: string, runId: string) => parseRunResult(transferResultSchema, raw, runId)
@@ -231,23 +236,27 @@ describe('a transfer', () => {
       {
         at: expect.any(String),
         morphs: [MORPH],
-        resetDials: [{ name: 'PBMLegsLength', label: 'Legs Length', value: 0.5 }],
+        // Where the dial went, as the dialog planned it.
+        resetDials: [
+          { name: 'PBMLegsLength', label: 'Legs Length', value: 0.5, target: LEGS.target },
+        ],
         proportionHeight: 0.235,
       },
     ])
-    // The list equals the one in Settings, so the shape keeps following it.
-    expect((await shape()).resetMorphs).toBeUndefined()
+    expect(jobIn(files.get('/appdata/shape-transfer.dsa')!).resetDials).toEqual(['PBMLegsLength'])
+    // No choices of its own, so none are stored.
+    expect((await shape()).transferChoices).toBeUndefined()
   })
 
   it('returns a cancelled conversion as failed and keeps the earlier transfer', async () => {
     files.set(REGISTRY, JSON.stringify([{ ...SHAPE, transfers: [EARLIER] }]))
     onLaunch = (job) => report(job, { stage: 'failed', error: 'No morph was created' })
-    const { done } = transfer({ resetMorphs: ['Nipple', 'Hips'] })
+    const { done } = transfer({ choices: { PBMWaistDepth: 'dial' } })
     await vi.advanceTimersByTimeAsync(1000)
     expect((await done).error).toBe('No morph was created')
     expect(await shape()).toMatchObject({
       transfers: [EARLIER],
-      resetMorphs: ['Nipple', 'Hips'],
+      transferChoices: { PBMWaistDepth: 'dial' },
     })
   })
 

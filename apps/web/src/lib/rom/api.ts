@@ -321,10 +321,12 @@ export {
   applyShape,
   existingTransferMorphs,
   fetchShapeTransferSetup,
+  fetchTransferDials,
   runShapeTransfer,
+  setTransferRule,
   transferDazRunning,
 } from './api/shape-transfer'
-export type { ShapeTransferSetup } from './api/shape-transfer'
+export type { ShapeTransferSetup, TransferDialsInput } from './api/shape-transfer'
 
 // --- houdini refresh: the Houdini half of "Refresh assets" ------------------
 // When the DTH release changes, the studio's own refresh brings the DAZ side up

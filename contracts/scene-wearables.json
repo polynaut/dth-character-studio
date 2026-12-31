@@ -27,5 +27,15 @@
     }
   ],
   "animationFrames": 1,
+  "dials": [
+    {
+      "name": "PBMBreastsSize",
+      "value": 0.5
+    },
+    {
+      "name": "pCTRLBreastsUp-Down",
+      "value": -0.25
+    }
+  ],
   "error": ""
 }

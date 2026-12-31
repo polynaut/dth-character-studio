@@ -136,7 +136,17 @@ a plain browser with native features as no-ops):
   in Daz's modal dialog, and Runner scripts may not open one. The script includes no
   runtime file, so it is outside `RUNTIME_VERSION`. The outcome is kept on the shape
   in `.assets/assets.json` (`transfers`, one per morph name with the latest first, plus
-  `resetMorphs` when it has its own list).
+  `transferChoices` when the dialog changed a dial's default). **Which dials are reset is decided before
+  Daz starts** (`transfer-plan.ts`): `scene_wearables` also returns the figure's own
+  non-zero dials (`dials`, from `scene.modifiers[].channel.current_value` of the figure
+  node and its geometries), matched against the measured table in `apply-shape.ts` and
+  the scanned G9 index (exact name, then Shape Shift's `SS_body_bs_<name>`, then a label
+  only one G9 dial carries). Measured counterparts default to a G9 dial, same-name ones
+  to the morph (never measured); the shape's `transferChoices` win, then the Settings
+  rules `transferInMorph` before `transferAsDial` (contains-match).
+  The script zeroes exactly those names; each record's `resetDials[].target` keeps where
+  the dial went (absent on older records: the measured table applies). Settings'
+  `prepareTransferMorphs` is now only the installed `Prepare_For_Transfer.dsa`'s list.
   **Apply shape** runs the same way (`applyShape`, `apply-shape.dsa`) from one of those
   records: it opens a character scene, sets the morph, height and mapped reset dials
   (`apply-shape.ts`), adjusts the rigging and leaves the scene open, unsaved. An empty

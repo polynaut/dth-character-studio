@@ -23,6 +23,8 @@ const withHoudini = (files: Record<string, string>) => {
 /** Character page → Shape Transfer, and on to `stage` when Daz Studio plays along. */
 async function transferShape(root: HTMLElement, stage?: Parameters<typeof dazReport>[0]) {
   await clickByName(root, /Shape Transfer/)
+  // Start waits until the shape's dials are read.
+  await waitFor(() => document.body.textContent?.includes('dials set on the shape'))
   if (!stage) return
   await clickByName(document.body, /Start Daz Studio/)
   await waitFor(() => playDaz(dazReport(stage)))
@@ -42,7 +44,8 @@ export default defineScreens('Character', [
   {
     id: 'shape-transfer',
     title: 'Shape Transfer: choose and name',
-    description: 'The head morph is off, and the reset list comes from Settings.',
+    description:
+      'The head morph is off; the shape’s dials are counted: which become Genesis 9 dials, which stay in the morph.',
     route,
     seed: shapeTransferSeed,
     tune: seedShape,
@@ -50,8 +53,9 @@ export default defineScreens('Character', [
   },
   {
     id: 'shape-transfer-replace',
-    title: 'Shape Transfer: name taken, list open',
-    description: 'A morph of that name exists already; the reset list is open for this shape.',
+    title: 'Shape Transfer: name taken, dials open',
+    description:
+      'A morph of that name exists already. The dials are open: measured ones as Genesis 9 dials, a same-name one (not measured) chosen for this shape, and one Genesis 9 lacks.',
     route,
     seed: shapeTransferSeed,
     tune: (seed) => {
@@ -61,7 +65,12 @@ export default defineScreens('Character', [
     },
     drive: async (root) => {
       await transferShape(root)
-      await clickByName(document.body, /Edit list/)
+      await clickByName(document.body, /Show dials/)
+      await waitFor(() => document.body.textContent?.includes('same name, not measured'))
+      const keep = document.querySelector<HTMLInputElement>(
+        'input[aria-label="Glute Width as a Genesis 9 dial"]',
+      )
+      keep?.click()
       await waitFor(() => document.body.textContent?.includes('will be replaced'))
     },
   },

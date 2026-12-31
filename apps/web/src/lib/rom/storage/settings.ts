@@ -239,6 +239,14 @@ export const studioSettingsSchema = z.object({
    * runtime-install stamp, so an edit re-installs on the next save/generate.
    */
   prepareTransferMorphs: transferMorphsArray,
+  /**
+   * Shape Transfer's rules for every shape (`transfer-plan.ts`): dials with a
+   * Genesis 9 counterpart that are set on Genesis 9 as dials, or that stay in the
+   * morph, whatever their default. Contains-matched on name or label like the
+   * list above; the transfer dialog's "Always" adds to them.
+   */
+  transferAsDial: stringArray,
+  transferInMorph: stringArray,
   // Per-project behaviour defaults (dazSubdir / houdiniSubdir / createHoudiniSubdir)
   // live in each project's .dcsp manifest (see DcspManifest), not in app-global
   // settings — they describe a project, not the machine.

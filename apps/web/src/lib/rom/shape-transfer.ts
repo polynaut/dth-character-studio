@@ -24,8 +24,8 @@ export interface ShapeTransferJob {
   /** The morphs become "<name> Body" and "<name> Head". */
   morphName: string
   headMorph: boolean
-  /** Zeroed on the source figure first (see transfer-morphs.ts for the matching). */
-  resetMorphs: Array<string>
+  /** Zeroed on the source figure first, by exact dial name (see transfer-plan.ts). */
+  resetDials: Array<string>
 }
 
 /** One of the shape scripts with the shared part and this run's job filled in. */
@@ -70,7 +70,19 @@ export const shapeTransferSchema = z.object({
   at: z.string(),
   morphs: z.array(z.object({ kind: z.enum(['body', 'head']), name: z.string(), file: z.string() })),
   /** The reset dials as they stood on the source figure, before they were zeroed. */
-  resetDials: z.array(z.object({ name: z.string(), label: z.string(), value: z.number() })),
+  resetDials: z.array(
+    z.object({
+      name: z.string(),
+      label: z.string(),
+      value: z.number(),
+      /** The Genesis 9 dial that takes the value. Absent on a transfer made
+       *  before the dials were matched: the measured table applies then. */
+      target: z
+        .object({ name: z.string(), label: z.string().optional(), factor: z.number() })
+        .nullable()
+        .optional(),
+    }),
+  ),
   /** Set by the utility on the Genesis 9 figure itself, not part of the morph. */
   proportionHeight: z.number(),
 })

@@ -18,9 +18,11 @@ import type { MorphIndexEntry } from '#/lib/rom/api.ts'
 function TransferMatchInfo({
   entry,
   index,
+  verb,
 }: {
   entry: string
   index: ReadonlyArray<MorphIndexEntry>
+  verb: string
 }) {
   const matches = useMemo(() => matchingTransferDials(entry, index), [entry, index])
   if (index.length === 0 || entry.trim() === '') return null
@@ -34,7 +36,7 @@ function TransferMatchInfo({
   const shown = matches.slice(0, 3).map((m) => m.label)
   return (
     <p className="mt-1 pl-1 text-xs text-muted-foreground">
-      Zeroes {matches.length} dial{matches.length === 1 ? '' : 's'}: {shown.join(', ')}
+      {verb} {matches.length} dial{matches.length === 1 ? '' : 's'}: {shown.join(', ')}
       {matches.length > 3 ? ` +${matches.length - 3} more` : ''}
     </p>
   )
@@ -52,6 +54,9 @@ export function TransferMorphList({
   entries,
   index,
   reset,
+  verb = 'Zeroes',
+  addLabel = 'Add a morph',
+  entryLabel = 'Morph entry',
   onChange,
 }: {
   entries: Array<string>
@@ -59,6 +64,11 @@ export function TransferMorphList({
   index: ReadonlyArray<MorphIndexEntry>
   /** The list the reset button goes back to. */
   reset: { label: string; entries: ReadonlyArray<string> }
+  /** What the list does to the dials an entry matches, for the preview line. */
+  verb?: string
+  /** The add button and each entry's accessible name, told apart where two lists share a page. */
+  addLabel?: string
+  entryLabel?: string
   onChange: (entries: Array<string>) => void
 }) {
   return (
@@ -69,7 +79,7 @@ export function TransferMorphList({
             <MorphNameCell
               value={entry}
               placeholder="Breasts Size"
-              ariaLabel={`Morph entry ${i + 1}`}
+              ariaLabel={`${entryLabel} ${i + 1}`}
               inputClassName={morphFieldClass}
               onCommit={(name) => onChange(entries.map((m, mi) => (mi === i ? name : m)))}
               // A pick inserts the INTERNAL name — the most precise pattern the
@@ -77,7 +87,7 @@ export function TransferMorphList({
               // here: the script walks whatever figure is selected in Daz).
               onPick={(picked) => onChange(entries.map((m, mi) => (mi === i ? picked.name : m)))}
             />
-            <TransferMatchInfo entry={entry} index={index} />
+            <TransferMatchInfo entry={entry} index={index} verb={verb} />
           </div>
           <Button
             variant="ghost"
@@ -96,7 +106,7 @@ export function TransferMorphList({
           className="border-dashed text-muted-foreground"
           onClick={() => onChange([...entries, ''])}
         >
-          <Plus /> Add a morph
+          <Plus /> {addLabel}
         </Button>
         <Button
           type="button"

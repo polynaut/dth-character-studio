@@ -87,9 +87,14 @@ Daz Studio 6 as the active installation (**Settings › General**).
    card in the Assets tab.
 2. Choose the shape and name the morph. **Create a head morph too** is off, so you get the
    body alone.
-3. Check **Reset before the transfer**. Genesis 9 has these dials itself, so they are set
-   to 0 first and their values are remembered. The list comes from
-   **Settings › Daz scripts**; changes here count for this shape only.
+3. Check the shape's dials (**Show dials**). The studio reads them from the shape scene.
+   A dial ticked **As Genesis 9 dial** is set to 0 for the transfer and set on Genesis 9
+   afterwards, so it stays a dial there. Measured counterparts (also under another name)
+   are ticked for you. A Genesis 9 dial of the same name, marked **same name, not
+   measured**, is only suggested: tick it if it looks the same on Genesis 9. Everything
+   not ticked becomes part of the morph, exactly as it looks. A tick or untick counts for
+   this shape; **Always dial** or **Always morph** makes it a rule for every shape. The rules are listed under
+   **Settings › Daz scripts**.
 4. Close Daz Studio 6 if it is open, then press **Start Daz Studio**.
 5. When Daz shows its dialog, press **Convert** and change nothing else there.
 
@@ -122,8 +127,10 @@ should live, then create the character from it.
   **Legs Length** × 0.83, **Breasts Up-Down** × 2, and so on. The table names each factor,
   and the Genesis 9 dial where it is called something else.
 - **Thigh, Shin** and **Pelvic Length** need the product Shape Shift for Genesis 9.
-- Dials without a similar one on Genesis 9 say **not transferred**, the nipple dials for
-  example. Where areola and navel dials are scaled, the match is a rough one.
+- A dial taken 1:1 because of its name was never measured. If the figure looks off there,
+  keep that dial in the morph and transfer again.
+- Where areola and navel dials are scaled, the match is a rough one. A shape transferred
+  before the dials were matched may still list a dial as **not transferred**.
 - Shapes the figure already had stay on and add up with the new one. The dialog names them.
 
 ## On disk
