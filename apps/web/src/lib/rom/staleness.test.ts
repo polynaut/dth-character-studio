@@ -127,7 +127,12 @@ beforeEach(() => {
 
 // dthRelease/generatedDthVersion are dotted version strings (poseAssetCsvEra
 // compares them numerically; '2.4.3' is the first breaking era).
-const APP = { schema: CHARACTER_SCHEMA_VERSION, runtime: RUNTIME_VERSION, dthRelease: '2.4.3' }
+const APP = {
+  schema: CHARACTER_SCHEMA_VERSION,
+  runtime: RUNTIME_VERSION,
+  dthRelease: '2.4.3',
+  csvFingerprint: 'current',
+}
 const BOTH = { hasDazLibrary: true, hasDthRelease: true, dimManifestsFolder: '' }
 
 function status(patch: Partial<api.CharacterAssetStatus> = {}): api.CharacterAssetStatus {
@@ -138,6 +143,7 @@ function status(patch: Partial<api.CharacterAssetStatus> = {}): api.CharacterAss
     schemaVersion: CHARACTER_SCHEMA_VERSION,
     runtimeVersion: RUNTIME_VERSION,
     generatedDthVersion: APP.dthRelease,
+    generatedCsvFingerprint: APP.csvFingerprint,
     hasScene: true,
     scanDimPath: '',
     ...patch,
@@ -201,6 +207,20 @@ describe('characterStaleTargets / isCharacterStale', () => {
         hasDazLibrary: false,
       }).runtime,
     ).toBe(false)
+  })
+
+  it('another CSV fingerprint flags csv alone, and only with a DTH release configured', () => {
+    // '' = generated before the stamp existed.
+    for (const generatedCsvFingerprint of ['older', '']) {
+      const old = status({ generatedCsvFingerprint })
+      expect(api.characterStaleTargets(old, APP, BOTH)).toEqual({
+        schema: false,
+        runtime: false,
+        csv: true,
+      })
+      expect(api.characterStaleTargets(old, APP, { ...BOTH, hasDthRelease: false }).csv).toBe(false)
+      expect(api.characterStaleTargets({ ...old, hasScene: false }, APP, BOTH).csv).toBe(false)
+    }
   })
 
   it('a different CSV era flags csv — only with a DTH release configured', () => {

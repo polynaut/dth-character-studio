@@ -14,6 +14,8 @@ import {
   GROUP_SUFFIX_TOKENS,
 } from './types'
 
+import { csvFingerprint } from './csv-fingerprint'
+
 import type { PresetFrames } from './frames'
 import type {
   CalculateFrom,
@@ -62,6 +64,21 @@ import poseAssetPhysicsG9 from './templates/poseasset-physics-g9.csv?raw'
  * Houdini side of the two frame-aligned artifacts. The `.dsa` side lives in
  * dsa.ts; both derive every frame from the SAME frames.ts walk/offsets.
  */
+
+/** Every template the PoseAsset CSV is built from (file name -> raw text). */
+export const POSE_ASSET_TEMPLATES: Readonly<Record<string, string>> = {
+  'poseasset-g9-dqs-jcmfac-gp-ue5.csv': poseAssetTemplateG9DqsFacGp,
+  'poseasset-g9-linear-jcmfac-gp-ue5.csv': poseAssetTemplateG9LinearFacGp,
+  'poseasset-g8.1-dqs-jcmfac-ue5.csv': poseAssetTemplateG81DqsFac,
+  'poseasset-g9-gen-dk9.csv': poseAssetGenDk9,
+  'poseasset-physics-g9.csv': poseAssetPhysicsG9,
+}
+
+/** What this build generates CSVs from. Stamped on a character with its CSV;
+ *  another value means that CSV is out of date. */
+export function poseAssetCsvFingerprint(): string {
+  return csvFingerprint(POSE_ASSET_TEMPLATES)
+}
 
 const CUSTOM_SECTIONS_PLACEHOLDER = 'CUSTOM_SECTIONS_PLACEHOLDER'
 

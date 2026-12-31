@@ -434,3 +434,15 @@ describe('ART_DIRECTION_CATALOG correctives', () => {
     }
   })
 })
+
+describe('generatedCsvFingerprint (v39, additive)', () => {
+  it('defaults to empty when absent, which Refresh reads as stale', () => {
+    expect(characterSchema.parse(base).generatedCsvFingerprint).toBe('')
+  })
+
+  it('preserves the stored value', () => {
+    expect(
+      characterSchema.parse({ ...base, generatedCsvFingerprint: 'abc12345' }).generatedCsvFingerprint,
+    ).toBe('abc12345')
+  })
+})

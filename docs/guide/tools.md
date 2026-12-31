@@ -150,12 +150,13 @@ run it from; problems per character are listed inline, and the button pulses ora
 when a refresh is due. **Ctrl+click Refresh** also rebuilds every character's
 stored **avatar** from its pristine source.
 
-The detection table compares three versions, Local (your files) vs App (what this
+The detection table compares four versions, Local (your files) vs App (what this
 studio generates):
 
 | Version | Governs |
 | --- | --- |
 | **DTH Version** | the Houdini **PoseAsset CSV**, the only artifact tied to the DTH release. Pinned to the release's CSV *era*, so a non-breaking update (2.4.3 → 2.4.4) stays current; only a release that changes the CSV format marks it out of date. |
+| **PoseAsset CSV Templates** | the built-in rows the **PoseAsset CSV** is made from. An app update that corrects one marks every CSV out of date, and Refresh regenerates them. |
 | **Character Schema Version** | the **character definition** (its `.json`). A newer version means the stored shape changed: the definition is migrated and re-saved, and its scripts and CSV regenerated with it. |
 | **Script Runtime Version** | the generated **Daz scripts** and the shared **DTH runtime files**. A newer version means the runtime's call API changed, so the runtime files are reinstalled and every character's scripts regenerated. |
 

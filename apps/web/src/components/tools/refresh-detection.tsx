@@ -17,8 +17,8 @@ interface VersionRow {
   state: VersionRowState
 }
 
-/** The version-detection block: a compact local-vs-app table over the three version
- *  dimensions (DTH release, character schema, script runtime). A row is green +
+/** The version-detection block: a compact local-vs-app table over the version
+ *  dimensions (DTH release, CSV templates, character schema, script runtime). A row is green +
  *  checkmark when the local value(s) match what the app generates, red + a yellow
  *  warning when they differ, or muted when it can't be checked. "Local" usually holds
  *  one value per row, but lists several when characters sit at different versions. */
@@ -62,6 +62,12 @@ export function RefreshDetection({ report }: { report: AssetVersionReport }) {
         ? 'match'
         : 'mismatch'
 
+  // Scene-less characters generate no CSV, so they can't be out of date.
+  const csvChars = characters.filter((c) => c.hasScene)
+  const csvCurrent = csvChars.every((c) => c.generatedCsvFingerprint === app.csvFingerprint)
+  const csvState: VersionRowState =
+    !hasDthRelease || csvChars.length === 0 ? 'unchecked' : csvCurrent ? 'match' : 'mismatch'
+
   const rows: Array<VersionRow> = [
     {
       label: 'DTH Version',
@@ -71,6 +77,12 @@ export function RefreshDetection({ report }: { report: AssetVersionReport }) {
           : releaseLocals.map((r) => (r === '' ? 'not generated' : `v${r}`)).join(', '),
       app: hasDthRelease ? `v${app.dthRelease}` : 'none',
       state: releaseState,
+    },
+    {
+      label: 'PoseAsset CSV Templates',
+      local: csvState === 'unchecked' ? '—' : csvCurrent ? 'current' : 'out of date',
+      app: 'current',
+      state: csvState,
     },
     {
       label: 'Character Schema Version',

@@ -1193,6 +1193,7 @@ const SIGNATURE_EXCLUDED_FIELDS = new Set<string>([
   'updatedAt',
   'studioVersion',
   'generatedDthVersion',
+  'generatedCsvFingerprint',
   'schemaVersion',
   'houdiniProjects',
   'sceneOverrides',

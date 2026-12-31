@@ -535,6 +535,12 @@ block. Generation **splices** custom rows into the template at
 `experimental`. The CSV is the only artifact whose format depends on the installed
 DTH release (`poseAssetCsvEra`, `POSEASSET_CSV_BREAKING_VERSIONS = ['2.0']`).
 
+A CSV is stale when its era OR its fingerprint (`poseAssetCsvFingerprint`, schema
+v39) differs. The fingerprint covers every file in `templates/` by itself; a change
+to the rows `csv.ts` writes needs a `POSE_ASSET_CSV_REVISION` bump
+(`csv-fingerprint.ts`). `csv-fingerprint.test.ts` fails without it, but only for
+rows the golden character has.
+
 Per-generation capability (figure base, strength dials, template, measured base
 frame counts) lives in the `GENERATIONS` table in `types.ts` — G9 and G8.1 have
 validated templates; G8/G3 ship partial support (custom-only fallback).

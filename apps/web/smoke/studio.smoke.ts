@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { P, buildSeed, DUF, FRAMES } from './fixtures.ts'
+import { P, buildSeed, currentCsvFingerprint, DUF, FRAMES } from './fixtures.ts'
 import { installTauriMock } from './tauri-mock.ts'
 
 import type { Page } from '@playwright/test'
@@ -122,6 +122,7 @@ test('project window: character editor measures, edits and saves both artifacts'
   // The definition's provenance was re-stamped by the save.
   const definition = await fileContent(page, `${P.charFolder}/Kira.json`)
   expect(JSON.parse(definition!).generatedDthVersion).toBe('2.4.3')
+  expect(JSON.parse(definition!).generatedCsvFingerprint).toBe(currentCsvFingerprint())
   // The save's generation emitted the bone-scale reference-skeleton paths
   // PROJECT-RELATIVE: the script swaps the export root for `$HIP/daz-export`
   // (runtime v66). The export tree sits INSIDE the houdini folder since v0.68,

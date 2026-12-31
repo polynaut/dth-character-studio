@@ -1117,16 +1117,15 @@ export async function moveCharacter(
 }
 
 /**
- * Stamp the DTH release a character's PoseAsset CSV was just generated for into
- * its definition JSON (the `generatedDthVersion` provenance). Writes the RAW
- * stored JSON back with only that one field updated — it never migrates / re-stamps
- * the rest — so generating the CSV records its era without disturbing anything
- * else. No-op when the character can't be found or the value is unchanged.
+ * Stamp what a character's PoseAsset CSV was just generated for and from into its
+ * definition JSON (`generatedDthVersion` + `generatedCsvFingerprint`). Writes the
+ * RAW stored JSON back with only those two fields updated — it never migrates /
+ * re-stamps the rest. No-op when the character can't be found or both are unchanged.
  */
-export async function setGeneratedDthVersion(
+export async function setCsvProvenance(
   lib: string,
   id: string,
-  version: string,
+  csv: { dthVersion: string; fingerprint: string },
   // Known definition path (a caller that already resolved the location) — skips a scan.
   definitionAbs?: string,
 ): Promise<void> {
@@ -1138,7 +1137,13 @@ export async function setGeneratedDthVersion(
   } catch {
     return
   }
-  if (raw.generatedDthVersion === version) return
-  raw.generatedDthVersion = version
+  if (
+    raw.generatedDthVersion === csv.dthVersion &&
+    raw.generatedCsvFingerprint === csv.fingerprint
+  ) {
+    return
+  }
+  raw.generatedDthVersion = csv.dthVersion
+  raw.generatedCsvFingerprint = csv.fingerprint
   await writeTextFileAtomic(defAbs, JSON.stringify(raw, null, 2) + '\n')
 }

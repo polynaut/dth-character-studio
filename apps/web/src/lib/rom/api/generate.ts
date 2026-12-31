@@ -57,7 +57,12 @@ import { relocateExportRoot } from './export-root'
 import { poseAssetFramesSchema } from './native-types'
 import { hipRefPrefixFor } from '#/lib/scene-subfolder.ts'
 import { sweepExportJunctions, sweepHoudiniProjectDirs } from './houdini'
-import { CHARACTER_SCHEMA_VERSION, poseAssetCsvEra, RUNTIME_VERSION } from '@dth/rom'
+import {
+  CHARACTER_SCHEMA_VERSION,
+  poseAssetCsvEra,
+  poseAssetCsvFingerprint,
+  RUNTIME_VERSION,
+} from '@dth/rom'
 import {
   basename,
   cacheCharacterLocation,
@@ -498,8 +503,13 @@ export async function generateCharacterFiles({ data }: { data: unknown }): Promi
       metaDir,
       removalSweepNames([legacyPose, ...overrideCsvNames(character.name)], writtenHoudini),
     )
-    // Record which DTH release the CSV was generated for (its era drives staleness).
-    await storage.setGeneratedDthVersion(lib, id, activeRelease, location.definitionAbs)
+    // Record what the CSV was generated for and from: both drive staleness.
+    await storage.setCsvProvenance(
+      lib,
+      id,
+      { dthVersion: activeRelease, fingerprint: poseAssetCsvFingerprint() },
+      location.definitionAbs,
+    )
   }
 
   // The PoseAsset CSV is delivered to the export dir by the generated Daz script
@@ -1144,7 +1154,12 @@ async function refreshAllAssetsInner(refreshOpts: {
     hasDthRelease: activeRelease !== '',
     dimManifestsFolder: storage.dimManifestsPathSpec(settings),
   }
-  const app = { schema: CHARACTER_SCHEMA_VERSION, runtime: RUNTIME_VERSION, dthRelease: activeRelease }
+  const app = {
+    schema: CHARACTER_SCHEMA_VERSION,
+    runtime: RUNTIME_VERSION,
+    dthRelease: activeRelease,
+    csvFingerprint: poseAssetCsvFingerprint(),
+  }
 
   // Pass 1 — gather every character with its staleness, so we can tell a targeted
   // refresh (some mismatch → regenerate only what's affected) from a forced full
@@ -1249,6 +1264,7 @@ async function refreshAllAssetsInner(refreshOpts: {
       schemaVersion: g.character.schemaVersion,
       runtimeVersion: runtimeInfos[i]?.version ?? null,
       generatedDthVersion: g.character.generatedDthVersion,
+      generatedCsvFingerprint: g.character.generatedCsvFingerprint,
       hasScene: Boolean(g.character.scenePath),
       scanDimPath: runtimeInfos[i]?.scanDimPath ?? null,
     }
@@ -1518,6 +1534,8 @@ export interface CharacterAssetStatus {
    *  JSON's `generatedDthVersion`; '' when never generated). Staleness compares its
    *  CSV *era* (see {@link poseAssetCsvEra}), not the exact string. */
   generatedDthVersion: string
+  /** Fingerprint the CSV was generated from ('' when unknown). */
+  generatedCsvFingerprint: string
   /** Whether a primary Daz scene is linked. A scene-less character (created
    *  without a scene, editor locked) generates nothing, so its script/CSV can
    *  never be stale — only its schema counts. */
@@ -1531,12 +1549,12 @@ export interface CharacterAssetStatus {
 export interface AssetVersionReport {
   /** The versions the CURRENT app generates with. `dthRelease` is the active DTH
    *  release ('' when none is configured). */
-  app: { schema: number; runtime: number; dthRelease: string }
+  app: { schema: number; runtime: number; dthRelease: string; csvFingerprint: string }
   characters: Array<CharacterAssetStatus>
   total: number
   /** Distinct characters that need updating — an older definition schema (migrated
    *  by a re-save), an older/missing script runtime, or a CSV generated for a
-   *  different DTH era than the active release. Refresh clears every cause. */
+   *  different DTH era or from different templates. Refresh clears every cause. */
   staleCount: number
   /** A DAZ library is configured, so generated-script (runtime) versions can be
    *  checked and regenerated. Schema + CSV checks do NOT require it. */
@@ -1555,7 +1573,8 @@ export interface StaleTargets {
   schema: boolean
   /** Daz scripts (runtime + character scripts) are on an older/missing runtime. */
   runtime: boolean
-  /** PoseAsset CSV was generated for a different DTH era — regenerate the CSV. */
+  /** PoseAsset CSV was generated for a different DTH era or from other
+   *  templates — regenerate the CSV. */
   csv: boolean
 }
 
@@ -1586,8 +1605,9 @@ function samePath(a: string, b: string): boolean {
  *    generation, cleared, or the folder moved — a stale baked path reads a dead
  *    product database and replaces good results with all-unmatched noise).
  *    Judged only when a DAZ library is configured (no library → no scripts).
- *  - `csv`: the CSV's DTH *era* differs from the active release's era — judged only
- *    when a DTH release is configured. Needs NO DAZ library: the CSV and its
+ *  - `csv`: the CSV's DTH *era* differs from the active release's era, or its
+ *    fingerprint from this build's (`poseAssetCsvFingerprint`) — judged only when
+ *    a DTH release is configured. Needs NO DAZ library: the CSV and its
  *    provenance live in the project folder / JSON.
  * Shared by detection, the Refresh table, and the selective refresh so all three
  * judge staleness identically.
@@ -1608,7 +1628,8 @@ export function characterStaleTargets(
     csv:
       c.hasScene &&
       opts.hasDthRelease &&
-      poseAssetCsvEra(c.generatedDthVersion) !== poseAssetCsvEra(app.dthRelease),
+      (poseAssetCsvEra(c.generatedDthVersion) !== poseAssetCsvEra(app.dthRelease) ||
+        c.generatedCsvFingerprint !== app.csvFingerprint),
   }
 }
 
@@ -1637,7 +1658,12 @@ export async function detectAssetVersions(): Promise<AssetVersionReport> {
   const catalog = await fetchPoseAssetsCurrent()
   const activeRelease = catalog.error ? '' : catalog.version
   const hasDthRelease = activeRelease !== ''
-  const app = { schema: CHARACTER_SCHEMA_VERSION, runtime: RUNTIME_VERSION, dthRelease: activeRelease }
+  const app = {
+    schema: CHARACTER_SCHEMA_VERSION,
+    runtime: RUNTIME_VERSION,
+    dthRelease: activeRelease,
+    csvFingerprint: poseAssetCsvFingerprint(),
+  }
 
   // Scope follows the window: the active project in a project window, every known
   // project (recents) from the Home window — see projectsForSweep.
@@ -1665,6 +1691,7 @@ export async function detectAssetVersions(): Promise<AssetVersionReport> {
     schemaVersion: g.character.schemaVersion,
     runtimeVersion: runtimeInfos[i]?.version ?? null,
     generatedDthVersion: g.character.generatedDthVersion,
+    generatedCsvFingerprint: g.character.generatedCsvFingerprint,
     hasScene: Boolean(g.character.scenePath),
     scanDimPath: runtimeInfos[i]?.scanDimPath ?? null,
   }))
