@@ -74,6 +74,7 @@ const CONVENTIONS = '.ai/conventions.md'
 const TESTING = '.ai/testing.md'
 const DOMAIN_ROM = '.ai/domain-rom.md'
 const DOMAIN_EXPORTER = '.ai/domain-exporter.md'
+const AGENTS_DOC = '.ai/agents.md'
 const ARCH = '.ai/architecture.md'
 const RELEASE = '.ai/release.md'
 const DOCSSITE = '.ai/docs-site.md'
@@ -182,6 +183,13 @@ export const TRIGGERS = [
     doc: GOTCHAS_DESKTOP,
     // The rule, not a version number — versions are exactly what changes here.
     anchor: 'must hold ONE version of each brotli `alloc-*` crate',
+  },
+
+  {
+    id: 'skill-pointers',
+    path: /\.(?:agents|claude)\/skills\//,
+    doc: AGENTS_DOC,
+    anchor: '**A skill is edited in',
   },
 
   /* ---- the pure core ------------------------------------------------------ */

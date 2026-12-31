@@ -93,7 +93,8 @@ how they are wired is in [.ai/agents.md](../.ai/agents.md). One manual step:
 
 The skills (`.agents/skills/<name>/SKILL.md`) encode this repo's rituals so no
 session has to rediscover them. Type `/name` in Claude Code or Cursor, `$name` in
-Codex. After editing one, run `pnpm sync:agents`. The authoritative description
+Codex. After adding one or changing its description, run
+`pnpm sync:agents` (`pnpm install` does it too). The authoritative description
 of each lives in its file's frontmatter; this table is the map.
 
 | Skill | What it does |

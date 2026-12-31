@@ -37,7 +37,7 @@ pnpm check:design-system # every demo and screen must render without errors
 pnpm audit:design-system # the site's Audit page (remaining drift) as text; --json, or path fragments
 pnpm lint                # oxlint (type-aware) — the CI lint gate; `pnpm lint:fix` autofixes
 pnpm generate-routes     # regenerate apps/web/src/routeTree.gen.ts (tsr generate)
-pnpm sync:agents         # after editing .agents/skills: rewrite the Claude Code pointers
+pnpm sync:agents         # rewrite the Claude Code skill pointers (pnpm install runs it too)
 pnpm changeset           # add a changeset (required on every feature PR; see Releases)
 pnpm screenshots         # guide screenshots (Playwright, apps/web)
 pnpm clips               # guide webp clips (Playwright, apps/web)

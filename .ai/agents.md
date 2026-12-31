@@ -16,8 +16,11 @@ points there.
 - **Never put a rule, a skill or hook logic into an adapter.** `CLAUDE.md`,
   `.claude/`, `.codex/` and `.cursor/` hold wiring. A rule written there reaches
   one agent and is missing, silently, for the other two.
-- **A skill is edited in `.agents/skills/<name>/SKILL.md`**, then `pnpm
-  sync:agents` rewrites the pointers in `.claude/skills/`. They are pointers and
+- **A skill is edited in `.agents/skills/<name>/SKILL.md`**, never in
+  `.claude/skills/`. The pointers there copy the frontmatter only, so a new,
+  renamed or removed skill or a changed description needs `pnpm sync:agents`; a
+  change to the text does not. `pnpm install` runs it too, and a hook reminds the
+  agent that edits a skill. They are pointers and
   not symlinks because Windows checks symlinks out as text files. CI runs the
   script with `--check`.
 - **Write skills for any agent.** Name the capability first ("ask the user, with

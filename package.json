@@ -12,6 +12,7 @@
     "url": "https://github.com/polynaut/dth-character-studio.git"
   },
   "scripts": {
+    "postinstall": "node scripts/sync-agent-skills.mjs || exit 0",
     "dev": "pnpm --filter @dth/web dev",
     "dev:desktop": "node scripts/fetch-runner.mjs --optional && pnpm --filter @dth/desktop tauri dev",
     "build": "pnpm --filter @dth/web build",

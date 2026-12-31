@@ -7,6 +7,9 @@
 //   node scripts/sync-agent-skills.mjs           write the pointers
 //   node scripts/sync-agent-skills.mjs --check   fail if anything is out of step (CI)
 //
+// Writing also runs as `postinstall`, where a problem is printed but never fails
+// the install. CI checks BEFORE it installs, so that cannot hide a drift.
+//
 // `--check` also holds the limits that fail silently in an agent: a skill
 // without name or description is skipped, and Codex stops reading AGENTS.md at
 // 32 KiB. No dependencies, so it runs on a fresh clone.

@@ -114,6 +114,8 @@ contains('smoke note comes from testing.md', bash('pnpm smoke', 'x5'), 'reuseExi
 contains('…and points there', bash('pnpm smoke', 'x6'), '.ai/testing.md')
 contains('schema ritual comes from AGENTS.md', edit('packages/rom/src/types.ts', 'x7'), 'CHARACTER_SCHEMA_VERSION')
 
+contains('skill edit names the sync', edit('D:\\dth\\.agents\\skills\\grill\\SKILL.md', 'x7b'), 'pnpm sync:agents')
+
 /* `main` as a whole ref, not as a substring of a branch name. */
 check('push to a branch merely NAMED …main…', bash('git push origin HEAD:fix/main-menu', 'x8'), 'fires') // token-push
 const mainish = bash('git push origin HEAD:fix/main-menu', 'x9')
