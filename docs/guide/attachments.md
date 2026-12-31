@@ -96,8 +96,9 @@ Daz Studio 6 as the active installation (**Settings › General**).
 The studio removes clothing, hair and geografts and sets the pose to zero before the
 transfer, all in memory: your shape scene is never saved. The new morph is on Genesis 9
 under **Actor › Shape Transfer** in the Shaping pane (a head morph under **Head › Shape
-Transfer**), and the shape's card names it. Transferring again under the same
-name replaces the morph; if you cancel, the earlier one stays.
+Transfer**), and the shape's card names it. The morph moves the joints with it, as Daz's
+own shapes do, so a figure bends at its own elbows and knees at any dial value. Transferring
+again under the same name replaces the morph; if you cancel, the earlier one stays.
 
 ### Applying the shape to a scene
 

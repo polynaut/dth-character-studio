@@ -839,6 +839,16 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
   up to 5.2 cm for one transferred body.
   - The result is in the SCENE, not in the morph `.dsf`: it has to run once per scene, and
     survives save and reopen. A second run on the same figure moves at most 0.05 cm.
+  - **Baked into the morph since 2026-12-31** (`shape-transfer.dsa` `fitRigging`/`fileRigging`,
+    measured in DS 6.26 on a fresh Genesis 9): with the morph at 1 the adjuster changes the
+    VALUES of 763 bone `center_point`/`end_point` channels (up to 6.1 cm; defaults and
+    orientations unchanged). A `DzERCLink` (`ERCDeltaAdd`) set from script works live and
+    linearly, but **the morph save (`DzMorphSupportAssetFilter`) leaves it out**: 0 formulas
+    in the `.dsf`. So the script writes the formulas into the saved file itself, in the form
+    Daz's own shapes use (`<bone>:/data/Daz%203D/Genesis%209/Base/Genesis9.dsf#<bone>?center_point/x`
+    = push dial, push delta, mult). **The dial URL must name the LIBRARY id**
+    (`Genesis9:#<name>-0x...?value`): with the scene id Daz warns "Formula target property not
+    found" 763 times and nothing moves. Read back on a reload: dialing moved all 763 points.
   - **On a posed figure the fit is up to 0.6 cm off.** Zero the pose, adjust, put it back:
     then the bones match an unposed run exactly.
 - **The same G8.1 dial moves G9 by another amount** (0.5 on the stock figures, DS 6.26):
