@@ -200,11 +200,12 @@ direction frame.
 <summary><strong>Check the live values</strong></summary>
 <table><tr><td>
 
-Unreal hides the component the plugin adds on its own. To watch the values,
-add the component yourself. The plugin then uses yours.
+Unreal hides the component the plugin adds on its own. To watch the values
+or to set **Target Opening**, add the component yourself. The plugin then
+uses yours, also when you add it while play is already running.
 
-1. Before you start, select one of the two figures, click **+ Add** in the
-   **Details** panel and choose **DTH Interact**.
+1. Select one of the two figures, click **+ Add** in the **Details** panel
+   and choose **DTH Interact**.
 2. Start **Simulate**, select that figure and then its **DTHInteract**
    component.
 3. Expand **State** under **DTH Interact**.

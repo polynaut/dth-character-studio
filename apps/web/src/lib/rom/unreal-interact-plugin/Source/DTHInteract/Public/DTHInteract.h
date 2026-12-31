@@ -251,7 +251,12 @@ public:
 
 	bool IsOpening() const { return bOpening; }
 	bool IsShaft() const { return bShaft; }
+	// Set on the component Auto Attach creates. A component added by hand
+	// takes the mesh from it, so the Details panel edits the one that runs.
+	bool bAutoAttached = false;
+	bool bRetired = false;
 	bool Bind();
+	void RetireAuto();
 	void AttachGuide();
 	void DetachGuide();
 	void SetPartner(UDTHInteractComponent* InPartner);

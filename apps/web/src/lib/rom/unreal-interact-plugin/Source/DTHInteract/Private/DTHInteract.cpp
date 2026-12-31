@@ -206,12 +206,29 @@ UDTHInteractComponent* UDTHInteractComponent::FindFor(const USkeletalMeshCompone
 {
 	const AActor* Owner = InMesh ? InMesh->GetOwner() : nullptr;
 	if (!Owner) return nullptr;
+	UDTHInteractComponent* Auto = nullptr;
 	TInlineComponentArray<UDTHInteractComponent*> Found(Owner);
 	for (UDTHInteractComponent* C : Found)
 	{
-		if (C->Mesh.Get() == InMesh) return C;
+		if (C->bRetired || C->Mesh.Get() != InMesh) continue;
+		// A component the user can see in Details wins over the hidden one.
+		if (!C->bAutoAttached) return C;
+		Auto = C;
 	}
-	return nullptr;
+	return Auto;
+}
+
+void UDTHInteractComponent::RetireAuto()
+{
+	if (!bAutoAttached || bRetired) return;
+	bRetired = true;
+	SetPartner(nullptr);
+	ReleaseMorphs();
+	DetachGuide();
+	Mesh.Reset();
+	BoundAsset.Reset();
+	bOpening = bShaft = false;
+	DestroyComponent();
 }
 
 void UDTHInteractComponent::BeginPlay()
@@ -232,6 +249,7 @@ void UDTHInteractComponent::EndPlay(const EEndPlayReason::Type Reason)
 
 bool UDTHInteractComponent::Bind()
 {
+	if (bRetired) return false;
 	if (Mesh.IsValid() && BoundAsset.IsValid() && Mesh->GetSkeletalMeshAsset() == BoundAsset.Get() && bBoundReceives == bDicktatorReceives) return true;
 
 	SetPartner(nullptr);
@@ -254,7 +272,14 @@ bool UDTHInteractComponent::Bind()
 	TInlineComponentArray<USkeletalMeshComponent*> Meshes(Owner);
 	for (USkeletalMeshComponent* Candidate : Meshes)
 	{
-		if (Candidate->LeaderPoseComponent.IsValid() || FindFor(Candidate)) continue;
+		if (Candidate->LeaderPoseComponent.IsValid()) continue;
+		if (UDTHInteractComponent* Holder = FindFor(Candidate))
+		{
+			if (Holder == this) return true;
+			// The hidden auto component gives the mesh to one added by hand.
+			if (bAutoAttached || !Holder->bAutoAttached) continue;
+			Holder->RetireAuto();
+		}
 		USkeletalMesh* Asset = Candidate->GetSkeletalMeshAsset();
 		const bool bHasShaft = DTHInteract::HasShaft(Asset);
 		const bool bIsShaft = bHasShaft && !bDicktatorReceives;
@@ -574,18 +599,37 @@ void UDTHInteractSubsystem::AutoAttach()
 		const USkeletalMesh* Asset = M->GetSkeletalMeshAsset();
 		if (!DTHInteract::HasShaft(Asset) && !DTHInteract::HasOpening(Asset)) continue;
 		AActor* Owner = M->GetOwner();
-		if (!Owner || !Owner->HasActorBegunPlay() || UDTHInteractComponent::FindFor(M)) continue;
+		if (!Owner || !Owner->HasActorBegunPlay()) continue;
 
-		// A component placed by hand may not have bound yet.
-		bool bBound = false;
+		// A component placed by hand is the one Details shows. Bind it and
+		// drop the hidden auto component, including when the hand component
+		// was added after play had already started.
+		UDTHInteractComponent* User = nullptr;
 		TInlineComponentArray<UDTHInteractComponent*> Existing(Owner);
 		for (UDTHInteractComponent* C : Existing)
 		{
-			if (!C->GetFigureMesh() && C->Bind() && C->GetFigureMesh() == M) bBound = true;
+			if (!C->bAutoAttached && !C->bRetired) User = C;
 		}
-		if (bBound) continue;
+		if (User)
+		{
+			// Added during play, the component may not be registered yet.
+			// Pairing only sees registered components.
+			if (!User->IsRegistered()) User->RegisterComponent();
+			else
+			{
+				Register(User);
+				if (!User->GetFigureMesh()) User->Bind();
+			}
+			for (UDTHInteractComponent* C : Existing)
+			{
+				if (C->bAutoAttached) C->RetireAuto();
+			}
+			continue;
+		}
+		if (UDTHInteractComponent::FindFor(M)) continue;
 
 		UDTHInteractComponent* C = NewObject<UDTHInteractComponent>(Owner, NAME_None, RF_Transient);
+		C->bAutoAttached = true;
 		C->RegisterComponent();
 	}
 }

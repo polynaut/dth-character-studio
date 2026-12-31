@@ -57,9 +57,12 @@ export const UNREAL_INTERACT_UPLUGIN = `${UNREAL_INTERACT_NAME}.uplugin`
  *   an override that survives measuring and rebuilding.
  * - 11 — never released. Anal contact, with the opening guessed from the
  *   animated shaft.
- * - 12 — anal contact. The opening is Vaginal unless a figure or the project
- *   says Anal. The clip does not choose. A Dicktator figure can take the
- *   receiving part.
+ * - 12 — never released. Anal contact. The opening is Vaginal unless a
+ *   figure or the project says Anal.
+ * - 13 — anal contact. A DTH Interact component added by hand is the one
+ *   that runs, including when it is added during play. The opening is
+ *   Vaginal unless a figure or the project says Anal. The clip does not
+ *   choose. A Dicktator figure can take the receiving part.
  */
 export const UNREAL_INTERACT_VERSION = bridgeVersionFrom(manifest)
 

@@ -995,8 +995,19 @@ to any opening.
 
 `AutoAttach` creates `UDTHInteractComponent` with `NewObject` +
 `RegisterComponent`. It runs, but the Details panel of a `SkeletalMeshActor`
-in UE 5.8 Simulate does not list it. One added through **+ Add** is listed and
-reused by the plugin.
+in UE 5.8 Simulate does not list it. One added through **+ Add** is listed.
+
+Measured 2026-12-31, plugin 2.12, Play in the playground project: a
+component added during Play stayed unbound (`GetFigureMesh` none, partner
+none). The hidden auto component kept the mesh, stayed on Vaginal and kept
+guide weight 1. Changing Target Opening or Enabled on the visible component
+did nothing. Plugin 2.13, same project, Play: a component added during
+Play took the mesh, the auto component was gone, and the pair stayed
+vaginal with guide weight 1. Setting Target Opening to Anal on that
+component switched the pair to Anal and `genVaginaOpen` to 0. Enabled off
+dropped guide weight from 1 to 0 and `genVaginaOpen` from 1 to 0. Enabled
+on brought both back. A component already on the figure before Play was
+the only one, with Anal active.
 
 `Partner` is a `TObjectPtr<UDTHInteractComponent>`, and the Details panel
 expands it inline: once paired, the partner's state rows come first, then the

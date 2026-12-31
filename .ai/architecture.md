@@ -168,7 +168,8 @@ a plain browser with native features as no-ops):
     `interactBuildId`; `interactOutdated` offers a re-install for another
     version or for binaries of another engine build.
   - `DTHInteract` (Runtime): `UDTHInteractSubsystem` attaches a
-    `UDTHInteractComponent` to each figure in game worlds and pairs them. The
+    `UDTHInteractComponent` to each figure in game worlds and pairs them.
+    A component added by hand takes that role from the auto-attached one. The
     component drives the morph of one opening (`FindOpenings`: `genVaginaOpen`
     at `gp9_vagina`, `genAnusOpen` / `dk9AnusOpen` along the `rectum_01..07`
     chain) from its distance to `dk9_glans_tip`, scaled by shaft
