@@ -1041,8 +1041,18 @@ Measured on the FBX exports of one Golden Palace and one Dicktator figure:
   figure, 8 samples over about 12 s: Active Opening Anal, `genVaginaOpen` 0,
   `genAnusOpen` 0–0.58, guide weight at most 0.09, lateral 8.9–12.6 cm.
   The vaginal pair in the same level stayed Vaginal with open 1 and guide 1.
-  Choosing Anal is verified. Guidance into that anal opening on this clip
-  is not.
+  The miss was inside the 10 cm tolerance. Guidance stayed near 0 because
+  the anal canal crosses the approach: `Dot(Dir, Axis)` was about 0.13 and
+  the shaft base sat only about 1.6 cm outside the opening plane.
+- Plugin 2.14, same clip, Play, UE 5.8, 2026-12-31. Guidance keeps the
+  shaft pointing at the opening and no longer drops the weight when that
+  canal crosses the approach. Target Opening Anal on `MattNaked_Interact_006`,
+  8 samples: Active Opening Anal, guide 1, `genVaginaOpen` 0, `genAnusOpen` 1,
+  tip on the anal axis (lateral 0), anal depth 6.5–17.0 cm, vaginal lateral
+  1.8–7.6 cm. A hand-added component took the mesh and stayed on that anal
+  guide. Switching the same component back to Project Default returned the
+  tip to the vaginal axis (lateral 0, `genVaginaOpen` 1, anal lateral
+  7.5–11.1 cm). Pair 012 stayed Vaginal with guide 1.
 
 ## `RunUAT BuildPlugin` rewrites the `.uplugin` (measured 2026-12-30, UE 5.7)
 

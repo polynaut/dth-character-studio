@@ -94,9 +94,9 @@ plugin takes care of two things while it plays:
 > So far the plugin has only been tested in the editor (Simulate, Unreal
 > Engine 5.8) with the male figure set to **Use Animation Asset**. It is
 > written in C++ to also run in a packaged game, but neither that nor a figure
-> driven by its own anim blueprint has been tested. On one doggystyle clip
-> set to **Anal**, the plugin used the anal opening, but the shaft stayed
-> about 9 to 13 cm beside it and guidance barely started.
+> driven by its own anim blueprint has been tested. On the doggystyle clip
+> of playground animation 06, Play in Unreal Engine 5.8, **Anal** guided the
+> tip onto the anal axis.
 
 ### Install the plugin
 
@@ -322,9 +322,9 @@ Unreal's delete dialog, and nothing is deleted until you confirm there.
 - **The wrong opening reacts.** Set **Target Opening** to **Anal** on one of
   the two figures of that animation.
 - **The shaft isn't guided.** The shaft has to point roughly at the opening
-  and reach it. Move the figures closer or raise **Guide Tolerance**. Guidance
-  also stays off when the post-process is disabled or replaced on that figure.
-  The Output Log names a missing or mismatched guide.
+  and pass within **Guide Tolerance**. Move the figures closer or raise that
+  tolerance. Guidance also stays off when the post-process is disabled or
+  replaced on that figure. The Output Log names a missing or mismatched guide.
 - **The opening doesn't react.** The tip has to be within 10 cm of the
   opening's axis. The plugin only drives the opening morphs and leaves
   others, such as `genVaginaStretch`, alone.

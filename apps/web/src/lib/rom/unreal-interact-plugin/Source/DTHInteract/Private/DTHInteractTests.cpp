@@ -80,6 +80,9 @@ bool FDTHInteractGuideTest::RunTest(const FString&)
 	TestEqual(TEXT("engages"), GuideWeight(P, O, A, S), 1.0);
 	TestEqual(TEXT("ignores a far opening"), GuideWeight(P, FVec(60, 0, 0), A, S), 0.0);
 	TestEqual(TEXT("ignores an opening behind"), GuideWeight(P, FVec(-10, 0, 0), A, S), 0.0);
+	// Canal axis crossed against the approach, shaft still within the miss
+	// tolerance. Measured on playground animation 06 after Anal was chosen.
+	TestEqual(TEXT("guides a crossed canal the shaft already passes"), GuideWeight(P, FVec(16, 4, 0), Normalize(FVec(0.2, 0.1, 1)), S), 1.0);
 
 	const std::vector<FVec> F = SolveChain(P, O, A, 1.0, S);
 	TestEqual(TEXT("base stays"), Length(F[0] - P[0]), 0.0);

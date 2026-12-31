@@ -180,10 +180,15 @@ namespace DTHInteract
 		const double Reach = 1.0 - SmoothStep(Total, Total + S.EngageDistance, Dist);
 		const double Along = Clamp(Dot(ToOpening, Shaft), 0.0, Total + S.EngageDistance);
 		const double Miss = 1.0 - SmoothStep(S.MissFull, S.MissLimit, Length(Opening - (P[0] + Shaft * Along)));
-		// The opening lies ahead of the shaft and faces it.
-		const double Facing = SmoothStep(0.2, 0.5, Dot(Dir, Shaft)) * SmoothStep(0.0, 0.4, Dot(Dir, Axis));
+		// The shaft has to point at the opening. The canal may still cross that
+		// approach: on the doggystyle clip the anal axis sits about 46 degrees
+		// off the vaginal one, and requiring the opening to face the shaft left
+		// guidance near 0 after Anal was chosen.
+		const double Ahead = SmoothStep(0.2, 0.5, Dot(Dir, Shaft));
+		const double Facing = SmoothStep(0.0, 0.4, Dot(Dir, Axis));
 		const double Outside = SmoothStep(0.0, 0.15 * Total, -Dot(P[0] - Opening, Axis));
-		return Reach * Miss * Facing * Outside;
+		const double Aligned = Facing * Outside;
+		return Reach * Miss * Ahead * (Aligned > Miss ? Aligned : Miss);
 	}
 
 	inline FVec Bezier(const FVec& A, const FVec& B, const FVec& C, const FVec& D, double T)

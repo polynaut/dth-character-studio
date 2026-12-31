@@ -179,7 +179,9 @@ a plain browser with native features as no-ops):
     `bDicktatorReceives` on a hand-added component, and only when the wanted
     opening is Anal.
     `FAnimNode_DTHShaftGuide` bends `dk9_shaft_01..10` plus one rigid segment to the tip along a Bezier
-    curve into the opening. The math is engine-free in `DTHInteractCore.h`,
+    curve into the opening. Guidance starts when the shaft points at that
+    opening and passes within Guide Tolerance, including when the canal
+    crosses the approach. The math is engine-free in `DTHInteractCore.h`,
     tested by the `DTHInteract.*` automation tests.
   - `DTHInteractEditor` (UncookedOnly): the graph node, and one generated
     post-process anim blueprint per male mesh in
