@@ -106,6 +106,35 @@ test('an earlier transfer is applied to one of the scenes', async ({ page }) => 
   await expect(dialog.getByRole('button', { name: 'Apply shape' })).toBeVisible()
 })
 
+test('a shape card puts its shape on a fresh Genesis 9', async ({ page }) => {
+  const seed = buildSeed({ activeProjectFile: P.dcsp, dazInstallFolder: DAZ6 })
+  seedShape(seed)
+  await page.addInitScript(installTauriMock, seed)
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Assets', exact: true }).click()
+  await page.getByRole('button', { name: 'Transfer to G9' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Start Daz Studio' }).click()
+  await daz(page, 'done')
+  await expect(dialog.getByText('on a fresh Genesis 9, or do that later')).toBeVisible()
+  // No scene to pick: the target is the new one.
+  await expect(dialog.getByRole('combobox', { name: 'Apply to scene' })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Apply shape' }).click()
+  await expect.poll(() => page.evaluate(playDaz, applyReport())).toBe(true)
+  await expect(dialog.getByText('Lara Croft Body is on a new Genesis 9')).toBeVisible()
+  await expect(dialog.getByText('scene of a new character')).toBeVisible()
+
+  const script = await page.evaluate(
+    (path) => (window as any).__tauriMock.files.get(path) as string,
+    `${P.appData}/apply-shape.dsa`,
+  )
+  expect(script).toContain('"scenePath":""')
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  // Applied from the card later: the earlier transfer is listed for the new target.
+  await page.getByRole('button', { name: 'Transfer to G9' }).click()
+  await expect(dialog.getByRole('button', { name: 'Apply to a new Genesis 9' })).toBeVisible()
+})
+
 test('a cancelled conversion can be tried again', async ({ page }) => {
   await openCharacter(page)
   await page.getByRole('button', { name: 'Shape Transfer' }).click()

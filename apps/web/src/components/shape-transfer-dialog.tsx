@@ -50,7 +50,8 @@ function suggestedName(shape: DazAsset): string {
  * Transfer one of the project's shapes to Genesis 9: pick it, name the morph,
  * start Daz Studio, press Convert there. The dialog follows the run and says
  * what came out of it. From there, or for an earlier transfer, the morph goes
- * onto one of the character's scenes.
+ * onto one of the character's scenes, or, opened from a shape with no scenes,
+ * onto a fresh Genesis 9 in a new one.
  */
 export function ShapeTransferDialog({
   projectId,
@@ -64,10 +65,11 @@ export function ShapeTransferDialog({
   shapes: Array<DazAsset>
   /** The reset list from Settings, for every shape without one of its own. */
   settingsMorphs: Array<string>
-  /** The character's scenes, the primary first. */
+  /** The character's scenes, the primary first; none for a fresh Genesis 9. */
   scenes: Array<string>
   onClose: () => void
 }) {
+  const fresh = scenes.length === 0
   const [shape, setShape] = useState(shapes[0])
   const [morphName, setMorphName] = useState(() => suggestedName(shapes[0]))
   const [headMorph, setHeadMorph] = useState(false)
@@ -217,7 +219,7 @@ export function ShapeTransferDialog({
                       size="sm"
                       onClick={() => setPhase({ name: 'apply', transfer })}
                     >
-                      Apply to a scene
+                      {fresh ? 'Apply to a new Genesis 9' : 'Apply to a scene'}
                     </Button>
                   </li>
                 ))}
@@ -301,8 +303,10 @@ export function ShapeTransferDialog({
           </StatusIndicator>
           <TransferNotes result={phase.result} />
           <p className="text-sm text-muted-foreground">
-            You can close Daz Studio without saving. Now you can put the shape on one of this
-            character’s scenes, or do that later from here.
+            You can close Daz Studio without saving.{' '}
+            {fresh
+              ? 'Now you can put the shape on a fresh Genesis 9, or do that later from here.'
+              : 'Now you can put the shape on one of this character’s scenes, or do that later from here.'}
           </p>
           {apply(phase.result)}
         </>

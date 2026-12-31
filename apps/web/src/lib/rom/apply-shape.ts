@@ -99,6 +99,7 @@ interface DialValue {
 export interface ApplyShapeJob {
   runId: string
   resultPath: string
+  /** The Genesis 9 scene to open; '' loads a fresh Genesis 9 into a new scene. */
   scenePath: string
   /** The morphs and the height that came with them; the rigging is fitted to these. */
   shape: Array<DialValue>

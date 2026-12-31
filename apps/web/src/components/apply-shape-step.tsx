@@ -33,9 +33,9 @@ const sceneName = (path: string) =>
   path.slice(path.replaceAll('\\', '/').lastIndexOf('/') + 1).replace(/\.duf$/i, '')
 
 /**
- * Put a transferred shape on one of the character's Genesis 9 scenes: pick the
- * scene, see which value goes where, start Daz Studio. The scene stays open
- * there, unsaved.
+ * Put a transferred shape on one of the character's Genesis 9 scenes, or, with
+ * no scenes, on a fresh Genesis 9 in a new one: pick the scene, see which value
+ * goes where, start Daz Studio. The scene stays open there, unsaved.
  */
 export function ApplyShapeStep({
   projectId,
@@ -48,13 +48,16 @@ export function ApplyShapeStep({
   projectId: string
   shape: DazAsset & Required<Pick<DazAsset, 'shape'>>
   transfer: Omit<ShapeTransfer, 'at'>
-  /** The character's scenes, the primary first; at least one. */
+  /** The character's scenes, the primary first; none for a new scene with a
+   *  fresh Genesis 9. */
   scenes: Array<string>
   /** A run started or ended; the dialog around this must stay up meanwhile. */
   onRunning: (running: boolean) => void
   onClose: () => void
 }) {
-  const [scene, setScene] = useState(scenes[0])
+  // '' is the new scene.
+  const [scene, setScene] = useState(scenes[0] ?? '')
+  const target = scene ? sceneName(scene) : 'a new Genesis 9'
   const [phase, setPhase] = useState<Phase>({ name: 'form' })
   const dazOpen = useTransferDazOpen(phase.name === 'form')
   const stop = useRef<AbortController | null>(null)
@@ -91,7 +94,9 @@ export function ApplyShapeStep({
       <>
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
-          Daz Studio is opening {sceneName(scene)} and applying the shape…
+          {scene
+            ? `Daz Studio is opening ${target} and applying the shape…`
+            : 'Daz Studio is loading a fresh Genesis 9 and applying the shape…'}
         </p>
         <div className="flex justify-end">
           <Button variant="outline" onClick={onClose}>
@@ -120,16 +125,16 @@ export function ApplyShapeStep({
     return (
       <>
         <StatusIndicator tone="success" className="flex">
-          {transferName(transfer)} is on {sceneName(scene)}
+          {transferName(transfer)} is on {target}
         </StatusIndicator>
         <ApplyNotes result={phase.result} dials={dials} />
         <p className="text-sm text-muted-foreground">
           The scene is open in Daz Studio and <strong>not saved</strong>. Check the figure, then save
-          the scene there.
+          the scene there{scene ? '' : ', for example as the scene of a new character'}.
         </p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => setPhase({ name: 'form' })}>
-            Another scene
+            {scene ? 'Another scene' : 'Once more'}
           </Button>
           <Button onClick={onClose}>Done</Button>
         </div>
@@ -139,32 +144,40 @@ export function ApplyShapeStep({
   return (
     <>
       <div className="flex flex-wrap items-start gap-4">
-        <ScenePreview scenePath={scene} />
+        {scene && <ScenePreview scenePath={scene} />}
         <div className="min-w-[20rem] flex-1 space-y-3">
-          <Field label="Apply to scene" controlId="apply-shape-scene">
-            <Select value={scene} onValueChange={setScene}>
-              <SelectTrigger id="apply-shape-scene" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {scenes.map((path, i) => (
-                  <SelectItem key={path} value={path}>
-                    {sceneName(path)}
-                    {i === 0 && ' (Primary)'}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+          {scene ? (
+            <Field label="Apply to scene" controlId="apply-shape-scene">
+              <Select value={scene} onValueChange={setScene}>
+                <SelectTrigger id="apply-shape-scene" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {scenes.map((path, i) => (
+                    <SelectItem key={path} value={path}>
+                      {sceneName(path)}
+                      {i === 0 && ' (Primary)'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : (
+            <p className="text-sm">
+              Applied to a <strong>fresh Genesis 9</strong> in a new scene.
+            </p>
+          )}
           <ValuesTable transfer={transfer} dials={dials} genesis={shape.shape.genesis} />
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        The scene opens in Daz Studio and stays unsaved, so you can check it first.
+        {scene
+          ? 'The scene opens in Daz Studio and stays unsaved, so you can check it first.'
+          : 'Daz Studio opens with it and leaves the scene unsaved, so you can check it first.'}
       </p>
       {dazOpen && (
         <StatusIndicator tone="warning" className="flex">
-          Close Daz Studio to continue. The scene opens in a new one.
+          Close Daz Studio to continue. {scene ? 'The scene opens' : 'It runs'} in a new one.
         </StatusIndicator>
       )}
       <div className="flex justify-end gap-2">

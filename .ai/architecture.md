@@ -139,7 +139,10 @@ a plain browser with native features as no-ops):
   `resetMorphs` when it has its own list).
   **Apply shape** runs the same way (`applyShape`, `apply-shape.dsa`) from one of those
   records: it opens a character scene, sets the morph, height and mapped reset dials
-  (`apply-shape.ts`), adjusts the rigging and leaves the scene open, unsaved. Both
+  (`apply-shape.ts`), adjusts the rigging and leaves the scene open, unsaved. An empty
+  `scenePath` (the shape card's **Transfer to G9**) merges a fresh `Genesis 9.duf` into
+  the empty startup scene instead, behind the same placeholder node as the transfer so
+  the scene stays untitled. Both
   scripts include `shape-common.dsa` when they are written.
 - **Unreal contact plugin.** The Utils drawer also installs
   `DTHCharacterStudioInteract`, a C++ plugin separate from the Runner.

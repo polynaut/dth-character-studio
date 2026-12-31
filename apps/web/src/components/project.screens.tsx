@@ -2,6 +2,7 @@ import { clickByName, waitFor } from '../../design-system/drive.ts'
 import { defineScreens } from '../../design-system/screens.ts'
 
 import { P } from '../../smoke/fixture-paths.ts'
+import { DAZ6, seedShape } from '../../smoke/shape-transfer-fixture.ts'
 
 const route = `/projects/${encodeURIComponent(P.project)}`
 const UPROJECT = 'D:/Unreal Projects/DemoGame/DemoGame.uproject'
@@ -54,6 +55,20 @@ export default defineScreens('Project', [
     drive: async (root) => {
       await clickByName(root, /^Assets$/)
       await waitFor(() => document.body.textContent?.includes('2 shapes'))
+    },
+  },
+  {
+    id: 'project-shape-to-new-g9',
+    title: 'Shape card: on to a fresh Genesis 9',
+    description: 'Transfer to G9 on a shape card; there is no scene to pick, the target is a new one.',
+    route,
+    seed: { demo: true, activeProjectFile: P.dcsp, dazInstallFolder: DAZ6 },
+    tune: (seed) => seedShape(seed, ['Lara Croft Body']),
+    drive: async (root) => {
+      await clickByName(root, /^Assets$/)
+      await clickByName(root, /Transfer to G9/)
+      await clickByName(document.body, /Apply to a new Genesis 9/)
+      await waitFor(() => document.body.textContent?.includes('fresh Genesis 9'))
     },
   },
   {

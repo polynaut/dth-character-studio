@@ -344,6 +344,22 @@ describe('applying a transfer', () => {
     })
   })
 
+  it('needs no scene file for a fresh Genesis 9', async () => {
+    let started: unknown
+    onLaunch = (job) => {
+      started = job
+      files.set(
+        job.resultPath,
+        JSON.stringify({ runId: job.runId, stage: 'done', error: '', missingDials: [], otherShapes: [] }),
+      )
+    }
+    files.delete(SCENE)
+    const done = run({ scenePath: '' })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect((await done).stage).toBe('done')
+    expect(started).toMatchObject({ scenePath: '' })
+  })
+
   it('starts nothing without the scene, the morph or a closed Daz Studio', async () => {
     dazRunning = true
     await expect(run()).rejects.toThrow('Close Daz Studio first')

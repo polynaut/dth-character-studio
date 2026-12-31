@@ -1,5 +1,6 @@
 // DAZ Studio version 6.0.0+ filetype DAZ Script
-// DTH Character Studio - put a transferred shape on the Genesis 9 of one scene.
+// DTH Character Studio - put a transferred shape on the Genesis 9 of one scene,
+// or on a fresh Genesis 9 in a new one.
 // Written per run by the studio (lib/rom/apply-shape.ts), which starts Daz
 // Studio with it. It leaves the scene open and UNSAVED: the user checks the
 // figure and saves it, or doesn't.
@@ -27,8 +28,25 @@ function listOtherShapes(oFigure, oSet){
 	});
 }
 
+// No scene: a fresh Genesis 9 in the empty scene Daz Studio started with.
+function openTarget(){
+	var oContent = App.getContentMgr();
+	if(oJob.scenePath) return oContent.openFile(oJob.scenePath, false) ? "" : "Daz Studio could not open the scene.";
+	var sGenesis9 = oContent.findFile("People/Genesis 9/Genesis 9.duf", DzContentMgr.AllDirsAndCloud);
+	if(!sGenesis9) return "The Genesis 9 base figure was not found in your Daz libraries.";
+	// Merged into an EMPTY scene, a file gives the scene its name, and a reflexive
+	// Ctrl+S would overwrite Daz's own Genesis 9.duf. The placeholder keeps the
+	// scene non-empty, so it stays untitled.
+	var oPlaceholder = new DzNode();
+	Scene.addNode(oPlaceholder);
+	var bLoaded = oContent.openFile(sGenesis9, true);
+	Scene.removeNode(oPlaceholder);
+	return bLoaded ? "" : "Daz Studio could not load Genesis 9.";
+}
+
 function run(){
-	if(!App.getContentMgr().openFile(oJob.scenePath, false)) return "Daz Studio could not open the scene.";
+	var sOpened = openTarget();
+	if(sOpened) return sOpened;
 	var oFigure = findFigure(/^Genesis9/);
 	if(!oFigure) return "The scene does not hold exactly one Genesis 9 character.";
 

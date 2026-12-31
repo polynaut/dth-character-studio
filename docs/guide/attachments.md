@@ -82,7 +82,9 @@ This uses Daz's own **Shape Transfer** utility. It comes with Daz Premier and ne
 Daz Studio 6 as the active installation (**Settings › General**).
 
 1. Open a Genesis 9 character of the same gender and press **Shape Transfer**, next to
-   **Add scene**. The button appears once the project has a matching shape.
+   **Add scene**. The button appears once the project has a matching shape. To make a
+   **new** Genesis 9 character from a shape instead, press **Transfer to G9** on the shape's
+   card in the Assets tab.
 2. Choose the shape and name the morph. **Create a head morph too** is off, so you get the
    body alone.
 3. Check **Reset before the transfer**. Genesis 9 has these dials itself, so they are set
@@ -107,6 +109,10 @@ entry per morph name.
 2. Close Daz Studio 6 if it is open, then press **Apply shape**.
 3. Daz opens the scene with the shape on it and the rigging adjusted. **The scene is not
    saved**: check the figure, then save it yourself. Do this for each outfit scene.
+
+From **Transfer to G9** on a shape card there is no scene to pick: Daz opens a new scene
+with a fresh Genesis 9 and puts the shape on it. Save it where the new character should
+live, then create the character from that scene.
 
 - The same dial moves Genesis 9 by another amount than Genesis 8, so the values are scaled:
   **Legs Length** × 0.83, **Breasts Up-Down** × 2, and so on. The table names each factor,
