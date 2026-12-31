@@ -21,6 +21,7 @@ cannot skip. Scope by what was touched:
 | `packages/ui` demos, `*.screens.tsx`, `apps/web/design-system/` | `pnpm check:design-system` (renders every demo and screen; fails on a page error or an unhandled mock call) |
 | `.ai/*.md`                          | `node .agents/hooks/inject-gotchas.mjs --audit` (trigger anchors resolve) |
 | `.agents/hooks/*`                   | `node .agents/hooks/hooks.test.mjs` + the `--audit` above                |
+| `scripts/codex-hooks.mjs`           | `node --test scripts/codex-hooks.test.mjs`                               |
 | `.agents/skills/*`, `AGENTS.md`     | `pnpm sync:agents`                                                       |
 
 A TS-only change never needs cargo; a `packages/rom` change never needs smoke.

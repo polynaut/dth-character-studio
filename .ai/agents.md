@@ -44,9 +44,12 @@ Every one of these looks like "nothing happened", so two of them are tests:
   `CLAUDE.md` imports are not hook output, which is why Claude Code uses those.
 - **Codex stops at 32 KiB of `AGENTS.md`** (`project_doc_max_bytes`).
   `sync-agent-skills.mjs --check` fails above it.
-- **Codex runs a hook only after it was trusted**: once per machine via `/hooks`,
-  and again whenever `.codex/hooks.json` changes. Until then the hooks are
-  skipped; `AGENTS.md` therefore also names the two documents to read.
+- **Codex runs a hook only after it was trusted**: once per machine, and again
+  whenever its entry in `.codex/hooks.json` changes. `pnpm setup:agents` does it
+  (or `/hooks` in the CLI). `pnpm install` only prints a hint when it is missing
+  and never trusts by itself: the repo is public, trust lands in the user's own
+  Codex profile, and installing a stranger's branch must not grant it. Until then
+  the hooks are skipped; `AGENTS.md` therefore also names the two documents to read.
 - **Codex lists skills by name only** (since 0.176.0, without descriptions), so a
   skill's folder name has to say what it does.
 - **Cursor also loads `.claude/`** while "Include Third-Party Plugins, Skills, and

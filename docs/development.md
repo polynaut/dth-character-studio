@@ -89,7 +89,8 @@ Full pipeline, signing-key, and branch-policy setup live in
 The repo is set up for Claude Code, Codex and Cursor alike. All three read the
 same instructions (`AGENTS.md`, `.ai/`) and run the same hooks (`.agents/hooks/`);
 how they are wired is in [.ai/agents.md](../.ai/agents.md). One manual step:
-**Codex** skips the repo's hooks until you trust them once with `/hooks`.
+**Codex** skips the repo's hooks until you trust them once per machine with
+`pnpm setup:agents`; `pnpm install` tells you when that is missing.
 
 The skills (`.agents/skills/<name>/SKILL.md`) encode this repo's rituals so no
 session has to rediscover them. Type `/name` in Claude Code or Cursor, `$name` in
