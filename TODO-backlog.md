@@ -1,7 +1,7 @@
 # Backlog — ready-to-paste prompts (collected week ending 2026-08-03)
 
 Each item is written as a self-contained prompt you can paste straight into a fresh
-Claude Code session in this repo. Tags: `[verify]` = test/reproduce first, `[external]` =
+agent session in this repo. Tags: `[verify]` = test/reproduce first, `[external]` =
 depends on mrpdean / upstream, `[research]` = open question to answer before building.
 
 **North star** (paste as extra context with any pipeline-related prompt):

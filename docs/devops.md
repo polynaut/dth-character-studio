@@ -254,7 +254,7 @@ holds two versions of either crate again.
 
 `apps/desktop/capabilities/default.json` grants the fs plugin `{ "path": "**" }`
 for read/write/delete/rename/mkdir/stat/exists/scope. That is deliberate and is
-**accepted risk** (see the note in `CLAUDE.md`): the studio installs into arbitrary
+**accepted risk** (see the note in `AGENTS.md`): the studio installs into arbitrary
 user-chosen locations — the Daz library, Houdini docs, Program Files, project
 folders on network drives — so a narrower allowlist can't express where the app
 legitimately writes. Don't tighten these scopes without re-checking every native

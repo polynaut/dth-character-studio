@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PostToolUse guard: a branch pushed without UPSTREAM TRACKING fails the turn;
+ * After a shell call: a branch pushed without UPSTREAM TRACKING fails the turn;
  * a freshly created branch gets a heads-up.
  *
  * `.ai/conventions.md` calls this non-negotiable, and it was still skipped twice
@@ -14,15 +14,16 @@
  * impossible (both `git fetch +refs/heads/<branch>:…` and
  * `--set-upstream-to=origin/<branch>` fail against a branch the remote has
  * never seen):
- *  - `git push` from an untracked branch → exit 2 (hard gate). The branch is on
+ *  - `git push` from an untracked branch → reported as a failure. The branch is on
  *    the remote NOW, so the fetch + set-upstream fix in the message works.
  *  - branch creation (`switch -c/-C/--create`, `checkout -b/-B`,
- *    `worktree add -b`, `git branch …`) → exit 0 with an `additionalContext`
+ *    `worktree add -b`, `git branch …`) → only a
  *    note that leads with the step that does work first: push it.
  * Every other shell call costs one JSON parse and nothing else.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+
+import { addContext, failToolCall, readEvent } from './harness.mjs'
 
 /** A real `git` invocation: `git` at command position (start of the command or
  *  right after a shell separator — so quoted TEXT like `rg "git push" docs/` or
@@ -49,26 +50,11 @@ function classify(command) {
   return 'create'
 }
 
-function stdinJson() {
-  try {
-    return JSON.parse(readFileSync(0, 'utf8'))
-  } catch {
-    return {}
-  }
-}
-
-const payload = stdinJson()
-// Both Bash and PowerShell payloads carry the command in `tool_input.command`.
-const command = String(payload?.tool_input?.command ?? '')
+// `cwd` is the checkout the tool actually ran in — a worktree-isolated agent's
+// directory is not this hook process's.
+const { agent, command, cwd } = readEvent()
 const kind = classify(command)
 if (!kind) process.exit(0)
-
-// Validate the checkout the tool actually ran in — a worktree-isolated agent's
-// `cwd` is not this hook process's cwd.
-const cwd =
-  typeof payload?.cwd === 'string' && payload.cwd && existsSync(payload.cwd)
-    ? payload.cwd
-    : process.cwd()
 
 function git(args) {
   return execFileSync('git', args, {
@@ -95,7 +81,8 @@ try {
 }
 
 if (kind === 'push') {
-  process.stderr.write(
+  failToolCall(
+    agent,
     `Branch "${branch}" has NO upstream tracking — non-negotiable (.ai/conventions.md → Repo mechanics).\n` +
       `The maintainer's bare \`git pull\`/\`git push\` fails without it. The branch is on the remote\n` +
       `now (you just pushed), so fix it in this turn (origin stays SSH — never reconfigure the remote):\n` +
@@ -103,23 +90,17 @@ if (kind === 'push') {
       `  git branch --set-upstream-to=origin/${branch} ${branch}\n` +
       `(If the push itself failed, make it succeed first — both commands need the branch on the remote.)\n`,
   )
-  process.exit(2)
 }
 
 // Fresh branch: it cannot track yet, so this is a note, not a failure — the
 // `git push` gate above is the backstop that cannot be skipped.
-process.stdout.write(
-  `${JSON.stringify({
-    hookSpecificOutput: {
-      hookEventName: 'PostToolUse',
-      additionalContext:
-        `Branch "${branch}" has no upstream tracking yet — it can't, until it exists on the remote. ` +
-        `Before handing back, push it and set tracking (origin stays SSH — never reconfigure the remote):\n` +
-        `  git push <push-url> HEAD:refs/heads/${branch}\n` +
-        `  git fetch <push-url> "+refs/heads/${branch}:refs/remotes/origin/${branch}"\n` +
-        `  git branch --set-upstream-to=origin/${branch} ${branch}\n` +
-        `A \`git push\` from an untracked branch fails this hook until tracking is set.`,
-    },
-  })}\n`,
+addContext(
+  agent,
+  'PostToolUse',
+  `Branch "${branch}" has no upstream tracking yet — it can't, until it exists on the remote. ` +
+    `Before handing back, push it and set tracking (origin stays SSH — never reconfigure the remote):\n` +
+    `  git push <push-url> HEAD:refs/heads/${branch}\n` +
+    `  git fetch <push-url> "+refs/heads/${branch}:refs/remotes/origin/${branch}"\n` +
+    `  git branch --set-upstream-to=origin/${branch} ${branch}\n` +
+    `A \`git push\` from an untracked branch fails this hook until tracking is set.`,
 )
-process.exit(0)

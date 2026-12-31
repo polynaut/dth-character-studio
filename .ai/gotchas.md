@@ -5,8 +5,8 @@ current code before relying on details, but assume the *lesson* still holds.
 
 Split by area so "read the relevant one" stays a small read — whole-read the
 file your task lives in, grep the others (`grep -ri <topic> .ai/`). New facts
-land in their area's file, in the same PR that earned them (CLAUDE.md → Key
-docs), and get a trigger in `.claude/hooks/triggers.mjs` when they tie to a
+land in their area's file, in the same PR that earned them (AGENTS.md → Key
+docs), and get a trigger in `.agents/hooks/triggers.mjs` when they tie to a
 recognisable action.
 
 | Area | File | Scope |

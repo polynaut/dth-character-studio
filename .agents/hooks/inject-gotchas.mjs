@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PreToolUse: put the relevant measured fact in front of the agent at the exact
+ * Before a shell call or an edit: put the relevant measured fact in front of the agent at the exact
  * moment the action is about to happen.
  *
  * The problem this solves is not that the docs are wrong — it is that `.ai/*` is
@@ -33,7 +33,7 @@
  *    smoke run that already sets SMOKE_PORT does not need telling);
  *  - each bullet is truncated to `MAX_NOTE` with a pointer to the doc.
  *
- * `node .claude/hooks/inject-gotchas.mjs --audit` verifies every anchor still
+ * `node .agents/hooks/inject-gotchas.mjs --audit` verifies every anchor still
  * resolves, and is what a doc rewrite should be followed by.
  */
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
@@ -41,6 +41,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { MAX_CONTEXT, addContext, readEvent } from './harness.mjs'
 import { TRIGGERS } from './triggers.mjs'
 
 /** Characters of extracted bullet before it is cut short. A long bullet is
@@ -115,14 +116,6 @@ function occurrences(text, needle) {
   return n
 }
 
-function stdinJson() {
-  try {
-    return JSON.parse(readFileSync(0, 'utf8'))
-  } catch {
-    return {}
-  }
-}
-
 /* ---- audit mode ------------------------------------------------------------
  * Three ways a trigger dies quietly, all of them "green" to a check that only
  * asks whether the anchor resolves:
@@ -172,26 +165,15 @@ if (process.argv.includes('--audit')) {
 }
 
 /* ---- normal mode ----------------------------------------------------------- */
-const payload = stdinJson()
-const tool = String(payload?.tool_name ?? '')
-const input = payload?.tool_input ?? {}
-
-/** Bash and PowerShell carry the command here; Edit/Write carry a path. */
-const command = String(input?.command ?? '')
-const path = String(input?.file_path ?? '')
-if (!command && !path) process.exit(0)
-
-const isShell = tool === 'Bash' || tool === 'PowerShell'
-/* Windows paths arrive backslash-separated; every `path` pattern is written
-   against forward slashes so one spelling is matched, not two. */
-const normPath = path.replace(/\\/g, '/')
+const { agent, kind, shell, command, paths, session } = readEvent()
+if (!command && paths.length === 0) process.exit(0)
 
 const matched = TRIGGERS.filter((t) => {
-  if (t.shell && t.shell !== tool) return false
+  if (t.shell && t.shell !== shell) return false
   if (t.command) {
-    if (!isShell || !t.command.test(command)) return false
+    if (kind !== 'shell' || !t.command.test(command)) return false
   } else if (t.path) {
-    if (!normPath || !t.path.test(normPath)) return false
+    if (!paths.some((p) => t.path.test(p))) return false
   } else {
     return false
   }
@@ -201,7 +183,6 @@ if (matched.length === 0) process.exit(0)
 
 /* Once per session per fact. A missing session id degrades to "always fire",
    which is noisier but never wrong — better than silently suppressing. */
-const session = String(payload?.session_id ?? '').replace(/[^\w-]/g, '')
 const seenDir = join(tmpdir(), 'dth-hook-seen', session || 'nosession')
 const fresh = session
   ? matched.filter((t) => {
@@ -228,18 +209,32 @@ const notes = fresh
   .filter(Boolean)
 if (notes.length === 0) process.exit(0)
 
-process.stdout.write(
-  `${JSON.stringify({
-    hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      additionalContext:
-        `Measured facts for what you are about to do, pulled from .ai/* automatically ` +
-        `(once per session each):\n\n${notes.join('\n\n')}\n\n` +
-        `NOTE ON COVERAGE — this fires from a hand-built trigger table, not from the whole ` +
-        `of .ai/*. SILENCE IS NOT EVIDENCE that nothing is known about what you are doing: ` +
-        `the .ai/gotchas-*.md files alone hold ~90 measured facts and only the action-tied ones have ` +
-        `triggers. Still read the docs for anything non-obvious.`,
-    },
-  })}\n`,
-)
-process.exit(0)
+const intro =
+  `Measured facts for what you are about to do, pulled from .ai/* automatically ` +
+  `(once per session each):`
+const coverage =
+  `NOTE ON COVERAGE — this fires from a hand-built trigger table, not from the whole ` +
+  `of .ai/*. SILENCE IS NOT EVIDENCE that nothing is known about what you are doing: ` +
+  `the .ai/gotchas-*.md files alone hold ~90 measured facts and only the action-tied ones have ` +
+  `triggers. Still read the docs for anything non-obvious.`
+
+/* One edit call can touch many files (a Codex patch), so many facts can match at
+   once — and past MAX_CONTEXT the agent cuts the text or drops ALL of it. Facts
+   that no longer fit are named by their opening words instead of vanishing. */
+const POINTER_ROOM = 1500
+const fits = []
+const overflow = []
+let size = intro.length + coverage.length + 8
+for (const note of notes) {
+  if (size + note.length + 2 <= MAX_CONTEXT - POINTER_ROOM) {
+    fits.push(note)
+    size += note.length + 2
+  } else {
+    overflow.push(`- ${note.split('\n')[0].slice(0, 90)}… ${note.split('\n').at(-1).trim()}`)
+  }
+}
+const more = overflow.length
+  ? [`${overflow.length} more facts apply, look them up:\n${overflow.join('\n')}`.slice(0, POINTER_ROOM - 2)]
+  : []
+
+addContext(agent, 'PreToolUse', [intro, ...fits, ...more, coverage].join('\n\n'))

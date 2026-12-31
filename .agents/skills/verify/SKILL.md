@@ -1,4 +1,5 @@
 ---
+name: verify
 description: "Run the full verification gate (typecheck, lint, tests, smoke, cargo) and fix any failures"
 ---
 

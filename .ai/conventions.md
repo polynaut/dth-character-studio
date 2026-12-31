@@ -1,6 +1,6 @@
 # Conventions & rituals
 
-The non-obvious "how we do things here". CLAUDE.md has the short version; this is
+The non-obvious "how we do things here". AGENTS.md has the short version; this is
 the reference.
 
 ## Shipped-plugin versions
@@ -23,156 +23,6 @@ studio can read back, and **any change to the shipped files bumps it**:
 `0` means "no plugin", never "old plugin": different message, different fix.
 Fixtures that seed an installed bridge import the constant rather than hard-coding
 a number, so a bump cannot strand them.
-
-## Working rules (every task, before anything else)
-
-This project has ONE maintainer, working on it in his spare time. Every round
-trip he spends re-stating something he already said is the expensive resource
-here — not tokens, not CI minutes. These rules exist because each was paid for.
-
-**The definition of done, in his words: every point of the prompt is solved.**
-"The code works" is a precondition, never a completion criterion — a task is not
-done because the thing you built runs. Treat the prompt as a ticket and each
-point in it as an acceptance criterion: closing it with half the ACs met is the
-failure, and a working build does not excuse it. If a point cannot be met, it is
-named in the reply as outstanding — that is the only honest alternative to
-doing it.
-
-- **Open with the parsed todo list.** On any non-trivial prompt, the FIRST thing
-  in the reply is the short list of what was parsed out of it — before the work
-  starts. He then corrects a wrong reading in one glance instead of discovering
-  the gap after the fact. **Close by ticking that list**, naming anything not
-  done and why. A multi-part prompt is a checklist: re-read it before the
-  closing summary and account for every clause, asides and parentheticals
-  included. Never make him list what was dropped — offer to audit the session.
-  *Earned by:* "i slowly get the feeling that you always skip like 25% of my
-  prompts.. it's already the third thing i need to fix today where i'm 200% sure
-  i told you already". The shape is always the same — the code works, and the
-  edges fall off: the toggle that drives the feature, the icon, the docs, the
-  files it writes and never deletes.
-- **A feature is not done at the happy path.** Finish the whole loop — the files
-  it writes AND their cleanup, the folders it fills, the icon it needs, the docs
-  that describe it. When scope is genuinely ambiguous, take the WIDER reading
-  and say so: under-delivering costs him a round trip, over-delivering costs him
-  a glance.
-- **Effort scales with the prompt, and the wider reading stops at its
-  clauses.** It resolves ambiguity WITHIN what was asked — it never adds
-  adjacent work the prompt didn't name. A one-line fix is a one-line fix: no
-  doc capture, no guide pass, no invented neighbours. Verification scales the
-  same way: run the gates the CHANGE needs (the table atop `.ai/testing.md`);
-  the full set runs ONCE, before the PR. *Earned by:* "every single prompt, no
-  matter how easy it is, uses at least 20min of claude's compute time"
-  (2026-08-14) — each rule above ratchets effort up, and their sum put a
-  20-minute floor under trivial work. This is the rule that ratchets down.
-- **Never watch CI.** Don't run `gh pr checks --watch`, don't poll a workflow,
-  don't block on a run. He watches CI himself, deliberately, because it is his
-  cue to go do something else. "write pr" means: open the PR, set the
-  description, report the URL — seconds, not minutes.
-- **Every `gh`/`git` command must be shaped so it cannot need a second attempt.**
-  A retry is not free: it is another minute of his attention. The recurring
-  killer is PowerShell quoting — a `"` inside a here-string breaks native
-  argument splitting, and a bash `<<'EOF'` heredoc is a parse error. So **any
-  multi-line or quote-bearing text goes to a file first**, then
-  `gh pr create --body-file <path>` / `git commit -F <path>`. Never inline it.
-- **Don't re-run the whole smoke suite for every edit.** It is 42 spec files and
-  ~140 tests (7 files three weeks earlier), it runs on HIS machine, and CI
-  already gates it. Run the specs covering what you changed —
-  `pnpm --filter @dth/web smoke <filename-substring>` — and keep the full run
-  for a shared-primitive change or ONE pass before opening the PR. *Earned by:*
-  "every new claude session with every new tiny features runs again trough the
-  whole suit, slowing my development down tremendously". The full rule, plus the
-  port-collision trap that can make a local smoke result describe a DIFFERENT
-  checkout entirely, is in `.ai/testing.md`.
-- **`gh pr list` BEFORE starting any backlog item.** He runs more than one
-  session, and there is a second checkout of this repo — the other one may have
-  already built the thing under a different name. *Earned twice:* C13 built and
-  reverted (2026-08-07), and the smoke prebuilt-bundle work done in parallel by
-  both sessions (2026-08-13, #821 landed while #822 was being written).
-
-**These are enforced where they can be, not trusted.** The rules that have never
-been broken in this repo are the machine-checked ones (the changeset gate, lint,
-the byte-identical rom output) — compliance simply isn't left to judgement. Three
-hooks in `.claude/settings.json` move these the same way:
-
-- `.claude/hooks/inject-agent-context.mjs` (**SessionStart**) prints
-  `.ai/philosophy.md` and THIS section into context at the start of every
-  session. `.ai/*` is read-on-demand and "on demand" means the agent decides —
-  which is the exact failure. It reads both straight out of their own files, so
-  editing the docs is still the only place to change a rule.
-- `.claude/hooks/check-branch-upstream.mjs` (**PostToolUse**) fails a
-  `git push` from a branch with no upstream and hands the fix back to the agent,
-  in the same turn; creating a branch (`switch -c`, `checkout -b`, …) only drops
-  a reminder, because a branch that isn't on the remote yet CANNOT track — push
-  first, then set tracking (the full rule lives in Repo mechanics below).
-  Documented as non-negotiable, skipped twice in one day — so it is a check now,
-  not a reminder.
-- `.claude/hooks/inject-gotchas.mjs` (**PreToolUse**) prints the measured fact
-  that applies to the action ABOUT to run — the token-push recipe before a
-  `git push`, the `SMOKE_PORT` collision before a smoke run, the schema ritual
-  before an edit to `types.ts`. Same reasoning one step further out: `.ai/*` is
-  retrieved by GREP, so a fact only ever helps when the agent already suspected
-  it existed, and everything else in those files is invisible by default. It
-  never blocks (context, not a gate) and each fact fires once per session.
-  The table is `.claude/hooks/triggers.mjs`; the TEXT is not copied there — each
-  entry names a doc + an anchor phrase and the bullet is extracted at run time,
-  so `.ai/*` stays the single source.
-  **Two rituals that keep it honest.** Adding a measured fact to the gotchas
-  set (`gotchas-*.md`)
-  means asking whether it ties to a recognisable action, and giving it a trigger
-  if it does — a fact with no trigger is only found by someone who already
-  guessed it was there. And after any doc rewrite, run
-  `node .claude/hooks/inject-gotchas.mjs --audit`;
-  `node .claude/hooks/inject-gotchas.test.mjs` covers the matching itself (both
-  run on a fresh clone with no install). **Both also run in CI** — the
-  `validate` job in `validate-pull-request.yml`, before `pnpm install` — so a
-  doc edit that unhooks a trigger fails the PR instead of going quiet. That
-  belt-and-braces is earned: this ritual was written down, and an anchor still
-  died for days (below).
-  **The audit checks three ways an anchor dies, because only the first is
-  visible.** STALE (the text moved, nothing extracts) is the obvious one.
-  AMBIGUOUS is the phrase now matching twice, where `indexOf` hands back the
-  wrong bullet confidently. TRUNCATED is the one that shipped: an anchor in
-  prose under a `##` extracted the whole 8 KB section, `MAX_NOTE` cut it, and
-  three triggers injected 1400 characters of real doc text that did not contain
-  the fact they fired for — green to a check that stops at "the anchor
-  resolves". The general lesson for any extract-at-runtime mechanism: assert on
-  what the reader RECEIVES, never on whether something was produced.
-  **MISFRAMED is the fourth, and no check catches it: the anchor resolves, is
-  unique, is not truncated, and the note still opens on the wrong words.** An
-  anchor in a PARAGRAPH that follows a bullet list is not heading-anchored — the
-  walk-back stops at the last `- ` above it, so the extraction begins mid-argument
-  on that final bullet and everything above it is gone. Measured 2026-08-25 on
-  `freshness-never-hides` (#965): anchored on the rule sentence at its section's
-  tail, it delivered the closing bullet plus the rule and dropped the measured
-  evidence the fact exists to convey, `--audit` green throughout. **Anchor a
-  section-shaped fact on its HEADING** — `fromHeading` then takes the section
-  whole with the anchor at the front — **and keep that section under `MAX_NOTE`
-  (1400 chars) so the tail survives the cut.** The audit sees truncation before
-  the anchor, never framing after it, so a heading anchor is the only shape whose
-  front is guaranteed. Read the note the hook actually prints once, by piping a
-  fake PreToolUse payload into it; the audit is not a substitute.
-  **And a doc CORRECTION breaks anchors exactly like a rewrite does** — the
-  `ffi-surface` anchor was the verbatim `**FFI surface: 52 commands**`, so
-  re-verifying that count to 54 (which the sentence itself asks for) killed the
-  trigger silently. The lesson that generalises is not "remember to run the
-  audit" — that was already the rule, and the correction walked straight past it,
-  which is why the audit is a CI check now. It is **keep out of an anchor
-  anything the doc expects to revise**: a count, a pinned dependency version
-  (`cargo-pins`), or a LINE WRAP — an anchor spanning a newline pins where the
-  sentence breaks today, so re-flowing the paragraph breaks it
-  (`unreal-engine-registry`). Anchor one line, on the words, not the figures.
-  **The table is deliberately not exhaustive, and says so in what it injects.**
-  the `gotchas-*.md` files hold ~90 measured facts and only the action-tied ones have
-  triggers, so silence from this hook means "no trigger matched", never "nothing
-  is known". A partial table that reads as complete would be worse than none —
-  it teaches the reader that no warning is evidence of safety.
-
-All three hook commands in `.claude/settings.json` are repo-root-relative
-(`node .claude/hooks/…`) — start sessions at the repo root (a worktree's root
-counts; it has its own checkout of `.claude/`), or the hooks fail MODULE_NOT_FOUND.
-
-What a hook CANNOT check is whether every point of a prompt was answered; that
-stays judgement, and the opening todo list is the closest thing to a proof of it.
 
 ## Stacked PRs
 
@@ -228,9 +78,9 @@ GH_REPO=polynaut/dth-character-studio \
   / `.merge`) — `origin` stays SSH; **never** reconfigure the remote to HTTPS. An agent
   that pushes ad-hoc via a token must ALSO do this, and re-fetch the branch into
   `refs/remotes/origin/<branch>` after each push so the maintainer's ahead/behind stays
-  accurate. Machine-checked by `.claude/hooks/check-branch-upstream.mjs` (see Working
-  rules) — this bullet is the rule's single full statement; CLAUDE.md and Working
-  rules only point here.
+  accurate. Machine-checked by `.agents/hooks/check-branch-upstream.mjs` (see
+  `.ai/agents.md`) — this bullet is the rule's single full statement; everything
+  else only points here.
 - **The ad-hoc token push uses BASIC auth, and must disable askpass.** Measured
   2026-08-07: `http.…extraheader=AUTHORIZATION: Bearer <PAT>` gets a flat **401**
   from github.com's git endpoint (`www-authenticate: Basic realm="GitHub"`) —
@@ -321,7 +171,7 @@ GH_REPO=polynaut/dth-character-studio \
   (priority: desktop → web → rom → ui; the first keeps it). Entries that
   genuinely differ per package all survive.
 - Dependabot PRs are exempt — which means product-relevant dependency bumps never
-  release themselves. The `/dep-release` skill (`.claude/skills/dep-release`)
+  release themselves. The `/dep-release` skill (`.agents/skills/dep-release`)
   finds and ships them.
 - **A dependabot major of a GitHub ACTION moves only the pin, not the workflow's
   usage of it** — diff the pinned tag's `action.yml` inputs/outputs against the
