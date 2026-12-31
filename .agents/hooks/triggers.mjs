@@ -20,7 +20,7 @@
  * `gotchas.md` is now the index), the `domain-*.md` pair (`domain.md` likewise),
  * `.ai/architecture.md`, `.ai/release.md`, `.ai/docs-site.md`.
  * Swept partially: `.ai/conventions.md` (Repo mechanics), `.ai/testing.md`
- * (the SMOKE_PORT collision and the mock's `stat` contract only), `CLAUDE.md`
+ * (the SMOKE_PORT collision and the mock's `stat` contract only), `AGENTS.md`
  * (the character-schema ritual only — it is the short version of the five
  * above, so triggering off the rest of it would mostly duplicate them; what is
  * worth taking is anything it states that no `.ai/` page does).
@@ -30,7 +30,7 @@
  * table that reads as exhaustive is worse than no table, because it teaches the
  * reader that absence of a warning is evidence of safety.
  *
- * `node .claude/hooks/inject-gotchas.mjs --audit` fails on any anchor that no
+ * `node .agents/hooks/inject-gotchas.mjs --audit` fails on any anchor that no
  * longer resolves, and CI runs it on every PR (validate-pull-request.yml)
  * alongside `inject-gotchas.test.mjs`. That is deliberate and load-bearing: the
  * ritual "run the audit after a doc rewrite" was already written down here, and
@@ -187,12 +187,12 @@ export const TRIGGERS = [
   /* ---- the pure core ------------------------------------------------------ */
   {
     id: 'character-schema',
-    // The one fact anchored in CLAUDE.md: the ritual lives there and in
+    // The one fact anchored in AGENTS.md: the ritual lives there and in
     // migrate.ts's own header, nowhere under `.ai/`. Extracting it beats a
     // `note` copy — that copy existed, and was already a paraphrase drifting
     // from the bullet it came from.
     path: /packages\/rom\/src\/(types|migrate)\.ts$/,
-    doc: 'CLAUDE.md',
+    doc: 'AGENTS.md',
     anchor: '**Character-schema changes:**',
   },
   {

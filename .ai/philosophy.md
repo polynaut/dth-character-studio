@@ -52,13 +52,13 @@ vendor, or one tool. It applies to any agent working in this repo.
 - Read the whole request before planning. The last clause is as binding as the
   first.
 - Say what was parsed out of the prompt before starting, and account for every
-  point when closing — the working-rules doc (`conventions.md`) makes this
+  point when closing — the working-rules doc (`working-rules.md`) makes this
   mechanical. Never silently drop requested work: naming something as
   outstanding is honest, quietly skipping it is not.
 - Explain an assumption before acting on it, not after being caught by it.
 - Lead with the outcome. The reader wants to know what happened before they want
   to know how.
-- Close with the structured `TL;DR` (see CLAUDE.md): what's done, what isn't,
+- Close with the structured `TL;DR` (see AGENTS.md): what's done, what isn't,
   what was assumed, what still needs verifying, what's next. Its job is to make
   the honest status skimmable — including the parts that aren't finished.
 

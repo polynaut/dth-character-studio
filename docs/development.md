@@ -84,16 +84,19 @@ launch and self-update on the user's confirmation.
 Full pipeline, signing-key, and branch-policy setup live in
 [devops.md](./devops.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## Claude Code commands & skills
+## Coding agents & skills
 
-The repo ships its own [Claude Code](https://claude.com/claude-code) commands
-(`.claude/commands/*.md` — single-prompt slash commands) and skills
-(`.claude/skills/<name>/SKILL.md` — multi-step walkthroughs). They encode this
-repo's rituals so no session has to rediscover them: type the slash name in a
-Claude Code session started at the repo root. The authoritative description of
-each lives in its file's frontmatter; this table is the map.
+The repo is set up for Claude Code, Codex and Cursor alike. All three read the
+same instructions (`AGENTS.md`, `.ai/`) and run the same hooks (`.agents/hooks/`);
+how they are wired is in [.ai/agents.md](../.ai/agents.md). One manual step:
+**Codex** skips the repo's hooks until you trust them once with `/hooks`.
 
-| Command | What it does |
+The skills (`.agents/skills/<name>/SKILL.md`) encode this repo's rituals so no
+session has to rediscover them. Type `/name` in Claude Code or Cursor, `$name` in
+Codex. After editing one, run `pnpm sync:agents`. The authoritative description
+of each lives in its file's frontmatter; this table is the map.
+
+| Skill | What it does |
 | ------- | ------------ |
 | `/grill` | Adversarial staff-engineer review of the branch diff — verdict SHIP IT / NEEDS WORK / BLOCK, re-reviewed after fixes until everything is resolved. |
 | `/verify` | Runs the full verification gate in order (typecheck, lint, tests, smoke, cargo) and fixes what fails. |

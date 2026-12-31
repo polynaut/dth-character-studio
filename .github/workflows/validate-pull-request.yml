@@ -53,8 +53,12 @@ jobs:
       # asserts the payload a session actually receives.
       - name: Gotcha hooks (anchors resolve + payload is delivered)
         run: |
-          node .claude/hooks/inject-gotchas.mjs --audit
-          node .claude/hooks/inject-gotchas.test.mjs
+          node .agents/hooks/inject-gotchas.mjs --audit
+          node .agents/hooks/hooks.test.mjs
+      # Same reason: a skill edited without its Claude Code pointer, or an
+      # AGENTS.md past Codex's 32 KiB, fails silently inside the agent.
+      - name: Agent setup (skill pointers in step, AGENTS.md within its limit)
+        run: node scripts/sync-agent-skills.mjs --check
       - run: pnpm install --frozen-lockfile
       # The tree carries ZERO lint warnings, and `--deny-warnings` keeps it there:
       # any warning, from any rule, fails this check. There is nothing left to
@@ -258,7 +262,7 @@ jobs:
       # re-run the checks, and the actor becomes that human while the PR's
       # author is unchanged. #959 failed the gate exactly there (actor
       # `polynaut`, author `dependabot[bot]`), so the exemption documented in
-      # CLAUDE.md silently didn't apply.
+      # AGENTS.md silently didn't apply.
       EXEMPT: ${{ github.head_ref == 'changeset-release/main' || github.event.pull_request.user.login == 'dependabot[bot]' }}
     steps:
       - name: Changeset requirement waived (version PR / Dependabot)

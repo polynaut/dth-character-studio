@@ -1,4 +1,5 @@
 ---
+name: write-pr
 description: "Guidelines for writing a high-quality PR description"
 argument-hint: "[optional context]"
 ---
@@ -28,7 +29,7 @@ Concise, imperative mood, under 70 characters. Match the repo's `type(scope): su
 
 <Terse summary of the approach — only what the diff doesn't already show. Bullets for multi-part changes.>
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
+<your agent's own footer, if it adds one>
 ```
 
 ## Rules
@@ -39,4 +40,4 @@ Concise, imperative mood, under 70 characters. Match the repo's `type(scope): su
 - **No filler.** No "This PR…", no restating the title, no summarizing what's obvious from the diff.
 - Only mention breaking changes if there are any. List affected packages only if the change spans 3+.
 - Don't list CI checks or re-generated files (`routeTree.gen.ts`, snapshots) unless the PR is mostly about regeneration.
-- Keep the harness's PR footer (`🤖 Generated with [Claude Code]` + session link) — exactly one footer.
+- Keep the footer your agent adds (e.g. `🤖 Generated with [Claude Code]` + session link) — exactly one, and never another agent's.

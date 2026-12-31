@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      { "command": "node .agents/hooks/inject-agent-context.mjs --agent cursor" }
+    ],
+    "preToolUse": [
+      {
+        "matcher": "^(Shell|Write)$",
+        "command": "node .agents/hooks/inject-gotchas.mjs --agent cursor"
+      }
+    ],
+    "postToolUse": [
+      {
+        "matcher": "^Shell$",
+        "command": "node .agents/hooks/check-branch-upstream.mjs --agent cursor"
+      }
+    ]
+  }
+}

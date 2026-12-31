@@ -25,6 +25,7 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "oxlint --config .oxlintrc.json --type-aware --deny-warnings apps packages",
     "lint:fix": "oxlint --config .oxlintrc.json --type-aware --fix apps packages",
+    "sync:agents": "node scripts/sync-agent-skills.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version && node scripts/dedupe-changelogs.mjs && pnpm install --lockfile-only",
     "design-system": "pnpm --filter @dth/web design-system",
