@@ -1,5 +1,22 @@
 # @dth/web
 
+## 0.99.0
+
+### Minor Changes
+
+- [#1109](https://github.com/polynaut/dth-character-studio/pull/1109) [`16ccd80`](https://github.com/polynaut/dth-character-studio/commit/16ccd80fe425187b13e36cdbc09093301939984a) Thanks [@polynaut](https://github.com/polynaut)! - The MCP server can do more of what the app does. An agent can link a Daz scene with the same checks, copy and hair selection as the scene card, link, rename and unlink Houdini projects, copy material, skeleton and occlusion setups between Houdini projects, and undo a run on a Houdini project. It can also list the poses inside the preset ROM blocks and name the Daz product a missing baker texture belongs to. An export handed to a Daz Studio that is just closing now starts a fresh one by itself, even when the character page is not open.
+
+### Patch Changes
+
+- [#1114](https://github.com/polynaut/dth-character-studio/pull/1114) [`63a0062`](https://github.com/polynaut/dth-character-studio/commit/63a00627c8a1b2ff04e943406c3e3e76e240a8c9) Thanks [@polynaut](https://github.com/polynaut)! - A PoseAsset CSV now counts as out of date when the built-in rows it was made from change, and Refresh assets regenerates it. Until now a corrected row only reached existing characters after a manual Generate. After this update every character shows as out of date once. Thanks to Kay for the idea and the first version.
+
+- [#1112](https://github.com/polynaut/dth-character-studio/pull/1112) [`31c4592`](https://github.com/polynaut/dth-character-studio/commit/31c4592a0910d25694b224baadde95d061a50bac) Thanks [@polynaut](https://github.com/polynaut)! - Fix the Physics preset leaking into other ROM frames: the left breast ramped in across every frame before the block, and the belly stayed on for every FBM and MISC frame after it. The left breast's hang-forward push direction in the PoseAsset CSV is corrected too. Run Tools → Refresh assets and rebuild the ROM; for the corrected CSV, press Generate on characters that use the Physics preset.
+
+- [#1112](https://github.com/polynaut/dth-character-studio/pull/1112) [`31c4592`](https://github.com/polynaut/dth-character-studio/commit/31c4592a0910d25694b224baadde95d061a50bac) Thanks [@polynaut](https://github.com/polynaut)! - Keep shape dials that a character control cancels out (dial at -1, control adding +1) untouched by the ROM build. They were keyed to 0 at the end of the base ROM, so the DTH Exporter dropped them from the FBX base mesh and the FBX no longer matched the Alembic. Run Tools → Refresh assets, then rebuild the ROM.
+- Updated dependencies [[`63a0062`](https://github.com/polynaut/dth-character-studio/commit/63a00627c8a1b2ff04e943406c3e3e76e240a8c9), [`16ccd80`](https://github.com/polynaut/dth-character-studio/commit/16ccd80fe425187b13e36cdbc09093301939984a), [`31c4592`](https://github.com/polynaut/dth-character-studio/commit/31c4592a0910d25694b224baadde95d061a50bac), [`31c4592`](https://github.com/polynaut/dth-character-studio/commit/31c4592a0910d25694b224baadde95d061a50bac)]:
+  - @dth/rom@0.99.0
+  - @dth/ui@0.99.0
+
 ## 0.98.0
 
 ### Minor Changes
