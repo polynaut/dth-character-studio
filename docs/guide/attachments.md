@@ -111,8 +111,10 @@ entry per morph name.
    saved**: check the figure, then save it yourself. Do this for each outfit scene.
 
 From **Transfer to G9** on a shape card there is no scene to pick: Daz opens a new scene
-with a fresh Genesis 9 and puts the shape on it. Save it where the new character should
-live, then create the character from that scene.
+with a fresh Genesis 9 and puts the shape on it. Tick **Add Golden Palace** (a female
+shape) or **Add Dicktator** (a male one) to have the geograft fitted as well; it needs the
+Genesis 9 version of that product in your library. Save the scene where the new character
+should live, then create the character from it.
 
 - The same dial moves Genesis 9 by another amount than Genesis 8, so the values are scaled:
   **Legs Length** × 0.83, **Breasts Up-Down** × 2, and so on. The table names each factor,

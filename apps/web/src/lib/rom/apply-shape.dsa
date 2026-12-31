@@ -8,9 +8,30 @@
 
 var oJob = __DTH_APPLY_SHAPE_JOB__;
 
-var oResult = { runId: oJob.runId, stage: "preparing", error: "", missingDials: [], otherShapes: [] };
+var oResult = { runId: oJob.runId, stage: "preparing", error: "", missingDials: [], otherShapes: [], graft: "", graftProblem: "" };
 
 // __DTH_SHAPE_COMMON__
+
+// __DTH_GRAFT_PICKER__
+
+// Fit the Genesis 9 version of a genital geograft, found the way the Genesis
+// index build finds it. Returns why it isn't on the figure, or "".
+function addGraft(oFigure, sName){
+	var aPlan = dthGenesisBuildPlan(), oSpec = null;
+	for(var i = 0; i < aPlan.length; i++){
+		if(aPlan[i].genesis != "G9") continue;
+		for(var j = 0; j < aPlan[i].figures.length; j++){
+			var oGraft = aPlan[i].figures[j].graft;
+			if(oGraft && oGraft.name == sName) oSpec = oGraft;
+		}
+	}
+	if(!oSpec) return "The studio does not know a geograft called " + sName + ".";
+	var sPath = dthResolveAsset(dthContentRoots(""), oSpec);
+	if(!sPath) return sName + " for Genesis 9 was not found in your Daz libraries.";
+	if(!dthLoadGraft(sPath, oFigure)) return "Daz Studio could not load " + dthBaseName(sPath) + ".";
+	oResult.graft = dthBaseName(sPath);
+	return "";
+}
 
 function findDial(oFigure, sName){
 	var oMod = oFigure.getObject().findModifier(sName);
@@ -75,6 +96,8 @@ function run(){
 		oSet[oJob.dials[j].name] = true;
 	}
 	listOtherShapes(oFigure, oSet);
+	// Last, onto the finished figure: the graft follows its shape and bones.
+	if(oJob.graft) oResult.graftProblem = addGraft(oFigure, oJob.graft);
 
 	Scene.selectAllNodes(false);
 	oFigure.select(true);

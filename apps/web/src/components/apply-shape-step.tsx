@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react'
 
 import {
   Button,
+  Checkbox,
   Field,
   Notice,
   Select,
@@ -15,9 +16,10 @@ import {
 import { ScenePreview } from '#/components/scene-preview.tsx'
 import { useTransferDazOpen } from '#/components/use-transfer-daz-open.ts'
 import { applyShape } from '#/lib/rom/api.ts'
-import { appliedDials } from '#/lib/rom/apply-shape.ts'
+import { GENITALIA_GRAFT, appliedDials } from '#/lib/rom/apply-shape.ts'
 import { transferName } from '#/lib/rom/shape-transfer.ts'
 
+import type { Gender } from '@dth/rom'
 import type { AppliedDial, ApplyResult } from '#/lib/rom/apply-shape.ts'
 import type { ShapeTransfer } from '#/lib/rom/shape-transfer.ts'
 import type { DazAsset } from '#/lib/rom/storage.ts'
@@ -42,6 +44,8 @@ export function ApplyShapeStep({
   shape,
   transfer,
   scenes,
+  addGraft,
+  onAddGraft,
   onRunning,
   onClose,
 }: {
@@ -51,6 +55,9 @@ export function ApplyShapeStep({
   /** The character's scenes, the primary first; none for a new scene with a
    *  fresh Genesis 9. */
   scenes: Array<string>
+  /** A fresh Genesis 9 only: fit the shape's genital geograft too. */
+  addGraft: boolean
+  onAddGraft: (add: boolean) => void
   /** A run started or ended; the dialog around this must stay up meanwhile. */
   onRunning: (running: boolean) => void
   onClose: () => void
@@ -76,6 +83,7 @@ export function ApplyShapeStep({
           assetId: shape.id,
           transfer: transferName(transfer),
           scenePath: scene,
+          addGraft: !scene && addGraft,
         },
         signal: controller.signal,
       })
@@ -127,6 +135,16 @@ export function ApplyShapeStep({
         <StatusIndicator tone="success" className="flex">
           {transferName(transfer)} is on {target}
         </StatusIndicator>
+        {phase.result.graft && (
+          <StatusIndicator tone="success" className="flex">
+            {GENITALIA_GRAFT[shape.shape.gender]} is fitted too ({phase.result.graft}).
+          </StatusIndicator>
+        )}
+        {phase.result.graftProblem && (
+          <StatusIndicator tone="warning" className="flex">
+            {phase.result.graftProblem} The shape is on the figure without it.
+          </StatusIndicator>
+        )}
         <ApplyNotes result={phase.result} dials={dials} />
         <p className="text-sm text-muted-foreground">
           The scene is open in Daz Studio and <strong>not saved</strong>. Check the figure, then save
@@ -163,9 +181,12 @@ export function ApplyShapeStep({
               </Select>
             </Field>
           ) : (
-            <p className="text-sm">
-              Applied to a <strong>fresh Genesis 9</strong> in a new scene.
-            </p>
+            <>
+              <p className="text-sm">
+                Applied to a <strong>fresh Genesis 9</strong> in a new scene.
+              </p>
+              <GraftChoice gender={shape.shape.gender} checked={addGraft} onChange={onAddGraft} />
+            </>
           )}
           <ValuesTable transfer={transfer} dials={dials} genesis={shape.shape.genesis} />
         </div>
@@ -189,6 +210,24 @@ export function ApplyShapeStep({
         </Button>
       </div>
     </>
+  )
+}
+
+/** "Add Golden Palace" / "Add Dicktator", by the shape's gender. */
+export function GraftChoice({
+  gender,
+  checked,
+  onChange,
+}: {
+  gender: Gender
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <Checkbox checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      Add {GENITALIA_GRAFT[gender]}
+    </label>
   )
 }
 

@@ -86,6 +86,8 @@ test('an earlier transfer is applied to one of the scenes', async ({ page }) => 
   await expect(row('Legs Length')).toHaveText(/× 0\.83\s*50 %\s*42 %/)
   await expect(row('Areola Size')).toHaveText(/→ Nipples Areolae Diameter × 0\.43\s*70 %\s*\+ 30 %/)
   await expect(row('Nipples Tip Adjust')).toContainText('not transferred')
+  // A scene of the character has its anatomy already: no geograft offered.
+  await expect(dialog.getByRole('checkbox', { name: /^Add / })).toHaveCount(0)
 
   await dialog.getByRole('combobox', { name: 'Apply to scene' }).click()
   const second = P.scene2.slice(P.scene2.lastIndexOf('/') + 1).replace('.duf', '')
@@ -119,9 +121,16 @@ test('a shape card puts its shape on a fresh Genesis 9', async ({ page }) => {
   await expect(dialog.getByText('on a fresh Genesis 9, or do that later')).toBeVisible()
   // No scene to pick: the target is the new one.
   await expect(dialog.getByRole('combobox', { name: 'Apply to scene' })).toHaveCount(0)
+  // The shape is female: her geograft is offered, off until ticked.
+  const graft = dialog.getByRole('checkbox', { name: 'Add Golden Palace' })
+  await expect(graft).not.toBeChecked()
+  await graft.check()
   await dialog.getByRole('button', { name: 'Apply shape' }).click()
-  await expect.poll(() => page.evaluate(playDaz, applyReport())).toBe(true)
+  await expect
+    .poll(() => page.evaluate(playDaz, applyReport('2a-Golden Palace Smart_Vanilla.duf')))
+    .toBe(true)
   await expect(dialog.getByText('Lara Croft Body is on a new Genesis 9')).toBeVisible()
+  await expect(dialog.getByText('Golden Palace is fitted too')).toBeVisible()
   await expect(dialog.getByText('scene of a new character')).toBeVisible()
 
   const script = await page.evaluate(
@@ -129,10 +138,29 @@ test('a shape card puts its shape on a fresh Genesis 9', async ({ page }) => {
     `${P.appData}/apply-shape.dsa`,
   )
   expect(script).toContain('"scenePath":""')
+  expect(script).toContain('"graft":"Golden Palace"')
   await dialog.getByRole('button', { name: 'Done' }).click()
   // Applied from the card later: the earlier transfer is listed for the new target.
   await page.getByRole('button', { name: 'Transfer to G9' }).click()
   await expect(dialog.getByRole('button', { name: 'Apply to a new Genesis 9' })).toBeVisible()
+  // Asked right under the list too, and the same choice as on the apply step.
+  await dialog.getByRole('checkbox', { name: 'Add Golden Palace' }).check()
+  await dialog.getByRole('button', { name: 'Apply to a new Genesis 9' }).click()
+  await expect(dialog.getByRole('checkbox', { name: 'Add Golden Palace' })).toBeChecked()
+})
+
+test('a male shape offers Dicktator instead', async ({ page }) => {
+  const seed = buildSeed({ activeProjectFile: P.dcsp, dazInstallFolder: DAZ6 })
+  seedShape(seed, ['Lara Croft Body'])
+  const registry = `${P.project}/.assets/assets.json`
+  seed.files[registry] = seed.files[registry].replace('"female"', '"male"')
+  await page.addInitScript(installTauriMock, seed)
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Assets', exact: true }).click()
+  await page.getByRole('button', { name: 'Transfer to G9' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('checkbox', { name: 'Add Dicktator' })).toBeVisible()
+  await expect(dialog.getByRole('checkbox', { name: 'Add Golden Palace' })).toHaveCount(0)
 })
 
 test('a cancelled conversion can be tried again', async ({ page }) => {

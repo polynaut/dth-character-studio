@@ -15,7 +15,7 @@ import {
   StatusIndicator,
   Switch,
 } from '@dth/ui'
-import { ApplyShapeStep } from '#/components/apply-shape-step.tsx'
+import { ApplyShapeStep, GraftChoice } from '#/components/apply-shape-step.tsx'
 import { MorphIndexProvider } from '#/components/rom/morph-index-provider.tsx'
 import { ScenePreview } from '#/components/scene-preview.tsx'
 import { TransferMorphList } from '#/components/transfer-morph-list.tsx'
@@ -77,6 +77,8 @@ export function ShapeTransferDialog({
   const [editing, setEditing] = useState(false)
   const [phase, setPhase] = useState<Phase>({ name: 'form' })
   const [applying, setApplying] = useState(false)
+  // A fresh Genesis 9 only; asked here and again on the apply step.
+  const [addGraft, setAddGraft] = useState(false)
   const stop = useRef<AbortController | null>(null)
   useEffect(() => () => stop.current?.abort(), [])
 
@@ -143,6 +145,8 @@ export function ShapeTransferDialog({
         shape={{ ...shape, shape: shape.shape }}
         transfer={transfer}
         scenes={scenes}
+        addGraft={addGraft}
+        onAddGraft={setAddGraft}
         onRunning={setApplying}
         onClose={onClose}
       />
@@ -224,6 +228,9 @@ export function ShapeTransferDialog({
                   </li>
                 ))}
               </ul>
+              {fresh && shape.shape && (
+                <GraftChoice gender={shape.shape.gender} checked={addGraft} onChange={setAddGraft} />
+              )}
             </section>
           )}
           <section className="space-y-2">

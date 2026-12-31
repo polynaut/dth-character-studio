@@ -142,7 +142,11 @@ a plain browser with native features as no-ops):
   (`apply-shape.ts`), adjusts the rigging and leaves the scene open, unsaved. An empty
   `scenePath` (the shape card's **Transfer to G9**) merges a fresh `Genesis 9.duf` into
   the empty startup scene instead, behind the same placeholder node as the transfer so
-  the scene stays untitled. Both
+  the scene stays untitled; its "Add Golden Palace / Dicktator" box fits the geograft
+  last. That lookup is the runtime's own (`dthGenesisBuildPlan` + `dthResolveAsset`):
+  `apply-shape.ts` inlines the whole `runtime/DthScanMorphs.dsa` source (functions only
+  at its top level) when it writes the script, so a change there reaches the next apply
+  without a runtime install, and a renamed graft fails `shape-transfer.test.ts`. Both
   scripts include `shape-common.dsa` when they are written.
 - **Unreal contact plugin.** The Utils drawer also installs
   `DTHCharacterStudioInteract`, a C++ plugin separate from the Runner.

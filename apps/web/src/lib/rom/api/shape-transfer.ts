@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { newId } from '@dth/rom'
 import * as storage from '../storage'
 import {
+  GENITALIA_GRAFT,
   appliedDials,
   applyResultSchema,
   applyShapeScript,
@@ -222,6 +223,8 @@ const applyInput = z.object({
   transfer: z.string(),
   /** The Genesis 9 scene to put it on; '' for a fresh Genesis 9 in a new scene. */
   scenePath: z.string(),
+  /** A fresh Genesis 9 only: fit the shape's gender's genital geograft too. */
+  addGraft: z.boolean().default(false),
 })
 
 /**
@@ -250,7 +253,8 @@ export async function applyShape({
     if (!(await exists(file))) throw new Error(`${file} is missing.`)
   if (await transferDazRunning()) throw new Error('Close Daz Studio first.')
 
-  const dials = appliedDials(transfer, asset.shape.gender)
+  const { gender } = asset.shape
+  const dials = appliedDials(transfer, gender)
   return runInDaz({
     name: 'apply-shape',
     schema: applyResultSchema,
@@ -262,6 +266,7 @@ export async function applyShape({
         scenePath: input.scenePath.replaceAll('\\', '/'),
         shape: shapeDials(transfer),
         dials: dialValues(dials),
+        graft: input.addGraft && !input.scenePath ? GENITALIA_GRAFT[gender] : '',
       }),
     signal,
   })
