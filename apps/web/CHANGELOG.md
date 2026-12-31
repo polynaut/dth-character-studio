@@ -1,5 +1,14 @@
 # @dth/web
 
+## 0.101.0
+
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @dth/rom@0.101.0
+  - @dth/ui@0.101.0
+
 ## 0.100.0
 
 ### Minor Changes
