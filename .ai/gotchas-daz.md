@@ -823,6 +823,14 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
     figure the morph was off by up to 45 cm. Bones, figure transform and `/Pose Controls` dials at zero give the same morph to the
     last digit as a figure that never was posed.
   - `body_bs_ProportionHeight` is dialed on the target figure, not in the morph.
+  - **The morph it makes has NO region** (group `/Shape Transfer`; measured 2026-12-31,
+    DS 6.26, probe on a template G9 that had the morph loaded, not hidden). The Shaping
+    pane's filter did not find it there while it found every region-bound morph. That
+    the missing region is the cause is INFERRED: every listed dial had one, ours did not. `prop.setRegion(shape.getGeometryRegion())` ("Actor"; the head is
+    `findRegionByLabel("Head")`) + `prop.setPath("/Full Body/Shape Transfer")` before
+    the save writes `"region"` and `"group"` into the `.dsf` (read back from a probe
+    save). A morph saved before that fix (2026-12-31) stays region-less until it
+    is transferred again.
 - **"Adjust Rigging to Shape" from script** (measured 2026-12-29, DS 6.26; `apply-shape.dsa`):
   `new DzShapeRiggingAdjuster()`, `setFigure(fig)`, `doAdjustments()`. It moved 138 bones by
   up to 5.2 cm for one transferred body.

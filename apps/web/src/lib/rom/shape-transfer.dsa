@@ -73,6 +73,17 @@ function morphFile(sName){
 	return oJob.libraryDir + "/data/Daz 3D/Genesis 9/Base/Morphs/" + oJob.vendor + "/" + oJob.product + "/" + sName + ".dsf";
 }
 
+// The utility leaves the morph without a region, in a top-level "Shape Transfer"
+// group: the Parameters pane lists it, the Shaping pane of Genesis 9 does not
+// (it shows region-bound dials only). Region and group are saved with the morph.
+function placeMorph(oFigure, oProp, sKind){
+	var oActor = oFigure.getObject().getCurrentShape().getGeometryRegion();
+	if(!oActor) return;
+	var oHead = sKind == "Head" ? oActor.findRegionByLabel("Head") : null;
+	oProp.setRegion(oHead || oActor);
+	oProp.setPath(oHead ? "/Head/Shape Transfer" : "/Full Body/Shape Transfer");
+}
+
 function saveMorph(oFigure, sName){
 	var oIo = App.getAssetIOMgr();
 	var oFilter = oIo.getAssetFilter(oIo.findAssetFilterIndex("DzMorphSupportAssetFilter"));
@@ -181,6 +192,7 @@ function run(){
 		var sName = oJob.morphName + " " + aKinds[k];
 		oMorph.setName(sName);
 		oMorph.getValueControl().setLabel(sName);
+		placeMorph(oTarget, oMorph.getValueControl(), aKinds[k]);
 		if(!saveMorph(oTarget, sName)) return "Daz Studio could not save the morph " + sName + ".";
 		oResult.morphs.push({ kind: aKinds[k].toLowerCase(), name: sName, file: morphFile(sName) });
 	}
