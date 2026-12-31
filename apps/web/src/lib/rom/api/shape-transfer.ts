@@ -30,7 +30,10 @@ import { fetchMorphIndex } from './characters'
 import { activeDazInstallFolder, joinPath, projectPath } from './core'
 import { sceneWearables } from './scene-wearables'
 
+import { withRule } from '../transfer-plan.ts'
+
 import type { ApplyResult } from '../apply-shape.ts'
+import type { DialChoice, TransferRules } from '../transfer-plan.ts'
 import type { MorphIndexEntry } from './characters'
 import type { TransferResult, TransferStage } from '../shape-transfer.ts'
 
@@ -46,13 +49,17 @@ const PLUGIN = 'plugins/dsp_dzshapetransfer.dll'
 export interface ShapeTransferSetup {
   /** Why this machine can't transfer, or '' when it can. */
   problem: string
-  /** Settings → Daz scripts: the transfer exceptions for every shape. */
-  exceptions: Array<string>
+  /** Settings → Daz scripts: the transfer rules for every shape. */
+  rules: TransferRules
 }
 
 export async function fetchShapeTransferSetup(): Promise<ShapeTransferSetup> {
   const settings = await storage.getSettings()
-  return { problem: await setupProblem(settings), exceptions: settings.transferExceptionMorphs }
+  return { problem: await setupProblem(settings), rules: transferRules(settings) }
+}
+
+function transferRules(settings: storage.StudioSettings): TransferRules {
+  return { asDial: settings.transferAsDial, inMorph: settings.transferInMorph }
 }
 
 /** What the transfer dialog plans with: the shape's dials and both indexes. */
@@ -76,13 +83,15 @@ export async function fetchTransferDials(
   return { dials: scene.dials, sourceIndex, genesis9Index, error: scene.error }
 }
 
-/** Make a dial a transfer exception for every shape (Settings → Daz scripts). */
-export async function addTransferException(name: string): Promise<Array<string>> {
+/** Make a choice for a dial the rule for every shape (Settings → Daz scripts). */
+export async function setTransferRule(name: string, choice: DialChoice): Promise<TransferRules> {
   const settings = await storage.getSettings()
-  if (settings.transferExceptionMorphs.includes(name)) return settings.transferExceptionMorphs
-  const exceptions = [...settings.transferExceptionMorphs, name]
-  await storage.saveSettings({ ...settings, transferExceptionMorphs: exceptions }, settings)
-  return exceptions
+  const rules = withRule(transferRules(settings), name, choice)
+  await storage.saveSettings(
+    { ...settings, transferAsDial: [...rules.asDial], transferInMorph: [...rules.inMorph] },
+    settings,
+  )
+  return rules
 }
 
 async function setupProblem(settings: storage.StudioSettings): Promise<string> {
@@ -130,8 +139,8 @@ const transferInput = z.object({
       target: z.object({ name: z.string(), label: z.string(), factor: z.number() }),
     }),
   ),
-  /** This shape's own exceptions, kept with it. */
-  exceptions: z.array(z.string()),
+  /** This shape's own choices, kept with it. */
+  choices: z.record(z.string(), z.enum(['dial', 'morph'])),
 })
 
 /**
@@ -161,7 +170,7 @@ export async function runShapeTransfer({
   if (await transferDazRunning()) throw new Error('Close Daz Studio first.')
 
   await storage.updateAsset(base, shape.id, {
-    transferExceptions: input.exceptions.length > 0 ? input.exceptions : undefined,
+    transferChoices: Object.keys(input.choices).length > 0 ? input.choices : undefined,
   })
 
   const libraryDir = settings.dazLibraryFolder.trim().replaceAll('\\', '/')

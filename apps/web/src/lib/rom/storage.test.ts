@@ -151,7 +151,8 @@ describe('settings (settings.json)', () => {
     extraDimManifestsFolders: [],
     // A MISSING list means the default set (an emptied one stays empty).
     prepareTransferMorphs: storage.DEFAULT_TRANSFER_MORPHS,
-    transferExceptionMorphs: [],
+    transferAsDial: [],
+    transferInMorph: [],
     dazAssetsFolders: [],
     dazMorphsSource: '',
     dazMorphsDest: '',
@@ -211,7 +212,8 @@ describe('settings (settings.json)', () => {
       // A pruned custom list — the round trip must NOT refill the defaults over
       // a deliberately shortened one (only a MISSING field means defaults).
       prepareTransferMorphs: ['Nipple', 'Voluptuous'],
-      transferExceptionMorphs: ['Waist Depth'],
+      transferAsDial: ['Glute Width'],
+      transferInMorph: ['Waist Depth'],
       dazAssetsFolders: ['X:/assets/a', 'X:/assets/b'],
       dazMorphsSource: 'X:/morphs',
       dazMorphsDest: 'X:/My Library/data/Daz 3D',

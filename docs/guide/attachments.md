@@ -88,12 +88,13 @@ Daz Studio 6 as the active installation (**Settings › General**).
 2. Choose the shape and name the morph. **Create a head morph too** is off, so you get the
    body alone.
 3. Check the shape's dials (**Show dials**). The studio reads them from the shape scene.
-   A dial Genesis 9 has too is set to 0 for the transfer and set on Genesis 9 afterwards,
-   so it stays a dial there: a measured counterpart (also under another name), or a
-   Genesis 9 dial of the same name, marked **same name, not measured**. Everything else
-   becomes part of the morph, exactly as it looks. Where a Genesis 9 dial of the same name
-   looks different, tick **This shape** to keep it in the morph, or **Always** for every
-   shape. The **Always** ones are listed under **Settings › Daz scripts**.
+   A dial ticked **As Genesis 9 dial** is set to 0 for the transfer and set on Genesis 9
+   afterwards, so it stays a dial there. Measured counterparts (also under another name)
+   are ticked for you. A Genesis 9 dial of the same name, marked **same name, not
+   measured**, is only suggested: tick it if it looks the same on Genesis 9. Everything
+   not ticked becomes part of the morph, exactly as it looks. A tick or untick counts for
+   this shape; **Always** makes it a rule for every shape. The rules are listed under
+   **Settings › Daz scripts**.
 4. Close Daz Studio 6 if it is open, then press **Start Daz Studio**.
 5. When Daz shows its dialog, press **Convert** and change nothing else there.
 

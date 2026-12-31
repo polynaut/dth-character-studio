@@ -7,19 +7,19 @@ import { planDials } from '#/lib/rom/transfer-plan.ts'
 
 import type { TransferDialsInput } from '#/lib/rom/api.ts'
 import type { DazAsset } from '#/lib/rom/storage.ts'
-import type { PlannedDial } from '#/lib/rom/transfer-plan.ts'
+import type { DialChoice, PlannedDial, TransferRules } from '#/lib/rom/transfer-plan.ts'
 
 const percent = (value: number) => `${Math.round(value * 1000) / 10} %`
 
 /**
  * The plan for one shape's dials (`transfer-plan.ts`): read from its scene when
- * the shape changes, decided again on every change of the exceptions. Null
+ * the shape changes, decided again on every change of a choice or a rule. Null
  * while the scene is read.
  */
 export function useTransferPlan(
   shape: DazAsset,
-  settingsExceptions: ReadonlyArray<string>,
-  shapeExceptions: ReadonlyArray<string>,
+  rules: TransferRules,
+  choices: Readonly<Record<string, DialChoice>>,
 ): { planned: Array<PlannedDial> | null; input: TransferDialsInput | null } {
   const [loaded, setLoaded] = useState<{ key: string; input: TransferDialsInput } | null>(null)
   const genesis = shape.shape?.genesis ?? 'G8.1'
@@ -42,31 +42,31 @@ export function useTransferPlan(
         gender: shape.shape?.gender ?? 'female',
         sourceIndex: input.sourceIndex,
         genesis9Index: input.genesis9Index,
-        settingsExceptions,
-        shapeExceptions,
+        rules,
+        choices,
       }),
-    [input, shape.shape?.gender, settingsExceptions, shapeExceptions],
+    [input, shape.shape?.gender, rules, choices],
   )
   return { planned, input }
 }
 
 /**
- * Which dials of the shape go to Genesis 9 dials and which stay in the morph.
- * A dial with a counterpart can be kept in the morph for this shape, or for
- * every shape (Settings → Daz scripts).
+ * Which dials of the shape become Genesis 9 dials and which stay in the morph.
+ * A dial with a counterpart can be switched for this shape, and **Always**
+ * makes the choice a rule for every shape (Settings → Daz scripts).
  */
 export function TransferDials({
   planned,
   input,
-  onKeep,
+  onChoose,
   onAlways,
 }: {
   planned: Array<PlannedDial> | null
   input: TransferDialsInput | null
-  /** Keep a dial in the morph for this shape, or not. */
-  onKeep: (name: string, keep: boolean) => void
-  /** Keep it for every shape. */
-  onAlways: (name: string) => void
+  /** This shape's choice for a dial. */
+  onChoose: (name: string, choice: DialChoice) => void
+  /** The dial's current choice, as a rule for every shape. */
+  onAlways: (name: string, choice: DialChoice) => void
 }) {
   const [open, setOpen] = useState(false)
   if (!planned || !input) {
@@ -85,16 +85,15 @@ export function TransferDials({
     )
   }
   const matched = planned.filter((d) => d.target)
-  const reset = matched.filter((d) => d.plan !== 'keep')
-  const kept = planned.filter((d) => !d.target)
+  const asDial = matched.filter((d) => d.choice === 'dial').length
+  const suggested = matched.filter((d) => !d.measured && d.choice === 'morph').length
+  const none = planned.filter((d) => !d.target)
   return (
     <section className="space-y-2">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm">
-          {planned.length} dial{planned.length === 1 ? '' : 's'} set on the shape:{' '}
-          {reset.length} go{reset.length === 1 ? 'es' : ''} to Genesis 9 dials,{' '}
-          {planned.length - reset.length} stay{planned.length - reset.length === 1 ? 's' : ''} in
-          the morph
+          {planned.length} dial{planned.length === 1 ? '' : 's'} set on the shape: {asDial} as
+          Genesis 9 dial{asDial === 1 ? '' : 's'}, {planned.length - asDial} in the morph
         </p>
         {planned.length > 0 && (
           <Button variant="outline" size="sm" onClick={() => setOpen(!open)}>
@@ -103,8 +102,10 @@ export function TransferDials({
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        A dial Genesis 9 has too is set to 0 for the transfer and set on Genesis 9 afterwards, so it
-        stays a dial there. Everything else becomes part of the morph, exactly as it looks.
+        In the morph, a dial is part of the shape exactly as it looks. As a Genesis 9 dial, it is
+        set to 0 for the transfer and set on Genesis 9 afterwards, so it stays a dial there.
+        {suggested > 0 &&
+          ` Genesis 9 has ${suggested} more of these dials under the same name; they were never measured, so they stay in the morph unless you choose them.`}
       </p>
       {input.genesis9Index.length === 0 && (
         <StatusIndicator tone="info" size="sm" className="flex">
@@ -120,19 +121,19 @@ export function TransferDials({
                 <tr className="border-b bg-muted/40 text-left text-xs tracking-wide text-muted-foreground uppercase">
                   <th className="px-3 py-2 font-medium">Shape</th>
                   <th className="px-3 py-2 font-medium">Genesis 9</th>
-                  <th className="px-3 py-2 font-medium">Keep in the morph</th>
+                  <th className="px-3 py-2 font-medium">As Genesis 9 dial</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {matched.map((dial) => (
-                  <DialRow key={dial.name} dial={dial} onKeep={onKeep} onAlways={onAlways} />
+                  <DialRow key={dial.name} dial={dial} onChoose={onChoose} onAlways={onAlways} />
                 ))}
               </tbody>
             </table>
           )}
-          {kept.length > 0 && (
+          {none.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              No Genesis 9 dial, so in the morph: {kept.map((d) => d.label).join(', ')}.
+              No Genesis 9 dial, so in the morph: {none.map((d) => d.label).join(', ')}.
             </p>
           )}
         </>
@@ -143,18 +144,18 @@ export function TransferDials({
 
 function DialRow({
   dial,
-  onKeep,
+  onChoose,
   onAlways,
 }: {
   dial: PlannedDial
-  onKeep: (name: string, keep: boolean) => void
-  onAlways: (name: string) => void
+  onChoose: (name: string, choice: DialChoice) => void
+  onAlways: (name: string, choice: DialChoice) => void
 }) {
   const { target } = dial
   if (!target) return null
-  const kept = dial.plan === 'keep'
+  const isDial = dial.choice === 'dial'
   return (
-    <tr className={kept ? 'text-muted-foreground' : undefined}>
+    <tr className={isDial ? undefined : 'text-muted-foreground'}>
       <th className="px-3 py-1.5 text-left font-normal">
         {dial.label} <span className="text-muted-foreground tabular-nums">{percent(dial.value)}</span>
       </th>
@@ -168,28 +169,25 @@ function DialRow({
         )}
       </td>
       <td className="px-3 py-1.5">
-        {dial.keptBy === 'settings' ? (
-          <span className="text-xs">Always, set in Settings</span>
-        ) : (
-          <div className="flex items-center gap-2">
-            <label className="flex items-center gap-2">
-              <Checkbox
-                checked={kept}
-                aria-label={`Keep ${dial.label} in the morph`}
-                onChange={(e) => onKeep(dial.name, e.target.checked)}
-              />
-              This shape
-            </label>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            checked={isDial}
+            aria-label={`${dial.label} as a Genesis 9 dial`}
+            onChange={(e) => onChoose(dial.name, e.target.checked ? 'dial' : 'morph')}
+          />
+          {dial.by === 'settings' ? (
+            <span className="text-xs">rule in Settings</span>
+          ) : (
             <Button
               variant="ghost"
               size="sm"
-              title={`Keep ${dial.label} in the morph for every shape`}
-              onClick={() => onAlways(dial.name)}
+              title={`${isDial ? 'A Genesis 9 dial' : 'In the morph'} for every shape`}
+              onClick={() => onAlways(dial.name, dial.choice)}
             >
               Always
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </td>
     </tr>
   )

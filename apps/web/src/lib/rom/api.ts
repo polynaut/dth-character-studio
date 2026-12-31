@@ -318,12 +318,12 @@ export type {
 
 // --- shape transfer: a shape's body onto Genesis 9, through Daz's own utility -
 export {
-  addTransferException,
   applyShape,
   existingTransferMorphs,
   fetchShapeTransferSetup,
   fetchTransferDials,
   runShapeTransfer,
+  setTransferRule,
   transferDazRunning,
 } from './api/shape-transfer'
 export type { ShapeTransferSetup, TransferDialsInput } from './api/shape-transfer'

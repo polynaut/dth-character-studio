@@ -61,26 +61,26 @@ test('a shape is transferred, and the Assets tab says so', async ({ page }) => {
   await expect(page.getByText('Transferred to Genesis 9: Lara Croft Body')).toBeVisible()
 })
 
-test('dials Genesis 9 has are reset, and can be kept in the morph', async ({ page }) => {
+test('measured dials become Genesis 9 dials; same-name ones only when chosen', async ({ page }) => {
   await openCharacter(page)
   await page.getByRole('button', { name: 'Shape Transfer' }).click()
   const dialog = page.getByRole('dialog')
   await expect(
-    dialog.getByText('4 dials set on the shape: 3 go to Genesis 9 dials, 1 stays in the morph'),
+    dialog.getByText('4 dials set on the shape: 2 as Genesis 9 dials, 2 in the morph'),
   ).toBeVisible()
   await dialog.getByRole('button', { name: 'Show dials' }).click()
-  // The seeded Genesis 9 index has a Glute Width of its own; never measured.
+  // The seeded Genesis 9 index has Shape Shift's Glute Width; never measured.
   await expect(dialog.getByText('same name, not measured')).toBeVisible()
   await expect(dialog.getByText('No Genesis 9 dial, so in the morph: Glute Tension.')).toBeVisible()
 
-  // For this shape: the dial stays in the morph, and the shape remembers it.
-  await dialog.getByRole('checkbox', { name: 'Keep Glute Width in the morph' }).check()
+  // For this shape: the same-name dial becomes a Genesis 9 dial, and the shape remembers it.
+  await dialog.getByRole('checkbox', { name: 'Glute Width as a Genesis 9 dial' }).check()
   await expect(
-    dialog.getByText('4 dials set on the shape: 2 go to Genesis 9 dials, 2 stay in the morph'),
+    dialog.getByText('4 dials set on the shape: 3 as Genesis 9 dials, 1 in the morph'),
   ).toBeVisible()
-  // For every shape: into Settings.
+  // For every shape: a rule in Settings.
   await dialog.getByRole('button', { name: 'Always' }).first().click()
-  await expect(dialog.getByText('Always, set in Settings')).toBeVisible()
+  await expect(dialog.getByText('rule in Settings')).toBeVisible()
 
   await dialog.getByRole('button', { name: 'Start Daz Studio' }).click()
   await daz(page, 'waiting')
@@ -95,9 +95,9 @@ test('dials Genesis 9 has are reset, and can be kept in the morph', async ({ pag
     },
     { appData: P.appData, project: P.project },
   )
-  expect(script).toContain('"resetDials":["PBMLegsLength"]')
-  expect(JSON.parse(registry)[0].transferExceptions).toEqual(['Glute Width'])
-  expect(JSON.parse(settings).transferExceptionMorphs).toEqual(['Pelvic Length'])
+  expect(script).toContain('"resetDials":["Pelvic Length","PBMLegsLength","Glute Width"]')
+  expect(JSON.parse(registry)[0].transferChoices).toEqual({ 'Glute Width': 'dial' })
+  expect(JSON.parse(settings).transferAsDial).toEqual(['Pelvic Length'])
 })
 
 test('an earlier transfer is applied to one of the scenes', async ({ page }) => {

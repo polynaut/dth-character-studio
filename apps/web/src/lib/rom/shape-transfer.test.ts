@@ -126,7 +126,7 @@ function transfer(extra: object = {}, signal = new AbortController().signal) {
       morphName: 'Lara',
       headMorph: false,
       reset: [LEGS],
-      exceptions: [],
+      choices: {},
       ...extra,
     },
     signal,
@@ -244,19 +244,19 @@ describe('a transfer', () => {
       },
     ])
     expect(jobIn(files.get('/appdata/shape-transfer.dsa')!).resetDials).toEqual(['PBMLegsLength'])
-    // No exceptions of its own, so none are stored.
-    expect((await shape()).transferExceptions).toBeUndefined()
+    // No choices of its own, so none are stored.
+    expect((await shape()).transferChoices).toBeUndefined()
   })
 
   it('returns a cancelled conversion as failed and keeps the earlier transfer', async () => {
     files.set(REGISTRY, JSON.stringify([{ ...SHAPE, transfers: [EARLIER] }]))
     onLaunch = (job) => report(job, { stage: 'failed', error: 'No morph was created' })
-    const { done } = transfer({ exceptions: ['PBMWaistDepth'] })
+    const { done } = transfer({ choices: { PBMWaistDepth: 'dial' } })
     await vi.advanceTimersByTimeAsync(1000)
     expect((await done).error).toBe('No morph was created')
     expect(await shape()).toMatchObject({
       transfers: [EARLIER],
-      transferExceptions: ['PBMWaistDepth'],
+      transferChoices: { PBMWaistDepth: 'dial' },
     })
   })
 

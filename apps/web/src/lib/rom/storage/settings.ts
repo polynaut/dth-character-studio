@@ -240,12 +240,13 @@ export const studioSettingsSchema = z.object({
    */
   prepareTransferMorphs: transferMorphsArray,
   /**
-   * Shape Transfer's exceptions for every shape: dials that Genesis 9 has under
-   * the same name (or a measured counterpart of), but that look different there,
-   * so they stay in the morph. Contains-matched on name or label like the list
-   * above (`transfer-plan.ts`); a shape adds its own in the transfer dialog.
+   * Shape Transfer's rules for every shape (`transfer-plan.ts`): dials with a
+   * Genesis 9 counterpart that are set on Genesis 9 as dials, or that stay in the
+   * morph, whatever their default. Contains-matched on name or label like the
+   * list above; the transfer dialog's "Always" adds to them.
    */
-  transferExceptionMorphs: stringArray,
+  transferAsDial: stringArray,
+  transferInMorph: stringArray,
   // Per-project behaviour defaults (dazSubdir / houdiniSubdir / createHoudiniSubdir)
   // live in each project's .dcsp manifest (see DcspManifest), not in app-global
   // settings — they describe a project, not the machine.

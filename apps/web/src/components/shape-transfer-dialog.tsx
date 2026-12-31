@@ -19,12 +19,13 @@ import { ApplyShapeStep, GraftChoice } from '#/components/apply-shape-step.tsx'
 import { ScenePreview } from '#/components/scene-preview.tsx'
 import { TransferDials, useTransferPlan } from '#/components/transfer-dials.tsx'
 import { useTransferDazOpen } from '#/components/use-transfer-daz-open.ts'
-import { addTransferException, existingTransferMorphs, runShapeTransfer } from '#/lib/rom/api.ts'
+import { existingTransferMorphs, runShapeTransfer, setTransferRule } from '#/lib/rom/api.ts'
 import { morphNameProblem, transferMorphNames, transferName } from '#/lib/rom/shape-transfer.ts'
 import { resetPlan } from '#/lib/rom/transfer-plan.ts'
 import { shapeLabel } from '#/lib/shape-scene.ts'
 
 import type { ShapeTransfer, TransferResult, TransferStage } from '#/lib/rom/shape-transfer.ts'
+import type { TransferRules } from '#/lib/rom/transfer-plan.ts'
 import type { DazAsset } from '#/lib/rom/storage.ts'
 
 type Phase =
@@ -51,15 +52,15 @@ function suggestedName(shape: DazAsset): string {
 export function ShapeTransferDialog({
   projectId,
   shapes,
-  settingsExceptions: initialExceptions,
+  rules: initialRules,
   scenes,
   onClose,
 }: {
   projectId: string
   /** The shapes to choose from; at least one. */
   shapes: Array<DazAsset>
-  /** Settings → Daz scripts: the transfer exceptions for every shape. */
-  settingsExceptions: Array<string>
+  /** Settings → Daz scripts: the transfer rules for every shape. */
+  rules: TransferRules
   /** The character's scenes, the primary first; none for a fresh Genesis 9. */
   scenes: Array<string>
   onClose: () => void
@@ -68,9 +69,9 @@ export function ShapeTransferDialog({
   const [shape, setShape] = useState(shapes[0])
   const [morphName, setMorphName] = useState(() => suggestedName(shapes[0]))
   const [headMorph, setHeadMorph] = useState(false)
-  const [settingsExceptions, setSettingsExceptions] = useState(initialExceptions)
-  const [exceptions, setExceptions] = useState(shapes[0].transferExceptions ?? [])
-  const { planned, input } = useTransferPlan(shape, settingsExceptions, exceptions)
+  const [rules, setRules] = useState(initialRules)
+  const [choices, setChoices] = useState(shapes[0].transferChoices ?? {})
+  const { planned, input } = useTransferPlan(shape, rules, choices)
   const [phase, setPhase] = useState<Phase>({ name: 'form' })
   const [applying, setApplying] = useState(false)
   // A fresh Genesis 9 only; asked here and again on the apply step.
@@ -105,7 +106,7 @@ export function ShapeTransferDialog({
     if (!next) return
     // Follow the shape's name until the user typed their own.
     if (morphName === suggestedName(shape)) setMorphName(suggestedName(next))
-    setExceptions(next.transferExceptions ?? [])
+    setChoices(next.transferChoices ?? {})
     setShape(next)
   }
 
@@ -121,7 +122,7 @@ export function ShapeTransferDialog({
           morphName: name,
           headMorph,
           reset: resetPlan(planned ?? []),
-          exceptions,
+          choices,
         },
         signal: controller.signal,
         onStage: (stage) => setPhase({ name: 'running', stage }),
@@ -233,14 +234,11 @@ export function ShapeTransferDialog({
           <TransferDials
             planned={planned}
             input={input}
-            onKeep={(dial, keep) =>
-              setExceptions((now) =>
-                keep ? [...now.filter((d) => d !== dial), dial] : now.filter((d) => d !== dial),
-              )
-            }
-            onAlways={(dial) => {
-              setExceptions((now) => now.filter((d) => d !== dial))
-              void addTransferException(dial).then(setSettingsExceptions)
+            onChoose={(dial, choice) => setChoices((now) => ({ ...now, [dial]: choice }))}
+            onAlways={(dial, choice) => {
+              // The rule decides from now on; this shape's own choice would hide it.
+              setChoices(({ [dial]: _, ...rest }) => rest)
+              void setTransferRule(dial, choice).then(setRules)
             }}
           />
           {replaced.length > 0 && (

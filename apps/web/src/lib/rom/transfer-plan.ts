@@ -7,26 +7,33 @@ import type { MorphIndexEntry } from './api/characters'
 
 /**
  * What a Shape Transfer does with each dial the shape uses, decided before Daz
- * starts. A dial with a Genesis 9 counterpart is set to 0 for the transfer and
- * set on Genesis 9 afterwards; every other dial goes into the morph, which is
- * exact (measured: 98.8 % of the skin within 1 cm). The order:
+ * starts. A dial **as a Genesis 9 dial** is set to 0 for the transfer and set
+ * on Genesis 9 afterwards, so it stays a dial there. A dial **in the morph**
+ * becomes part of it, which is exact (measured: 98.8 % of the skin within 1 cm).
  *
- * 1. An **exception** keeps the dial in the morph: Genesis 9 has a dial of that
- *    name, but it looks different there. Settings holds the ones for every
- *    shape (contains-match on name or label, like the reset list of
- *    `Prepare_For_Transfer.dsa`), the shape its own (exact names).
- * 2. A **measured** counterpart (`apply-shape.ts`), with its factor: these are
- *    also the dials whose Genesis 9 name differs.
- * 3. The **same** dial on Genesis 9, from the scanned Genesis 9 index, taken 1:1:
- *    the same name, Shape Shift's Genesis 9 name for it, or a label only one
- *    Genesis 9 dial has. Not measured: the dialog says so.
- * 4. Everything else stays in the morph.
+ * Only a dial with a Genesis 9 counterpart has the choice:
+ * - a **measured** one (`apply-shape.ts`, with its factor; these are also the
+ *   dials whose Genesis 9 name differs) is a Genesis 9 dial unless chosen otherwise;
+ * - the **same** dial on Genesis 9, from the scanned index (the same name, Shape
+ *   Shift's Genesis 9 name for it, or a label only one Genesis 9 dial has), is
+ *   taken 1:1, never measured, so it stays in the morph unless chosen otherwise.
+ *
+ * A choice for this shape (exact dial names) wins over a rule in Settings
+ * (contains-match on name or label, like the reset list of
+ * `Prepare_For_Transfer.dsa`), and a rule over the default. Where both of the
+ * Settings lists match a dial, "in the morph" wins: it is the exact one.
  */
 
 /** Shape Shift for Genesis 9 names its dials like this; for Genesis 8 without it. */
 const SHAPE_SHIFT = 'SS_body_bs_'
 
-export type DialPlan = 'measured' | 'same' | 'keep'
+export type DialChoice = 'dial' | 'morph'
+
+/** The rules in Settings → Daz scripts, for every shape. */
+export interface TransferRules {
+  asDial: ReadonlyArray<string>
+  inMorph: ReadonlyArray<string>
+}
 
 export interface PlannedDial {
   /** The modifier name on the shape's figure. */
@@ -34,19 +41,19 @@ export interface PlannedDial {
   label: string
   /** Its own value on the shape. */
   value: number
-  plan: DialPlan
-  /** The Genesis 9 dial that takes the value; also set on an exception, to show
-   *  what is passed up. Null when Genesis 9 has none. */
+  /** The Genesis 9 dial that could take the value; null when Genesis 9 has none,
+   *  and the dial is in the morph then. */
   target: Required<Genesis9Dial> | null
-  /** Whether `target` and its factor are measured, not a same-name guess. */
+  /** Whether `target` and its factor are measured, not a same-name match. */
   measured: boolean
-  /** Which exception keeps the dial in the morph, if one does. */
-  keptBy: 'settings' | 'shape' | null
+  choice: DialChoice
+  /** What decided `choice`. */
+  by: 'default' | 'settings' | 'shape'
 }
 
-/** A dial matches a Settings exception the way the reset list matches: the
- *  entry, normalized, is CONTAINED in the dial's name or label. */
-export function matchesException(
+/** A dial matches a Settings rule the way the reset list matches: the entry,
+ *  normalized, is CONTAINED in the dial's name or label. */
+export function matchesRule(
   dial: { name: string; label: string },
   entries: ReadonlyArray<string>,
 ): boolean {
@@ -63,8 +70,8 @@ export function planDials({
   gender,
   sourceIndex,
   genesis9Index,
-  settingsExceptions,
-  shapeExceptions,
+  rules,
+  choices,
 }: {
   /** The figure's own non-zero dials, read from the shape scene. */
   dials: ReadonlyArray<{ name: string; value: number }>
@@ -73,9 +80,9 @@ export function planDials({
   sourceIndex: ReadonlyArray<MorphIndexEntry>
   /** The scanned Genesis 9 index. */
   genesis9Index: ReadonlyArray<MorphIndexEntry>
-  settingsExceptions: ReadonlyArray<string>
-  /** Exact dial names. */
-  shapeExceptions: ReadonlyArray<string>
+  rules: TransferRules
+  /** This shape's own choices, by exact dial name. */
+  choices: Readonly<Record<string, DialChoice>>
 }): Array<PlannedDial> {
   const labels = new Map(sourceIndex.map((e) => [e.name, e.label]))
   const byName = new Map<string, MorphIndexEntry>()
@@ -97,7 +104,7 @@ export function planDials({
       (unique?.length === 1 ? unique[0] : undefined)
     )
   }
-  return dials.map(({ name, value }) => {
+  return dials.map(({ name, value }): PlannedDial => {
     const label = labels.get(name) || name
     const measured = measuredGenesis9Dial(name, gender)
     const same = measured ? undefined : sameDial(name, label)
@@ -106,15 +113,13 @@ export function planDials({
       : same
         ? { name: same.name, label: same.label || same.name, factor: 1 }
         : null
-    const keptBy = !target
-      ? null
-      : shapeExceptions.includes(name)
-        ? 'shape'
-        : matchesException({ name, label }, settingsExceptions)
-          ? 'settings'
-          : null
-    const plan: DialPlan = !target || keptBy ? 'keep' : measured ? 'measured' : 'same'
-    return { name, label, value, plan, target, measured: measured !== undefined, keptBy }
+    const base = { name, label, value, target, measured: measured !== undefined }
+    if (!target) return { ...base, choice: 'morph', by: 'default' }
+    const own = Object.hasOwn(choices, name) ? choices[name] : undefined
+    if (own) return { ...base, choice: own, by: 'shape' }
+    if (matchesRule({ name, label }, rules.inMorph)) return { ...base, choice: 'morph', by: 'settings' }
+    if (matchesRule({ name, label }, rules.asDial)) return { ...base, choice: 'dial', by: 'settings' }
+    return { ...base, choice: measured ? 'dial' : 'morph', by: 'default' }
   })
 }
 
@@ -122,7 +127,16 @@ export function planDials({
 export function resetPlan(
   planned: ReadonlyArray<PlannedDial>,
 ): Array<{ name: string; target: Required<Genesis9Dial> }> {
-  return planned.flatMap(({ name, plan, target }) =>
-    plan !== 'keep' && target ? [{ name, target }] : [],
+  return planned.flatMap(({ name, choice, target }) =>
+    choice === 'dial' && target ? [{ name, target }] : [],
   )
+}
+
+/** `rules` with `name` made a rule for `choice`, and taken off the other list. */
+export function withRule(rules: TransferRules, name: string, choice: DialChoice): TransferRules {
+  const add = (list: ReadonlyArray<string>) => (list.includes(name) ? [...list] : [...list, name])
+  const drop = (list: ReadonlyArray<string>) => list.filter((entry) => entry !== name)
+  return choice === 'dial'
+    ? { asDial: add(rules.asDial), inMorph: drop(rules.inMorph) }
+    : { asDial: drop(rules.asDial), inMorph: add(rules.inMorph) }
 }

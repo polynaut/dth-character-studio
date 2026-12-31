@@ -45,7 +45,7 @@ export default defineScreens('Character', [
     id: 'shape-transfer',
     title: 'Shape Transfer: choose and name',
     description:
-      'The head morph is off; the shape’s dials are counted: which go to Genesis 9 dials, which stay in the morph.',
+      'The head morph is off; the shape’s dials are counted: which become Genesis 9 dials, which stay in the morph.',
     route,
     seed: shapeTransferSeed,
     tune: seedShape,
@@ -55,7 +55,7 @@ export default defineScreens('Character', [
     id: 'shape-transfer-replace',
     title: 'Shape Transfer: name taken, dials open',
     description:
-      'A morph of that name exists already. The dials are open: measured, same-name (not measured) and kept, with a dial kept for this shape.',
+      'A morph of that name exists already. The dials are open: measured ones as Genesis 9 dials, a same-name one (not measured) chosen for this shape, and one Genesis 9 lacks.',
     route,
     seed: shapeTransferSeed,
     tune: (seed) => {
@@ -68,7 +68,7 @@ export default defineScreens('Character', [
       await clickByName(document.body, /Show dials/)
       await waitFor(() => document.body.textContent?.includes('same name, not measured'))
       const keep = document.querySelector<HTMLInputElement>(
-        'input[aria-label="Keep Glute Width in the morph"]',
+        'input[aria-label="Glute Width as a Genesis 9 dial"]',
       )
       keep?.click()
       await waitFor(() => document.body.textContent?.includes('will be replaced'))

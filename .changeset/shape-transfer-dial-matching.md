@@ -3,6 +3,6 @@
 '@dth/desktop': minor
 ---
 
-Shape Transfer now finds out by itself which of a shape's dials Genesis 9 has as well, instead of using a fixed list from Settings. The studio reads the dials from the shape scene before Daz starts. A dial with a measured Genesis 9 counterpart, or a Genesis 9 dial of the same name, is set to 0 for the transfer and set on Genesis 9 afterwards. Every other dial becomes part of the morph, exactly as it looks; before, a listed dial without a counterpart, the nipple dials for example, was zeroed and lost.
+Shape Transfer now finds out by itself which of a shape's dials Genesis 9 has as well, instead of using a fixed list from Settings. The studio reads the dials from the shape scene before Daz starts. A dial with a measured Genesis 9 counterpart is set to 0 for the transfer and set on Genesis 9 afterwards. A Genesis 9 dial of the same name is only suggested, because it was never measured. Every other dial becomes part of the morph, exactly as it looks; before, a listed dial without a counterpart, the nipple dials for example, was zeroed and lost.
 
-**Show dials** in the transfer dialog lists what happens to each dial. Where a Genesis 9 dial of the same name looks different, keep it in the morph for this shape, or **Always** for every shape. The Always list is under Settings › Daz scripts, as **Shape Transfer exceptions**.
+**Show dials** in the transfer dialog lists what happens to each dial, and each one can be switched either way for this shape, or **Always** for every shape. The rules are under Settings › Daz scripts, as **Always as a Genesis 9 dial** and **Always in the morph**.
