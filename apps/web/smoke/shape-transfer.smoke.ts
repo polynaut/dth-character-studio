@@ -79,7 +79,7 @@ test('measured dials become Genesis 9 dials; same-name ones only when chosen', a
     dialog.getByText('4 dials set on the shape: 3 as Genesis 9 dials, 1 in the morph'),
   ).toBeVisible()
   // For every shape: a rule in Settings.
-  await dialog.getByRole('button', { name: 'Always' }).first().click()
+  await dialog.getByRole('button', { name: 'Always dial' }).first().click()
   await expect(dialog.getByText('rule in Settings')).toBeVisible()
 
   await dialog.getByRole('button', { name: 'Start Daz Studio' }).click()

@@ -84,7 +84,11 @@ export function planDials({
   /** This shape's own choices, by exact dial name. */
   choices: Readonly<Record<string, DialChoice>>
 }): Array<PlannedDial> {
-  const labels = new Map(sourceIndex.map((e) => [e.name, e.label]))
+  // The figure's own label: the scene index also lists clothing that carries
+  // the same dial under its raw name (measured: a holster's "PBMHipSize").
+  const labels = new Map<string, string>()
+  for (const entry of sourceIndex)
+    if (!entry.scenes && !labels.has(entry.name)) labels.set(entry.name, entry.label)
   const byName = new Map<string, MorphIndexEntry>()
   const byLabel = new Map<string, Array<MorphIndexEntry>>()
   for (const entry of genesis9Index) {

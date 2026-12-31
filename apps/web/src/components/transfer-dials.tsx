@@ -184,7 +184,7 @@ function DialRow({
               title={`${isDial ? 'A Genesis 9 dial' : 'In the morph'} for every shape`}
               onClick={() => onAlways(dial.name, dial.choice)}
             >
-              Always
+              {isDial ? 'Always dial' : 'Always morph'}
             </Button>
           )}
         </div>

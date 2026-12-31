@@ -91,6 +91,22 @@ describe('planDials', () => {
     ])
   })
 
+  it("takes the figure's label, not a clothing item's from the scene index", () => {
+    const planned = planDials({
+      dials: [{ name: 'PBMHipSize', value: 0.55 }],
+      gender: 'female',
+      // The merged index: base entries first, then the scene extras.
+      sourceIndex: [
+        entry('Genesis8_1Female', 'PBMHipSize', 'Hip Size'),
+        { ...entry('Holster', 'PBMHipSize', 'PBMHipSize'), scenes: ['d:/lara.duf'] },
+      ],
+      genesis9Index: [entry('Genesis9', 'body_bs_HipSize', 'Hip Size')],
+      rules: NO_RULES,
+      choices: {},
+    })
+    expect(planned[0]).toMatchObject({ label: 'Hip Size', target: { name: 'body_bs_HipSize' } })
+  })
+
   it('keeps a dial without a Genesis 9 counterpart in the morph, whatever is chosen', () => {
     const planned = plan([{ name: 'Glute Tension', value: -0.3 }], { asDial: ['Glute'], inMorph: [] }, {
       'Glute Tension': 'dial',
