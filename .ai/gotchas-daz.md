@@ -827,9 +827,12 @@ Part of the gotchas set — `.ai/gotchas.md` is the index. Learned by measuremen
     DS 6.26, probe on a template G9 that had the morph loaded, not hidden). The Shaping
     pane's filter did not find it there while it found every region-bound morph. That
     the missing region is the cause is INFERRED: every listed dial had one, ours did not. `prop.setRegion(shape.getGeometryRegion())` ("Actor"; the head is
-    `findRegionByLabel("Head")`) + `prop.setPath("/Full Body/Shape Transfer")` before
-    the save writes `"region"` and `"group"` into the `.dsf` (read back from a probe
-    save). A morph saved before that fix (2026-12-31) stays region-less until it
+    `findRegionByLabel("Head")`) before the save writes `"region"` into the `.dsf`
+    (read back from a probe save); with it, Shaping lists the morph under
+    Actor › <group> (seen on Ita). **A saved scene keeps its OWN `"group"` per
+    modifier and it wins over the file's**: Ita's scene says `/Shape Transfer` for
+    a morph whose file was regrouped, so the group stays `/Shape Transfer` to keep
+    old and new transfers in one place. A morph saved before that fix (2026-12-31) stays region-less until it
     is transferred again.
 - **"Adjust Rigging to Shape" from script** (measured 2026-12-29, DS 6.26; `apply-shape.dsa`):
   `new DzShapeRiggingAdjuster()`, `setFigure(fig)`, `doAdjustments()`. It moved 138 bones by

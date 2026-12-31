@@ -198,7 +198,7 @@ export function ShapeTransferDialog({
               {!nameProblem && (
                 <p className="text-xs text-muted-foreground">
                   Saved as {transferMorphNames(name, headMorph).join(' and ')}, on Genesis 9 under{' '}
-                  <strong>{headMorph ? 'Full Body and Head' : 'Full Body'} › Shape Transfer</strong>.
+                  <strong>{headMorph ? 'Actor and Head' : 'Actor'} › Shape Transfer</strong>.
                 </p>
               )}
             </div>

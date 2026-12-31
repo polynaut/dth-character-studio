@@ -73,15 +73,16 @@ function morphFile(sName){
 	return oJob.libraryDir + "/data/Daz 3D/Genesis 9/Base/Morphs/" + oJob.vendor + "/" + oJob.product + "/" + sName + ".dsf";
 }
 
-// The utility leaves the morph without a region, in a top-level "Shape Transfer"
-// group: the Parameters pane lists it, the Shaping pane of Genesis 9 does not
-// (it shows region-bound dials only). Region and group are saved with the morph.
+// The utility leaves the morph without a region, and the Shaping pane of
+// Genesis 9 did not list it. With a region it shows under Actor (or Head) >
+// Shape Transfer: the group the utility gives it, and the one scenes saved
+// with an older transfer keep for it. Region and group are saved with the morph.
 function placeMorph(oFigure, oProp, sKind){
 	var oActor = oFigure.getObject().getCurrentShape().getGeometryRegion();
 	if(!oActor) return;
 	var oHead = sKind == "Head" ? oActor.findRegionByLabel("Head") : null;
 	oProp.setRegion(oHead || oActor);
-	oProp.setPath(oHead ? "/Head/Shape Transfer" : "/Full Body/Shape Transfer");
+	oProp.setPath("/Shape Transfer");
 }
 
 function saveMorph(oFigure, sName){
