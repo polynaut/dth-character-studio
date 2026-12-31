@@ -63,6 +63,7 @@ void FAnimNode_DTHShaftGuide::PreUpdate(const UAnimInstance* InAnimInstance)
 		Input.TargetId = Next.TargetId;
 		Input.Opening = Next.Opening;
 		Input.Inward = Next.Inward;
+		Input.bAnal = Next.bAnal;
 	}
 }
 
@@ -96,7 +97,7 @@ void FAnimNode_DTHShaftGuide::Evaluate_AnyThread(FPoseContext& Output)
 	Settings.MissFull = Input.Tolerance;
 	const DTHInteract::FVec Opening = GuideVec(Input.Opening);
 	const DTHInteract::FVec Inward = GuideVec(Input.Inward);
-	const double Target = Input.bHasTarget ? DTHInteract::GuideWeight(Animated, Opening, Inward, Settings) : 0.0;
+	const double Target = Input.bHasTarget ? DTHInteract::GuideWeight(Animated, Opening, Inward, Settings, Input.bAnal) : 0.0;
 	Weight = DTHInteract::MoveToward(Weight, Target, double(Input.Speed) * PendingTime);
 	PendingTime = 0.f;
 	if (Weight <= 1e-4) return;

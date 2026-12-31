@@ -179,9 +179,12 @@ a plain browser with native features as no-ops):
     `bDicktatorReceives` on a hand-added component, and only when the wanted
     opening is Anal.
     `FAnimNode_DTHShaftGuide` bends `dk9_shaft_01..10` plus one rigid segment to the tip along a Bezier
-    curve into the opening. Guidance starts when the shaft points at that
-    opening and passes within Guide Tolerance, including when the canal
-    crosses the approach. The math is engine-free in `DTHInteractCore.h`,
+    curve into the opening. Vaginal guidance starts when the shaft points at
+    that opening, the opening faces the shaft, the base sits outside it and
+    the miss is within Guide Tolerance. Anal keeps the miss and the shaft
+    pointing at the opening, and still guides when the canal crosses the
+    approach, but not when the canal is reversed. A hand-added component
+    takes only the mesh it binds. The math is engine-free in `DTHInteractCore.h`,
     tested by the `DTHInteract.*` automation tests.
   - `DTHInteractEditor` (UncookedOnly): the graph node, and one generated
     post-process anim blueprint per male mesh in

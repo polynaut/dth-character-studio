@@ -33,7 +33,8 @@ namespace DTHInteract
 	};
 	// The openings a mesh has, vaginal first.
 	DTHINTERACT_API TArray<FOpeningDef> FindOpenings(const USkeletalMesh* Mesh);
-	// A Golden Palace figure, which receives without being told to.
+	// A receiving figure: a vaginal opening, or an anal opening on a mesh
+	// without a shaft. A Dicktator figure receives only with Dicktator Receives.
 	DTHINTERACT_API bool HasOpening(const USkeletalMesh* Mesh);
 	DTHINTERACT_API bool HasShaft(const USkeletalMesh* Mesh);
 
@@ -179,6 +180,9 @@ struct FDTHGuideInput
 	FVector Inward = FVector::UpVector;
 	float Speed = 4.f;
 	float Tolerance = 10.f;
+	// Anal guidance lets the canal cross the approach. Vaginal keeps the
+	// facing and outside checks.
+	bool bAnal = false;
 };
 
 struct FDTHOpeningState
@@ -251,6 +255,8 @@ public:
 
 	bool IsOpening() const { return bOpening; }
 	bool IsShaft() const { return bShaft; }
+	void WarnBindFailure();
+	void WarnMissingOpening(const UDTHInteractComponent* Shaft);
 	// Set on the component Auto Attach creates. A component added by hand
 	// takes the mesh from it, so the Details panel edits the one that runs.
 	bool bAutoAttached = false;
@@ -266,6 +272,9 @@ public:
 	// Receiving side: distance from Tip to the nearest opening this pair may
 	// use. Negative when there is none.
 	double PairGap(const UDTHInteractComponent* Shaft, const FVector& Tip) const;
+	// Tip is within Limit of an opening this mesh has, including one the
+	// current Target Opening does not use.
+	bool HasOpeningNear(const FVector& Tip, double Limit) const;
 	void ChooseOpening();
 	void GetOpening(FVector& OutLocation, FVector& OutInward) const;
 	void UpdateContact(float DeltaSeconds);
@@ -303,6 +312,8 @@ private:
 	bool bHasAnimatedTip = false;
 	// This shaft made its mesh tick after the partner's, and takes that back.
 	bool bOrdered = false;
+	bool bWarnedBind = false;
+	bool bWarnedOpening = false;
 	uint64 ReportFrame = 0;
 	float GuideCircumference = 0.f;
 	FVector AnimatedTip = FVector::ZeroVector;

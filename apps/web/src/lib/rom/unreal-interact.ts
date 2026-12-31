@@ -63,9 +63,13 @@ export const UNREAL_INTERACT_UPLUGIN = `${UNREAL_INTERACT_NAME}.uplugin`
  *   that runs, including when it is added during play. The opening is
  *   Vaginal unless a figure or the project says Anal. The clip does not
  *   choose. A Dicktator figure can take the receiving part.
- * - 14 — guidance still starts when the chosen opening's canal crosses the
- *   shaft's approach. On the doggystyle clip that crossing left Anal chosen
- *   and the shaft on the vaginal path.
+ * - 14 — guidance still starts when the chosen opening's
+ *   canal crosses the shaft's approach. On the doggystyle clip that crossing
+ *   left Anal chosen and the shaft on the vaginal path.
+ * - 15 — vaginal guidance keeps the earlier facing and outside checks. Anal
+ *   still guides a crossing canal, but not a reversed one. A hand-added
+ *   component takes only its own mesh, so a second figure on the same actor
+ *   still gets the auto component. Missing openings are named in the log.
  */
 export const UNREAL_INTERACT_VERSION = bridgeVersionFrom(manifest)
 

@@ -187,10 +187,10 @@ namespace
 			.Text_Lambda([Read]()
 			{
 				DTHInteract::FContactSettings Settings;
-				Settings.FullOpenCircumference = GetDefault<UDTHInteractSettings>()->AnalFullOpenCircumference;
+				Settings.AnalFullOpenCircumference = GetDefault<UDTHInteractSettings>()->AnalFullOpenCircumference;
 				FNumberFormattingOptions Options;
 				Options.SetMinimumFractionalDigits(2).SetMaximumFractionalDigits(2);
-				return FText::Format(LOCTEXT("AnalResultValue", "AnusOpen {0}"), FText::AsNumber(DTHInteract::ScaleByCircumference(1.0, Read().Effective(), Settings), &Options));
+				return FText::Format(LOCTEXT("AnalResultValue", "AnusOpen {0}"), FText::AsNumber(DTHInteract::ScaleByCircumference(1.0, Read().Effective(), Settings, true), &Options));
 			})
 		];
 	}

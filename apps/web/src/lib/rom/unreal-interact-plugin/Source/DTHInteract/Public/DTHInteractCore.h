@@ -80,10 +80,11 @@ namespace DTHInteract
 	}
 
 	// A thinner shaft opens less. An unknown circumference leaves the weight alone.
-	inline double ScaleByCircumference(double Open, double Circumference, const FContactSettings& S)
+	inline double ScaleByCircumference(double Open, double Circumference, const FContactSettings& S, bool bAnal = false)
 	{
-		if (Circumference <= 0 || S.FullOpenCircumference <= 0) return Open;
-		return Open * Clamp(Circumference / S.FullOpenCircumference, 0.0, 1.0);
+		const double Full = bAnal ? S.AnalFullOpenCircumference : S.FullOpenCircumference;
+		if (Circumference <= 0 || Full <= 0) return Open;
+		return Open * Clamp(Circumference / Full, 0.0, 1.0);
 	}
 
 	inline FVec Cross(const FVec& A, const FVec& B) { return {A.Y * B.Z - A.Z * B.Y, A.Z * B.X - A.X * B.Z, A.X * B.Y - A.Y * B.X}; }
@@ -165,8 +166,48 @@ namespace DTHInteract
 		return Sum;
 	}
 
-	// How strongly the animated chain should be guided, 0..1.
-	inline double GuideWeight(const std::vector<FVec>& P, const FVec& Opening, const FVec& Inward, const FGuideSettings& S)
+	// Receiver's choice, else the shaft's, else the project default. Project
+	// Default on every side is Vaginal.
+	enum class ETargetOpening : unsigned char
+	{
+		ProjectDefault,
+		Vaginal,
+		Anal,
+	};
+
+	inline ETargetOpening ResolveTargetOpening(ETargetOpening Receiver, ETargetOpening Shaft, ETargetOpening Project)
+	{
+		if (Receiver != ETargetOpening::ProjectDefault) return Receiver == ETargetOpening::Anal ? ETargetOpening::Anal : ETargetOpening::Vaginal;
+		if (Shaft != ETargetOpening::ProjectDefault) return Shaft == ETargetOpening::Anal ? ETargetOpening::Anal : ETargetOpening::Vaginal;
+		return Project == ETargetOpening::Anal ? ETargetOpening::Anal : ETargetOpening::Vaginal;
+	}
+
+	// Which part a mesh takes. A vaginal opening receives even when the same
+	// mesh also has a shaft. A shaft mesh with only an anal opening stays a
+	// shaft unless Dicktator Receives is on.
+	enum class EFigureRole : unsigned char
+	{
+		None,
+		Shaft,
+		Opening,
+	};
+
+	inline EFigureRole FigureRole(bool bHasShaft, bool bHasVaginal, bool bHasAnal, bool bDicktatorReceives)
+	{
+		if (bDicktatorReceives && bHasShaft) return (bHasVaginal || bHasAnal) ? EFigureRole::Opening : EFigureRole::None;
+		if (bHasVaginal) return EFigureRole::Opening;
+		if (bHasShaft) return EFigureRole::Shaft;
+		if (bHasAnal) return EFigureRole::Opening;
+		return EFigureRole::None;
+	}
+
+	// How strongly the animated chain should be guided, 0..1. Vaginal keeps
+	// the earlier rule: the opening has to face the shaft and the base has to
+	// sit outside it. Anal still lets the canal cross the approach, because
+	// the doggystyle clip measured Dot(Dir, Axis) about 0.13 and the base
+	// only 1.6 cm outside, but a reversed canal or a shaft on the wrong side
+	// stays at 0.
+	inline double GuideWeight(const std::vector<FVec>& P, const FVec& Opening, const FVec& Inward, const FGuideSettings& S, bool bAnal = false)
 	{
 		if (P.size() < 2) return 0;
 		const FVec Axis = Normalize(Inward);
@@ -180,15 +221,17 @@ namespace DTHInteract
 		const double Reach = 1.0 - SmoothStep(Total, Total + S.EngageDistance, Dist);
 		const double Along = Clamp(Dot(ToOpening, Shaft), 0.0, Total + S.EngageDistance);
 		const double Miss = 1.0 - SmoothStep(S.MissFull, S.MissLimit, Length(Opening - (P[0] + Shaft * Along)));
-		// The shaft has to point at the opening. The canal may still cross that
-		// approach: on the doggystyle clip the anal axis sits about 46 degrees
-		// off the vaginal one, and requiring the opening to face the shaft left
-		// guidance near 0 after Anal was chosen.
+		if (!bAnal)
+		{
+			// The opening lies ahead of the shaft and faces it.
+			const double Facing = SmoothStep(0.2, 0.5, Dot(Dir, Shaft)) * SmoothStep(0.0, 0.4, Dot(Dir, Axis));
+			const double Outside = SmoothStep(0.0, 0.15 * Total, -Dot(P[0] - Opening, Axis));
+			return Reach * Miss * Facing * Outside;
+		}
 		const double Ahead = SmoothStep(0.2, 0.5, Dot(Dir, Shaft));
-		const double Facing = SmoothStep(0.0, 0.4, Dot(Dir, Axis));
-		const double Outside = SmoothStep(0.0, 0.15 * Total, -Dot(P[0] - Opening, Axis));
-		const double Aligned = Facing * Outside;
-		return Reach * Miss * Ahead * (Aligned > Miss ? Aligned : Miss);
+		const double Facing = SmoothStep(-0.2, 0.1, Dot(Dir, Axis));
+		const double Outside = SmoothStep(-1.0, 1.6, -Dot(P[0] - Opening, Axis));
+		return Reach * Miss * Ahead * Facing * Outside;
 	}
 
 	inline FVec Bezier(const FVec& A, const FVec& B, const FVec& C, const FVec& D, double T)

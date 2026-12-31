@@ -16,6 +16,10 @@ bool FDTHInteractContactTest::RunTest(const FString&)
 	TestFalse(TEXT("too far"), EvaluateContact(O, A, FVec(0, 0, 50), S).bInContact);
 	TestEqual(TEXT("half circumference"), ScaleByCircumference(1.0, S.FullOpenCircumference / 2, S), 0.5);
 	TestEqual(TEXT("unknown circumference"), ScaleByCircumference(0.7, 0.0, S), 0.7);
+	FContactSettings Anal = S;
+	Anal.AnalFullOpenCircumference = S.FullOpenCircumference / 2;
+	TestEqual(TEXT("anal uses its own circumference"), ScaleByCircumference(1.0, Anal.AnalFullOpenCircumference, Anal, true), 1.0);
+	TestEqual(TEXT("vaginal ignores the anal circumference"), ScaleByCircumference(1.0, Anal.AnalFullOpenCircumference, Anal, false), 0.5);
 	return true;
 }
 
@@ -81,24 +85,55 @@ bool FDTHInteractGuideTest::RunTest(const FString&)
 	TestEqual(TEXT("ignores a far opening"), GuideWeight(P, FVec(60, 0, 0), A, S), 0.0);
 	TestEqual(TEXT("ignores an opening behind"), GuideWeight(P, FVec(-10, 0, 0), A, S), 0.0);
 	// Canal axis crossed against the approach, shaft still within the miss
-	// tolerance. Measured on playground animation 06 after Anal was chosen.
-	TestEqual(TEXT("guides a crossed canal the shaft already passes"), GuideWeight(P, FVec(16, 4, 0), Normalize(FVec(0.2, 0.1, 1)), S), 1.0);
+	// tolerance. The playground clip measured Dot(Dir, Axis) about 0.13; this
+	// chain's crossed axis is about 0.21. Vaginal keeps the earlier facing
+	// check, so that pose stays well below full weight.
+	const FVec CrossO(16, 4, 0), CrossA = Normalize(FVec(0.2, 0.1, 1));
+	TestTrue(TEXT("vaginal still fades a crossed canal"), GuideWeight(P, CrossO, CrossA, S) < 0.6);
+	TestEqual(TEXT("anal guides a crossed canal the shaft already passes"), GuideWeight(P, CrossO, CrossA, S, true), 1.0);
+	TestEqual(TEXT("vaginal ignores an opening below the shaft"), GuideWeight(P, FVec(16, 0, -8), FVec(0, 0, 1), S), 0.0);
+	TestEqual(TEXT("anal ignores an opening below the shaft"), GuideWeight(P, FVec(16, 0, -8), FVec(0, 0, 1), S, true), 0.0);
+	TestEqual(TEXT("anal ignores a canal pointing back at the shaft"), GuideWeight(P, CrossO, FVec(-1, 0, 0), S, true), 0.0);
 
-	const std::vector<FVec> F = SolveChain(P, O, A, 1.0, S);
-	TestEqual(TEXT("base stays"), Length(F[0] - P[0]), 0.0);
-	for (size_t I = 1; I < F.size(); ++I)
+	const auto CheckSolve = [this](const std::vector<FVec>& Chain, const FVec& Opening, const FVec& Axis, double MaxBend, const TCHAR* Label)
 	{
-		TestTrue(TEXT("segment length stays"), std::abs(Length(F[I] - F[I - 1]) - Length(P[I] - P[I - 1])) < 1e-6);
-		if (I + 1 < F.size())
+		const std::vector<FVec> F = SolveChain(Chain, Opening, Axis, 1.0, FGuideSettings());
+		TestEqual(*FString::Printf(TEXT("%s base stays"), Label), Length(F[0] - Chain[0]), 0.0);
+		for (size_t I = 1; I < F.size(); ++I)
 		{
-			const double Cos = Dot(Normalize(F[I] - F[I - 1]), Normalize(F[I + 1] - F[I]));
-			TestTrue(TEXT("bend below 25 degrees"), Cos > std::cos(25.0 * 3.14159265 / 180.0));
+			TestTrue(*FString::Printf(TEXT("%s segment length stays"), Label), std::abs(Length(F[I] - F[I - 1]) - Length(Chain[I] - Chain[I - 1])) < 1e-6);
+			if (I + 1 < F.size())
+			{
+				const double Cos = Dot(Normalize(F[I] - F[I - 1]), Normalize(F[I + 1] - F[I]));
+				TestTrue(*FString::Printf(TEXT("%s bend within limit"), Label), Cos > std::cos(MaxBend * 3.14159265 / 180.0));
+			}
 		}
-	}
-	const FVec D = F.back() - O;
-	const double Depth = Dot(D, A);
-	TestTrue(TEXT("tip inside"), Depth > 5.0);
-	TestTrue(TEXT("tip on the axis"), Length(D - A * Depth) < 0.1);
+		const FVec D = F.back() - Opening;
+		const double Depth = Dot(D, Axis);
+		TestTrue(*FString::Printf(TEXT("%s tip inside"), Label), Depth > 5.0);
+		TestTrue(*FString::Printf(TEXT("%s tip on the axis"), Label), Length(D - Axis * Depth) < 0.1);
+	};
+	CheckSolve(P, O, A, 25.0, TEXT("aligned"));
+	// The same straight chain bends about 42 degrees at one joint on the
+	// crossed pose. The aligned 25 degree limit does not apply here.
+	CheckSolve(P, CrossO, CrossA, 45.0, TEXT("crossed anal"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDTHInteractOpeningChoiceTest, "DTHInteract.OpeningChoice", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDTHInteractOpeningChoiceTest::RunTest(const FString&)
+{
+	using namespace DTHInteract;
+	TestEqual(TEXT("receiver wins"), int(ResolveTargetOpening(ETargetOpening::Vaginal, ETargetOpening::Anal, ETargetOpening::Anal)), int(ETargetOpening::Vaginal));
+	TestEqual(TEXT("shaft wins over the project"), int(ResolveTargetOpening(ETargetOpening::ProjectDefault, ETargetOpening::Anal, ETargetOpening::Vaginal)), int(ETargetOpening::Anal));
+	TestEqual(TEXT("project default"), int(ResolveTargetOpening(ETargetOpening::ProjectDefault, ETargetOpening::ProjectDefault, ETargetOpening::ProjectDefault)), int(ETargetOpening::Vaginal));
+	TestEqual(TEXT("project anal"), int(ResolveTargetOpening(ETargetOpening::ProjectDefault, ETargetOpening::ProjectDefault, ETargetOpening::Anal)), int(ETargetOpening::Anal));
+
+	TestEqual(TEXT("golden palace receives"), int(FigureRole(false, true, true, false)), int(EFigureRole::Opening));
+	TestEqual(TEXT("dicktator is a shaft"), int(FigureRole(true, false, true, false)), int(EFigureRole::Shaft));
+	TestEqual(TEXT("dicktator receives"), int(FigureRole(true, false, true, true)), int(EFigureRole::Opening));
+	TestEqual(TEXT("dicktator receives without an opening"), int(FigureRole(true, false, false, true)), int(EFigureRole::None));
+	TestEqual(TEXT("both grafts still receive"), int(FigureRole(true, true, true, false)), int(EFigureRole::Opening));
 	return true;
 }
 

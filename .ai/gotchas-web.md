@@ -1053,6 +1053,15 @@ Measured on the FBX exports of one Golden Palace and one Dicktator figure:
   guide. Switching the same component back to Project Default returned the
   tip to the vaginal axis (lateral 0, `genVaginaOpen` 1, anal lateral
   7.5–11.1 cm). Pair 012 stayed Vaginal with guide 1.
+- Plugin 2.14 reached that anal guide by taking `max(Aligned, Miss)`, which
+  also dropped the facing and outside checks for Vaginal. On the test's
+  straight 28.6 cm chain a canal pointing back at the shaft then weighed 1
+  and bent one joint by 140 degrees. Plugin 2.15 restores the earlier
+  vaginal rule and, for Anal, fades facing over Dot -0.2..0.1 and outside
+  over -1..1.6 cm, so the measured clip pose (Dot about 0.13, base 1.6 cm
+  outside) still weighs 1 on that chain while a reversed canal weighs 0.
+  The crossed pose still bends one joint of that chain by about 42 degrees.
+  The live clip has not been re-sampled on 2.15.
 
 ## `RunUAT BuildPlugin` rewrites the `.uplugin` (measured 2026-12-30, UE 5.7)
 

@@ -202,7 +202,8 @@ direction frame.
 
 Unreal hides the component the plugin adds on its own. To watch the values
 or to set **Target Opening**, add the component yourself. The plugin then
-uses yours, also when you add it while play is already running.
+uses yours, also when you add it while play is already running. A second
+figure on the same actor keeps its own component.
 
 1. Select one of the two figures, click **+ Add** in the **Details** panel
    and choose **DTH Interact**.
@@ -322,9 +323,13 @@ Unreal's delete dialog, and nothing is deleted until you confirm there.
 - **The wrong opening reacts.** Set **Target Opening** to **Anal** on one of
   the two figures of that animation.
 - **The shaft isn't guided.** The shaft has to point roughly at the opening
-  and pass within **Guide Tolerance**. Move the figures closer or raise that
-  tolerance. Guidance also stays off when the post-process is disabled or
-  replaced on that figure. The Output Log names a missing or mismatched guide.
+  and pass within **Guide Tolerance**. For a vaginal opening it also has to
+  face the shaft, with the shaft base outside the opening. An anal opening
+  may cross that approach, but guidance stays off when the canal points back
+  at the shaft. Move the figures closer or raise that tolerance. Guidance
+  also stays off when the post-process is disabled or replaced on that
+  figure. The Output Log names a missing or mismatched guide, and a
+  **Target Opening** or **Dicktator Receives** that the mesh cannot use.
 - **The opening doesn't react.** The tip has to be within 10 cm of the
   opening's axis. The plugin only drives the opening morphs and leaves
   others, such as `genVaginaStretch`, alone.
