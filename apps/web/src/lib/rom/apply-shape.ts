@@ -15,7 +15,7 @@ import type { ShapeTransfer } from './shape-transfer.ts'
  * and the script that puts it on one scene (`apply-shape.dsa`).
  */
 
-interface Genesis9Dial {
+export interface Genesis9Dial {
   name: string
   factor: number
   /** Its label, where that isn't the Genesis 8 one. */
@@ -77,12 +77,19 @@ const GENESIS_9_DIALS: Record<string, Partial<Record<Gender, Genesis9Dial>>> = {
   'Areola Depth': { female: { ...AREOLAE_DEPTH, factor: 0.6 } },
 }
 
+/** The measured Genesis 9 counterpart of a Genesis 8 / 8.1 dial, if it has one. */
+export function measuredGenesis9Dial(name: string, gender: Gender): Genesis9Dial | undefined {
+  return Object.hasOwn(GENESIS_9_DIALS, name) ? GENESIS_9_DIALS[name][gender] : undefined
+}
+
 export function appliedDials(
   transfer: Pick<ShapeTransfer, 'resetDials'>,
   gender: Gender,
 ): Array<AppliedDial> {
-  return transfer.resetDials.map(({ name, label, value }) => {
-    const dial = Object.hasOwn(GENESIS_9_DIALS, name) ? GENESIS_9_DIALS[name][gender] : undefined
+  return transfer.resetDials.map(({ name, label, value, target }) => {
+    // A transfer since the dials are matched says where each one went; an
+    // older one only had the measured table.
+    const dial = target === undefined ? measuredGenesis9Dial(name, gender) : (target ?? undefined)
     return { label, source: value, target: dial ? { ...dial, value: value * dial.factor } : null }
   })
 }

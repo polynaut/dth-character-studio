@@ -13,6 +13,25 @@ export function seedShape(seed: TauriMockSeed, transfers: Array<string> = []) {
   const scenePath = `${P.project}/.assets/shapes/LaraCroft_G81.duf`
   seed.files[`${DAZ6}/plugins/dsp_dzshapetransfer.dll`] = 'plugin'
   seed.files[scenePath] = 'scene'
+  // The dials the shape scene sets: two with a measured Genesis 9 counterpart,
+  // one Genesis 9 has under the same label, one it has not.
+  seed.sceneDials = {
+    [scenePath]: [
+      { name: 'Pelvic Length', value: 1.4 },
+      { name: 'PBMLegsLength', value: 0.5 },
+      { name: 'Glute Width', value: 0.27 },
+      { name: 'Glute Tension', value: -0.3 },
+    ],
+  }
+  seed.files[`${P.appData}/morphs_G8.1.json`] = JSON.stringify({
+    version: 2,
+    morphs: [
+      { node: 'Genesis8_1Female', label: 'Legs Length', name: 'PBMLegsLength' },
+      { node: 'Genesis8_1Female', label: 'Pelvic Length', name: 'Pelvic Length' },
+      { node: 'Genesis8_1Female', label: 'Glute Width', name: 'Glute Width' },
+      { node: 'Genesis8_1Female', label: 'Glute Tension', name: 'Glute Tension' },
+    ],
+  })
   seed.files[`${P.project}/.assets/assets.json`] = JSON.stringify([
     {
       id: 'shape-1',

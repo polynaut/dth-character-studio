@@ -6,7 +6,7 @@ import type { SceneWearables } from '#/lib/rom/api.ts'
 
 function scan(ids: Array<string>, error = ''): SceneWearables {
   const figures = ids.map((id) => ({ id, label: id.replace('_', '.') }))
-  return { items: [], figure: figures[0] ?? null, figures, animationFrames: 1, error }
+  return { items: [], figure: figures[0] ?? null, figures, animationFrames: 1, dials: [], error }
 }
 
 describe('shapeFromScan', () => {

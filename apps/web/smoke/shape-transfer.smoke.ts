@@ -61,6 +61,45 @@ test('a shape is transferred, and the Assets tab says so', async ({ page }) => {
   await expect(page.getByText('Transferred to Genesis 9: Lara Croft Body')).toBeVisible()
 })
 
+test('dials Genesis 9 has are reset, and can be kept in the morph', async ({ page }) => {
+  await openCharacter(page)
+  await page.getByRole('button', { name: 'Shape Transfer' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(
+    dialog.getByText('4 dials set on the shape: 3 go to Genesis 9 dials, 1 stays in the morph'),
+  ).toBeVisible()
+  await dialog.getByRole('button', { name: 'Show dials' }).click()
+  // The seeded Genesis 9 index has a Glute Width of its own; never measured.
+  await expect(dialog.getByText('same name, not measured')).toBeVisible()
+  await expect(dialog.getByText('No Genesis 9 dial, so in the morph: Glute Tension.')).toBeVisible()
+
+  // For this shape: the dial stays in the morph, and the shape remembers it.
+  await dialog.getByRole('checkbox', { name: 'Keep Glute Width in the morph' }).check()
+  await expect(
+    dialog.getByText('4 dials set on the shape: 2 go to Genesis 9 dials, 2 stay in the morph'),
+  ).toBeVisible()
+  // For every shape: into Settings.
+  await dialog.getByRole('button', { name: 'Always' }).first().click()
+  await expect(dialog.getByText('Always, set in Settings')).toBeVisible()
+
+  await dialog.getByRole('button', { name: 'Start Daz Studio' }).click()
+  await daz(page, 'waiting')
+  const { script, registry, settings } = await page.evaluate(
+    ({ appData, project }) => {
+      const files = (window as any).__tauriMock.files
+      return {
+        script: files.get(`${appData}/shape-transfer.dsa`) as string,
+        registry: files.get(`${project}/.assets/assets.json`) as string,
+        settings: files.get(`${appData}/settings.json`) as string,
+      }
+    },
+    { appData: P.appData, project: P.project },
+  )
+  expect(script).toContain('"resetDials":["PBMLegsLength"]')
+  expect(JSON.parse(registry)[0].transferExceptions).toEqual(['Glute Width'])
+  expect(JSON.parse(settings).transferExceptionMorphs).toEqual(['Pelvic Length'])
+})
+
 test('an earlier transfer is applied to one of the scenes', async ({ page }) => {
   const seed = buildSeed({
     demo: true, // the character with a second scene

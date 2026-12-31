@@ -242,6 +242,9 @@ export const sceneWearablesSchema = z.object({
    *  filled timeline (the add-scene/create dialogs flag it — the ROM script
    *  fills the timeline itself). */
   animationFrames: z.number(),
+  /** The dials of `figure` the scene sets away from zero, by modifier name,
+   *  with their own value: what Shape Transfer lists before Daz starts. */
+  dials: z.array(z.object({ name: z.string(), value: z.number() })),
   error: z.string(),
 })
 

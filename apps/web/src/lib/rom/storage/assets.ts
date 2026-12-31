@@ -48,9 +48,10 @@ export interface DazAsset {
   kind: AssetKind
   /** Set exactly when `kind` is `shape`. */
   shape?: ShapeInfo
-  /** A shape's own list of morphs to reset before its transfer. Unset = the list
-   *  in Settings. */
-  resetMorphs?: Array<string>
+  /** A shape's own transfer exceptions: dials, by exact name, that stay in the
+   *  morph although Genesis 9 has a counterpart (see `transfer-plan.ts`). A
+   *  `resetMorphs` list from before the dials were matched is ignored. */
+  transferExceptions?: Array<string>
   /** What a shape's transfers to Genesis 9 produced, one per morph name, the
    *  latest first. */
   transfers?: Array<ShapeTransfer>
@@ -86,16 +87,16 @@ function readShapeInfo(raw: unknown): ShapeInfo | null {
  *  shape without its generation and gender can't be offered as one. */
 function readKind(
   a: Partial<DazAsset>,
-): Pick<DazAsset, 'kind' | 'shape' | 'resetMorphs' | 'transfers'> {
+): Pick<DazAsset, 'kind' | 'shape' | 'transferExceptions' | 'transfers'> {
   if (a.kind === 'houdini-project') return { kind: 'houdini-project' }
   const shape = a.kind === 'shape' ? readShapeInfo(a.shape) : null
   if (!shape) return { kind: 'daz-scene' }
-  const resetMorphs = z.array(z.string()).safeParse(a.resetMorphs).data
+  const transferExceptions = z.array(z.string()).safeParse(a.transferExceptions).data
   const transfers = z.array(shapeTransferSchema).safeParse(a.transfers).data
   return {
     kind: 'shape',
     shape,
-    ...(resetMorphs && { resetMorphs }),
+    ...(transferExceptions && { transferExceptions }),
     ...(transfers && { transfers }),
   }
 }
@@ -165,7 +166,7 @@ export async function addAsset(base: string, asset: DazAsset): Promise<DazAsset>
 export async function updateAsset(
   base: string,
   id: string,
-  patch: Partial<Pick<DazAsset, 'resetMorphs' | 'transfers'>>,
+  patch: Partial<Pick<DazAsset, 'transferExceptions' | 'transfers'>>,
 ): Promise<void> {
   return queueAssetMutation(async () => {
     const assets = await readAssetRegistry(base)

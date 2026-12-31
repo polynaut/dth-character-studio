@@ -776,7 +776,9 @@ function SettingsPage() {
     // The Daz-scripts tab's morph list — without this line an edit there never
     // arms Save and never reaches disk (the schema alone doesn't gate the button).
     JSON.stringify(settings.prepareTransferMorphs) !==
-      JSON.stringify(initial.prepareTransferMorphs)
+      JSON.stringify(initial.prepareTransferMorphs) ||
+    JSON.stringify(settings.transferExceptionMorphs) !==
+      JSON.stringify(initial.transferExceptionMorphs)
   // Leaving with unsaved settings asks first — covers BOTH the machine settings
   // and the Project-tab manifest edits (install flows save before acting; they
   // gate on `dirty` for the machine half specifically).
@@ -1075,6 +1077,37 @@ function SettingsPage() {
               )}
             </p>
           </section>
+          <Section
+            title="Shape Transfer exceptions"
+            description={
+              <>
+                <p>
+                  A Shape Transfer sets a dial that Genesis 9 has too to 0, and sets it on Genesis 9
+                  afterwards. A dial named here stays in the morph instead: Genesis 9 has one of that
+                  name, but it looks different there. Matched like the list above (an entry{' '}
+                  <strong>contained</strong> in the name or label).
+                </p>
+                <p>
+                  These count for every shape. The transfer dialog adds exceptions for one shape,
+                  and its <strong>Always</strong> adds them here.
+                </p>
+              </>
+            }
+          >
+            <MorphIndexProvider morphIndex={transferIndex}>
+              <TransferMorphList
+                entries={settings.transferExceptionMorphs}
+                index={transferIndex}
+                reset={{ label: 'Clear the list', entries: [] }}
+                verb="Keeps"
+                addLabel="Add an exception"
+                entryLabel="Exception"
+                onChange={(entries) =>
+                  setSettings((s) => ({ ...s, transferExceptionMorphs: entries }))
+                }
+              />
+            </MorphIndexProvider>
+          </Section>
         </TabsContent>
 
         <TabsContent value="general" className="space-y-5">

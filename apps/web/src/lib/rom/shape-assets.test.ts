@@ -16,7 +16,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (cmd: string) => {
     if (cmd !== 'scene_wearables') return null
     const figure = { id: figureId, label: figureId }
-    return { items: [], figure, figures: [figure], animationFrames: 1, error: '' }
+    return { items: [], figure, figures: [figure], animationFrames: 1, dials: [], error: '' }
   },
 }))
 vi.mock('@tauri-apps/plugin-fs', () => ({

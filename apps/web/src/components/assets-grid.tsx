@@ -207,7 +207,7 @@ export function AssetsGrid({
         <ShapeTransferDialog
           projectId={projectId}
           shapes={[transferring]}
-          settingsMorphs={transferSetup.resetMorphs}
+          settingsExceptions={transferSetup.exceptions}
           scenes={[]}
           onClose={() => {
             setTransferring(null)

@@ -150,6 +150,18 @@ pub(crate) struct SceneFigure {
     label: String,
 }
 
+/// One dial the figure itself holds away from zero in the scene file.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(serde::Deserialize))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SceneDial {
+    /// The modifier's name ("PBMBreastsSize", "Pelvic Length", "pCTRLBreastsUp-Down").
+    name: String,
+    /// Its own value (`channel.current_value`); what other dials add on top is
+    /// not in the file.
+    value: f64,
+}
+
 #[derive(Serialize)]
 #[cfg_attr(test, derive(serde::Deserialize))]
 #[serde(rename_all = "camelCase")]
@@ -169,6 +181,9 @@ pub(crate) struct SceneWearables {
     /// the timeline is genuinely filled — the add-scene/create dialogs flag
     /// it, since the generated ROM script fills the timeline itself.
     animation_frames: u32,
+    /// The dials of `figure` (on its node or its geometry) that the scene sets
+    /// away from zero — what Shape Transfer lists before it starts Daz.
+    dials: Vec<SceneDial>,
     /// Empty on success; otherwise why the scene couldn't be read.
     error: String,
 }
@@ -238,6 +253,7 @@ struct SceneRead {
     items: Vec<SceneWearable>,
     figures: Vec<SceneFigure>,
     animation_frames: u32,
+    dials: Vec<SceneDial>,
 }
 
 /// The conformed wearables of a scene `.duf`, its figure root nodes AND its
@@ -269,7 +285,7 @@ fn duf_scene(path: &Path) -> Result<SceneRead, String> {
             })
         })
         .collect();
-    let figures = nodes
+    let figures: Vec<SceneFigure> = nodes
         .iter()
         .filter_map(|node| {
             if node.get("conform_target").is_some() {
@@ -348,7 +364,55 @@ fn duf_scene(path: &Path) -> Result<SceneRead, String> {
     } else {
         0
     };
-    Ok(SceneRead { items, figures, animation_frames })
+    let dials = figure_dials(&json, nodes, figures.first());
+    Ok(SceneRead { items, figures, animation_frames, dials })
+}
+
+/// The modifiers of the figure node or one of its geometries whose stored value
+/// is not 0. A modifier's `parent` is a ref ("#Genesis81FemaleGeom",
+/// "#Genesis8_1Female"); the figure node lists its geometries by id.
+fn figure_dials(
+    json: &serde_json::Value,
+    nodes: &[serde_json::Value],
+    figure: Option<&SceneFigure>,
+) -> Vec<SceneDial> {
+    let Some(figure) = figure else {
+        return Vec::new();
+    };
+    let mut owners = vec![figure.id.clone()];
+    if let Some(node) = nodes
+        .iter()
+        .find(|n| n.get("id").and_then(|v| v.as_str()) == Some(figure.id.as_str()))
+    {
+        for geometry in node.get("geometries").and_then(|g| g.as_array()).into_iter().flatten() {
+            if let Some(id) = geometry.get("id").and_then(|v| v.as_str()) {
+                owners.push(id.to_string());
+            }
+        }
+    }
+    let mut dials: Vec<SceneDial> = Vec::new();
+    let modifiers = json
+        .get("scene")
+        .and_then(|s| s.get("modifiers"))
+        .and_then(|m| m.as_array());
+    for modifier in modifiers.into_iter().flatten() {
+        let parent = modifier.get("parent").and_then(|v| v.as_str()).map(decode_ref);
+        if !parent.is_some_and(|p| owners.contains(&p)) {
+            continue;
+        }
+        let Some(name) = modifier.get("id").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let value = modifier
+            .get("channel")
+            .and_then(|c| c.get("current_value"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        if value.abs() > 1e-6 && !dials.iter().any(|d| d.name == name) {
+            dials.push(SceneDial { name: name.to_string(), value });
+        }
+    }
+    dials
 }
 
 /// The fitted (conformed) items of a scene `.duf`, its figure roots and its
@@ -365,6 +429,7 @@ pub fn scene_wearables(path: String) -> SceneWearables {
             figure: read.figures.first().cloned(),
             figures: read.figures,
             animation_frames: read.animation_frames,
+            dials: read.dials,
             error: String::new(),
         },
         Err(error) => SceneWearables {
@@ -372,6 +437,7 @@ pub fn scene_wearables(path: String) -> SceneWearables {
             figure: None,
             figures: Vec::new(),
             animation_frames: 0,
+            dials: Vec::new(),
             error,
         },
     }
@@ -432,6 +498,31 @@ mod tests {
         let data = br#"{"scene":{"animations":[]}}"#;
         let out = gunzip_bounded(&gzip(data), Path::new("ok.duf"), 1024).unwrap();
         assert_eq!(out, data);
+    }
+
+    #[test]
+    fn figure_dials_are_the_figures_own_non_zero_modifiers() {
+        // Shaped like ThickRaiderG81.duf (a real shape asset): body morphs hang
+        // off the figure's geometry, a pose control off the figure node, the
+        // lashes' dials off another node.
+        let json: serde_json::Value = serde_json::from_str(
+            r##"{ "scene": {
+                "nodes": [{ "id": "Genesis8_1Female", "geometries": [{ "id": "Genesis81FemaleGeom" }] }],
+                "modifiers": [
+                    { "id": "PBMBreastsSize", "parent": "#Genesis81FemaleGeom", "channel": { "current_value": 0.5 } },
+                    { "id": "PBMBreastsCleavage", "parent": "#Genesis81FemaleGeom", "channel": { "current_value": 0 } },
+                    { "id": "SkinBinding", "parent": "#Genesis81FemaleGeom" },
+                    { "id": "pCTRLBreastsUp-Down", "parent": "#Genesis8_1Female", "channel": { "current_value": 0.6 } },
+                    { "id": "CurvedALL", "parent": "#Lashes%20Utilities", "channel": { "current_value": 1 } }
+                ] } }"##,
+        )
+        .unwrap();
+        let nodes = json["scene"]["nodes"].as_array().unwrap().clone();
+        let figure = SceneFigure { id: "Genesis8_1Female".into(), label: "Genesis 8.1 Female".into() };
+        let dials = figure_dials(&json, &nodes, Some(&figure));
+        let got: Vec<(&str, f64)> = dials.iter().map(|d| (d.name.as_str(), d.value)).collect();
+        assert_eq!(got, vec![("PBMBreastsSize", 0.5), ("pCTRLBreastsUp-Down", 0.6)]);
+        assert!(figure_dials(&json, &nodes, None).is_empty());
     }
 
     #[test]
