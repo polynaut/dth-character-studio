@@ -1,5 +1,23 @@
 # @dth/web
 
+## 0.100.0
+
+### Minor Changes
+
+- [#1116](https://github.com/polynaut/dth-character-studio/pull/1116) [`604da3a`](https://github.com/polynaut/dth-character-studio/commit/604da3a35f316f6ee8c71d7ff2a7d9257b95faaa) Thanks [@polynaut](https://github.com/polynaut)! - Shape cards in the Assets tab get a **Transfer to G9** button: it transfers the shape and puts it on a fresh Genesis 9 in a new Daz scene, the start of a new Genesis 9 character. A box adds the geograft that goes with the shape's gender, Golden Palace or Dicktator. Applying from a Genesis 9 character's scenes works as before.
+
+  Transferred morphs now show in Daz's Shaping pane, under Actor › Shape Transfer (a head morph under Head › Shape Transfer). Daz saved them without a region before, and the Shaping pane did not list them; transfer a shape again to move an older morph there.
+
+  A transferred morph now moves the joints of Genesis 9 with it. Before, the bones stayed where they were when the morph was dialed by hand, and an elbow or knee bent in the wrong place until Adjust Rigging to Shape ran in that scene. Morphs transferred before this need a new transfer to get it.
+
+- [#1113](https://github.com/polynaut/dth-character-studio/pull/1113) [`33ba31b`](https://github.com/polynaut/dth-character-studio/commit/33ba31b4ad341b37ef5496635bab8d921d2813e7) Thanks [@polynaut](https://github.com/polynaut)! - The Unreal contact plugin now supports anal contact. The opening stays vaginal unless you set **Target Opening** to **Anal** on one of the figures or in the project settings. Choosing Anal also guides the shaft into that opening when its canal crosses the approach, including the stroke where the base passes behind the opening. Vaginal guidance still requires the opening to face the shaft. A component added by hand is the one that runs, including when it is added during play, and a second figure on the same actor still gets its own component. A Dicktator figure can take the receiving part with **Dicktator Receives**, and the anal opening has its own calibration setting.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @dth/rom@0.100.0
+  - @dth/ui@0.100.0
+
 ## 0.99.0
 
 ### Minor Changes
