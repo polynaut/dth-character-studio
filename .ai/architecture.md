@@ -173,9 +173,10 @@ a plain browser with native features as no-ops):
     at `gp9_vagina`, `genAnusOpen` / `dk9AnusOpen` along the `rectum_01..07`
     chain) from its distance to `dk9_glans_tip`, scaled by shaft
     circumference. A pair uses one opening at a time: the receiver's
-    `TargetOpening`, else the shaft's, else the project default, where `Auto`
-    scores miss distance plus angle (`OpeningCost`). A Dicktator figure
-    receives only with `bDicktatorReceives` on a hand-added component.
+    `TargetOpening`, else the shaft's, else the project default, which is
+    Vaginal. The clip does not choose. A Dicktator figure receives only with
+    `bDicktatorReceives` on a hand-added component, and only when the wanted
+    opening is Anal.
     `FAnimNode_DTHShaftGuide` bends `dk9_shaft_01..10` plus one rigid segment to the tip along a Bezier
     curve into the opening. The math is engine-free in `DTHInteractCore.h`,
     tested by the `DTHInteract.*` automation tests.

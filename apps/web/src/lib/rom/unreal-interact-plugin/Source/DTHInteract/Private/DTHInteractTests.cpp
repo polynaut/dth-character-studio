@@ -99,34 +99,4 @@ bool FDTHInteractGuideTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDTHInteractChoiceTest, "DTHInteract.Choice", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FDTHInteractChoiceTest::RunTest(const FString&)
-{
-	using namespace DTHInteract;
-	const FChoiceSettings S;
-	// The layout of one Golden Palace mesh, relative to the vaginal opening.
-	const FVec V(0, 0, 0), VA(0, 0, 1);
-	const FVec A(0, -4.64, 1.65), AA = Normalize(FVec(0, 1, 1));
-	const auto PrefersAnal = [&](const FVec& Through, const FVec& Dir)
-	{
-		const FVec D = Normalize(Dir), Base = Through - D * 15.0, Tip = Base + D * 28.0;
-		return OpeningCost(Base, Tip, A, AA, S) < OpeningCost(Base, Tip, V, VA, S);
-	};
-	TestFalse(TEXT("aimed at the vaginal opening"), PrefersAnal(V, VA));
-	TestTrue(TEXT("aimed at the anal opening"), PrefersAnal(A, AA));
-	TestFalse(TEXT("vaginal, 4 cm off toward the other"), PrefersAnal(FVec(0, -4, 0), VA));
-	TestTrue(TEXT("anal, 3 cm off"), PrefersAnal(A + FVec(3, 0, 0), AA));
-	TestTrue(TEXT("in reach"), InChoiceReach(FVec(0, 0, -30), FVec(0, 0, -2), V));
-	TestFalse(TEXT("out of reach"), InChoiceReach(FVec(0, 0, -40), FVec(0, 0, -12), V));
-
-	double Pending = 0;
-	TestTrue(TEXT("free choice out of reach"), ShouldSwitchOpening(5, 4, false, 0.1, Pending, S));
-	TestFalse(TEXT("small gain holds"), ShouldSwitchOpening(5, 4, true, 1.0, Pending, S));
-	TestFalse(TEXT("waits"), ShouldSwitchOpening(10, 2, true, 0.3, Pending, S));
-	TestFalse(TEXT("interrupted"), ShouldSwitchOpening(2, 10, true, 0.3, Pending, S));
-	TestFalse(TEXT("waits again"), ShouldSwitchOpening(10, 2, true, 0.3, Pending, S));
-	TestTrue(TEXT("changes over"), ShouldSwitchOpening(10, 2, true, 0.3, Pending, S));
-	return true;
-}
-
 #endif

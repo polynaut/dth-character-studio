@@ -94,8 +94,9 @@ plugin takes care of two things while it plays:
 > So far the plugin has only been tested in the editor (Simulate, Unreal
 > Engine 5.8) with the male figure set to **Use Animation Asset**. It is
 > written in C++ to also run in a packaged game, but neither that nor a figure
-> driven by its own anim blueprint has been tested. Anal contact was only
-> tried with figures moved into place by hand, without an anal animation.
+> driven by its own anim blueprint has been tested. On one doggystyle clip
+> set to **Anal**, the plugin used the anal opening, but the shaft stayed
+> about 9 to 13 cm beside it and guidance barely started.
 
 ### Install the plugin
 
@@ -140,9 +141,10 @@ add a node or change a mesh.
    roughly hits the opening. By default the plugin fully makes up for a
    sideways offset of up to 10 cm.
 5. Start **Play** or **Simulate** (**Alt+S**). The plugin pairs each Golden
-   Palace figure with the nearest Dicktator figure and picks the
-   [vaginal or anal opening](#choose-vaginal-or-anal). To see what it is
-   doing, [check the live values](#check-the-live-values).
+   Palace figure with the nearest Dicktator figure. It uses the vaginal
+   opening unless you [choose anal](#choose-vaginal-or-anal) for that
+   animation. To see what it is doing,
+   [check the live values](#check-the-live-values).
 
 The studio neither ships nor retargets paired animations. Daz couple
 animations keep the body and genital presets apart, and a DazToHue retarget
@@ -168,24 +170,28 @@ assets and the `DG_DTH_DQS` deformer stay untouched.
 <summary><strong>Choose vaginal or anal</strong></summary>
 <table><tr><td>
 
-By default the plugin picks the opening the animated shaft points at, judging
-by distance and angle. The two openings lie only about 5 cm apart, so a clip
-that misses by a few centimetres can pick the wrong one. When you know which
-one a scene needs, set it yourself:
+The plugin never reads the clip for this. The two openings lie only about
+5 cm apart, so the animation cannot say which one is meant. The default is
+vaginal. For an anal animation you set **Anal** yourself on one of the two
+figures:
 
 1. Select one of the two figures, click **+ Add** in the **Details** panel and
    choose **DTH Interact**.
-2. Set **Target Opening** to **Vaginal** or **Anal**. If both figures name
-   one, the receiving figure wins.
+2. Set **Target Opening** to **Anal**. If both figures name one, the
+   receiving figure wins. Leave it on **Project Default** for a vaginal
+   animation.
 
 **Default Target Opening** in the [project settings](#settings-and-manual-setup)
-sets the choice for every figure left on **Project Default**.
+is **Vaginal**. Change it only if every figure left on **Project Default**
+should use the anal opening.
 
-**Two Dicktator figures.** Add the component to the receiving figure and tick
-**Dicktator Receives**. It then offers its anal opening and drives
-`dk9AnusOpen`. Without that tick, Dicktator figures never pair with each
-other. How far it opens depends on that figure's `AnusOpen` art direction
-frame.
+**Two Dicktator figures.** Add the component to the receiving figure, tick
+**Dicktator Receives** and set **Target Opening** to **Anal**. It then offers
+its anal opening and drives `dk9AnusOpen`. Without the receive tick,
+Dicktator figures never pair with each other. The default opening is
+vaginal, which that figure does not have, so without **Anal** they do not
+pair either. How far it opens depends on that figure's `AnusOpen` art
+direction frame.
 
 </td></tr></table>
 </details>
@@ -259,8 +265,8 @@ Character Studio Interact**:
   when play starts. Turn it off to include only figures you added the
   component to.
 - **Auto Prepare** creates the guide assets automatically.
-- **Default Target Opening** (**Auto**) decides [which opening](#choose-vaginal-or-anal)
-  a pair uses.
+- **Default Target Opening** (**Vaginal**) decides [which opening](#choose-vaginal-or-anal)
+  a pair uses until a figure says otherwise.
 - **Pair Distance** (40 cm) is how close the tip and the opening must be to
   form a pair.
 - **Approach Distance** (8 cm) is where the opening starts to react.
@@ -307,10 +313,13 @@ Unreal's delete dialog, and nothing is deleted until you confirm there.
   bone `dk9_glans_tip`. With two Dicktator figures, one needs **Dicktator
   Receives**. Also check that **Auto Prepare** is on.
 - **The figures don't pair.** Move them closer or raise **Pair Distance**.
-  A fixed **Target Opening** the receiving mesh lacks also prevents a pair.
-  A receiving Dicktator figure needs `dk9_rectum_01`, `dk9_rectum_07` and
-  `dk9AnusOpen`.
-- **The wrong opening reacts.** Set **Target Opening** on one of the figures.
+  A **Target Opening** the receiving mesh lacks also prevents a pair, and
+  the default **Vaginal** is such a choice for a receiving Dicktator
+  figure. A receiving Dicktator figure needs `dk9_rectum_01`,
+  `dk9_rectum_07` and `dk9AnusOpen`, plus **Target Opening** set to
+  **Anal**.
+- **The wrong opening reacts.** Set **Target Opening** to **Anal** on one of
+  the two figures of that animation.
 - **The shaft isn't guided.** The shaft has to point roughly at the opening
   and reach it. Move the figures closer or raise **Guide Tolerance**. Guidance
   also stays off when the post-process is disabled or replaced on that figure.

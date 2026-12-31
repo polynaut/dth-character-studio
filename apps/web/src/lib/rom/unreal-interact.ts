@@ -55,9 +55,11 @@ export const UNREAL_INTERACT_UPLUGIN = `${UNREAL_INTERACT_NAME}.uplugin`
  *   circumference, measured around cross-sections. The DTH Shaft Guide node
  *   holds that value, measures it again on request (Recalibrate) and takes
  *   an override that survives measuring and rebuilding.
- * - 11 — anal contact. A pair uses the vaginal or the anal opening, picked
- *   from where the animated shaft points or set by hand, and a Dicktator
- *   figure can take the receiving part.
+ * - 11 — never released. Anal contact, with the opening guessed from the
+ *   animated shaft.
+ * - 12 — anal contact. The opening is Vaginal unless a figure or the project
+ *   says Anal. The clip does not choose. A Dicktator figure can take the
+ *   receiving part.
  */
 export const UNREAL_INTERACT_VERSION = bridgeVersionFrom(manifest)
 

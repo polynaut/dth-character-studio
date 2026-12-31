@@ -22,7 +22,6 @@ namespace DTHInteract
 	const FName TipBone(TEXT("dk9_glans_tip"));
 	const TCHAR* GuideFolder = TEXT("/Game/DTHCharacterStudioInteract");
 	static const FName ScaleBone(TEXT("dk9_shaft_07"));
-	static const FName BaseBone(TEXT("dk9_shaft_01"));
 
 	static FVec ToCore(const FVector& V) { return FVec(V.X, V.Y, V.Z); }
 
@@ -341,8 +340,7 @@ void UDTHInteractComponent::SetPartner(UDTHInteractComponent* InPartner)
 		Partner = InPartner;
 		InPartner->Partner = this;
 		UDTHInteractComponent* Receiver = bShaft ? InPartner : this;
-		Receiver->SwitchPending = 0.0;
-		Receiver->ChooseOpening(0.f);
+		Receiver->ChooseOpening();
 		UDTHInteractComponent* Shaft = bShaft ? this : InPartner;
 		Shaft->OrderAfterPartner();
 	}
@@ -400,18 +398,15 @@ EDTHTargetOpening UDTHInteractComponent::WantedOpening(const UDTHInteractCompone
 {
 	if (TargetOpening != EDTHTargetOpening::ProjectDefault) return TargetOpening;
 	if (Shaft && Shaft->TargetOpening != EDTHTargetOpening::ProjectDefault) return Shaft->TargetOpening;
-	// A Dicktator figure only receives on request, whatever the project default.
-	if (bBoundReceives && DTHInteract::HasShaft(BoundAsset.Get())) return EDTHTargetOpening::Auto;
 	const EDTHTargetOpening Default = GetDefault<UDTHInteractSettings>()->DefaultTargetOpening;
-	return Default == EDTHTargetOpening::ProjectDefault ? EDTHTargetOpening::Auto : Default;
+	return Default == EDTHTargetOpening::Anal ? EDTHTargetOpening::Anal : EDTHTargetOpening::Vaginal;
 }
 
 bool UDTHInteractComponent::Allows(int32 Index, EDTHTargetOpening Wanted) const
 {
 	if (!Openings.IsValidIndex(Index)) return false;
-	if (Wanted == EDTHTargetOpening::Vaginal) return !Openings[Index].Def.bAnal;
 	if (Wanted == EDTHTargetOpening::Anal) return Openings[Index].Def.bAnal;
-	return true;
+	return !Openings[Index].Def.bAnal;
 }
 
 double UDTHInteractComponent::PairGap(const UDTHInteractComponent* Shaft, const FVector& Tip) const
@@ -427,43 +422,19 @@ double UDTHInteractComponent::PairGap(const UDTHInteractComponent* Shaft, const 
 	return Best;
 }
 
-void UDTHInteractComponent::ChooseOpening(float DeltaSeconds)
+void UDTHInteractComponent::ChooseOpening()
 {
 	if (!bOpening || !Mesh.IsValid() || !IsValid(Partner) || !Partner->Mesh.IsValid()) return;
 	const EDTHTargetOpening Wanted = WantedOpening(Partner);
-	const DTHInteract::FChoiceSettings S;
-	const DTHInteract::FVec Tip = DTHInteract::ToCore(Partner->AnchorLocation());
-	const USkeletalMeshComponent* ShaftMesh = Partner->Mesh.Get();
-	// Guidance only turns joints, so the base is where the clip put it.
-	const DTHInteract::FVec Base = ShaftMesh->GetBoneIndex(DTHInteract::BaseBone) != INDEX_NONE
-		? DTHInteract::ToCore(ShaftMesh->GetSocketLocation(DTHInteract::BaseBone)) : Tip;
-
-	int32 Best = INDEX_NONE;
-	double BestCost = 0.0, ActiveCost = 0.0;
-	bool bInReach = false;
+	// The clip does not decide. Vaginal unless a figure or the project says Anal.
+	Active = INDEX_NONE;
 	for (int32 I = 0; I < Openings.Num(); ++I)
 	{
-		if (!Allows(I, Wanted)) continue;
-		FVector Location, Inward;
-		GetOpeningAt(I, Location, Inward);
-		const DTHInteract::FVec O = DTHInteract::ToCore(Location);
-		const double Cost = DTHInteract::OpeningCost(Base, Tip, O, DTHInteract::ToCore(Inward), S);
-		bInReach |= DTHInteract::InChoiceReach(Base, Tip, O);
-		if (I == Active) ActiveCost = Cost;
-		if (Best == INDEX_NONE || Cost < BestCost)
+		if (Allows(I, Wanted))
 		{
-			Best = I;
-			BestCost = Cost;
+			Active = I;
+			break;
 		}
-	}
-	if (!Allows(Active, Wanted))
-	{
-		Active = Best;
-		SwitchPending = 0.0;
-	}
-	else if (DTHInteract::ShouldSwitchOpening(ActiveCost, Best == Active ? ActiveCost : BestCost, bInReach, DeltaSeconds, SwitchPending, S))
-	{
-		Active = Best;
 	}
 	ActiveOpening = Active == INDEX_NONE ? EDTHOpening::None : (Openings[Active].Def.bAnal ? EDTHOpening::Anal : EDTHOpening::Vaginal);
 	Partner->ActiveOpening = ActiveOpening;
@@ -685,7 +656,7 @@ void UDTHInteractSubsystem::Tick(float DeltaTime)
 		if (C->IsShaft()) C->UpdateGuide();
 		else
 		{
-			C->ChooseOpening(DeltaTime);
+			C->ChooseOpening();
 			C->UpdateContact(DeltaTime);
 		}
 	}

@@ -60,8 +60,6 @@ enum class EDTHTargetOpening : uint8
 {
 	// The other figure's choice, else the project setting.
 	ProjectDefault UMETA(DisplayName = "Project Default"),
-	// The opening the animated shaft points at.
-	Auto,
 	Vaginal,
 	Anal,
 };
@@ -93,9 +91,10 @@ public:
 	bool bAutoPrepare = true;
 
 	// Which opening a pair uses unless a DTH Interact component of either
-	// figure says otherwise. Auto takes the one the animated shaft points at.
+	// figure says otherwise. Vaginal unless you set it. An anal animation
+	// needs Anal here or on one of the two figures.
 	UPROPERTY(config, EditAnywhere, Category = "Contact", meta = (InvalidEnumValues = "ProjectDefault"))
-	EDTHTargetOpening DefaultTargetOpening = EDTHTargetOpening::Auto;
+	EDTHTargetOpening DefaultTargetOpening = EDTHTargetOpening::Vaginal;
 
 	// Tip farther than this from the opening is not a pair.
 	UPROPERTY(config, EditAnywhere, Category = "Contact", meta = (ClampMin = "1", Units = "cm"))
@@ -203,8 +202,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DTH Interact")
 	bool bGuideShaft = true;
 
-	// Which opening this figure's pair uses. Set it on either figure; when
-	// both name one, the receiving figure wins.
+	// Which opening this figure's pair uses. Project Default follows the
+	// project setting, which is Vaginal. Set Anal on either figure of an
+	// anal animation; when both name one, the receiving figure wins.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DTH Interact")
 	EDTHTargetOpening TargetOpening = EDTHTargetOpening::ProjectDefault;
 
@@ -261,7 +261,7 @@ public:
 	// Receiving side: distance from Tip to the nearest opening this pair may
 	// use. Negative when there is none.
 	double PairGap(const UDTHInteractComponent* Shaft, const FVector& Tip) const;
-	void ChooseOpening(float DeltaSeconds);
+	void ChooseOpening();
 	void GetOpening(FVector& OutLocation, FVector& OutInward) const;
 	void UpdateContact(float DeltaSeconds);
 	// From the subsystem tick only: it may swap the post-process anim instance.
@@ -293,7 +293,6 @@ private:
 	bool bBoundReceives = false;
 	TArray<FDTHOpeningState> Openings;
 	int32 Active = INDEX_NONE;
-	double SwitchPending = 0.0;
 	bool bGuideAttached = false;
 	bool bGuideTried = false;
 	bool bHasAnimatedTip = false;

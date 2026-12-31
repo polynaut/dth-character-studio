@@ -186,58 +186,6 @@ namespace DTHInteract
 		return Reach * Miss * Facing * Outside;
 	}
 
-	struct FChoiceSettings
-	{
-		// Cost of one degree between shaft and inward axis, in cm of miss.
-		// The two openings of one Golden Palace mesh lie 4.9 cm and 45 degrees
-		// apart. Picked on synthetic offsets around that geometry.
-		double AngleCost = 0.2;
-		// How much cheaper, and for how many seconds, the other opening has to
-		// be before a shaft in reach changes over. Chosen.
-		double SwitchMargin = 3.0;
-		double SwitchDelay = 0.5;
-	};
-
-	// How badly the animated shaft from Base to Tip fits an opening. Lower is
-	// better. The tip's distance from the axis is no measure: the axes cross,
-	// so a tip deep in one opening can sit on the axis of the other.
-	inline double OpeningCost(const FVec& Base, const FVec& Tip, const FVec& Opening, const FVec& Inward, const FChoiceSettings& S)
-	{
-		const FVec Shaft = Normalize(Tip - Base);
-		const FVec Axis = Normalize(Inward);
-		const FVec ToOpening = Opening - Base;
-		if (Length(Shaft) == 0) return Length(Opening - Tip);
-		const double Along = Clamp(Dot(ToOpening, Shaft), 0.0, Length(Tip - Base) + FGuideSettings().EngageDistance);
-		const double Miss = Length(ToOpening - Shaft * Along);
-		const double Degrees = std::acos(Clamp(Dot(Shaft, Axis), -1.0, 1.0)) * 180.0 / 3.14159265358979;
-		return Miss + S.AngleCost * Degrees;
-	}
-
-	// Whether a shaft is close enough to an opening for the choice to hold.
-	inline bool InChoiceReach(const FVec& Base, const FVec& Tip, const FVec& Opening)
-	{
-		return Length(Opening - Base) <= Length(Tip - Base) + FGuideSettings().EngageDistance;
-	}
-
-	// Keeps the chosen opening steady. True when it is time to change over.
-	inline bool ShouldSwitchOpening(double CurrentCost, double OtherCost, bool bInReach, double DeltaSeconds, double& Pending, const FChoiceSettings& S)
-	{
-		if (!bInReach)
-		{
-			Pending = 0;
-			return OtherCost < CurrentCost;
-		}
-		if (OtherCost + S.SwitchMargin >= CurrentCost)
-		{
-			Pending = 0;
-			return false;
-		}
-		Pending += DeltaSeconds;
-		if (Pending < S.SwitchDelay) return false;
-		Pending = 0;
-		return true;
-	}
-
 	inline FVec Bezier(const FVec& A, const FVec& B, const FVec& C, const FVec& D, double T)
 	{
 		const FVec AB = Lerp(A, B, T), BC = Lerp(B, C, T), CD = Lerp(C, D, T);

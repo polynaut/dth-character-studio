@@ -1020,7 +1020,18 @@ Measured on the FBX exports of one Golden Palace and one Dicktator figure:
   their axes cross. On two vaginal clips a tip inside was at times
   nearer the anal axis than the vaginal one, while the miss of the whole
   shaft and its angle to the axis favoured the vaginal opening in every
-  sampled frame. No anal clip was available.
+  sampled frame. On the doggystyle clip meant for anal (playground
+  animation 06, Simulate, UE 5.8, 2026-12-31, guide off, 8 samples) the
+  same score chose Vaginal every time: vaginal cost 1.61–7.22, anal
+  15.12–21.77; miss 1.55–1.94 cm against 4.04–6.20 cm. A score from the
+  animated shaft is not a choice of opening. The plugin leaves that
+  choice to the user and defaults to Vaginal.
+- Same clip, plugin 2.12, Simulate, Target Opening Anal on the receiving
+  figure, 8 samples over about 12 s: Active Opening Anal, `genVaginaOpen` 0,
+  `genAnusOpen` 0–0.58, guide weight at most 0.09, lateral 8.9–12.6 cm.
+  The vaginal pair in the same level stayed Vaginal with open 1 and guide 1.
+  Choosing Anal is verified. Guidance into that anal opening on this clip
+  is not.
 
 ## `RunUAT BuildPlugin` rewrites the `.uplugin` (measured 2026-12-30, UE 5.7)
 
