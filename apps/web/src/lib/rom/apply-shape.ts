@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
 import source from './apply-shape.dsa?raw'
+// The geograft lookup the Genesis index build uses (scored glob, Smart preset
+// first, never another generation's version). Only functions at its top level,
+// so the whole file inlines safely.
+import graftPicker from './runtime/DthScanMorphs.dsa?raw'
 import { shapeScript } from './shape-transfer.ts'
 
 import type { Gender } from '@dth/rom'
@@ -96,14 +100,24 @@ interface DialValue {
   value: number
 }
 
+/** The genital geograft a fresh Genesis 9 of each gender can get, by the name
+ *  the runtime's plan (`dthGenesisBuildPlan`) gives it. */
+export const GENITALIA_GRAFT: Record<Gender, 'Golden Palace' | 'Dicktator'> = {
+  female: 'Golden Palace',
+  male: 'Dicktator',
+}
+
 export interface ApplyShapeJob {
   runId: string
   resultPath: string
+  /** The Genesis 9 scene to open; '' loads a fresh Genesis 9 into a new scene. */
   scenePath: string
   /** The morphs and the height that came with them; the rigging is fitted to these. */
   shape: Array<DialValue>
   /** The reset dials, set after that. */
   dials: Array<DialValue>
+  /** A {@link GENITALIA_GRAFT} to fit onto the figure last, or ''. */
+  graft: string
 }
 
 /** The dials that make up the transferred shape itself. */
@@ -118,7 +132,11 @@ export function shapeDials(
 
 /** The self-contained script for one run. */
 export function applyShapeScript(job: ApplyShapeJob): string {
-  return shapeScript(source, '__DTH_APPLY_SHAPE_JOB__', job)
+  return shapeScript(
+    source.replace('// __DTH_GRAFT_PICKER__', () => graftPicker),
+    '__DTH_APPLY_SHAPE_JOB__',
+    job,
+  )
 }
 
 export const applyResultSchema = z.object({
@@ -129,5 +147,9 @@ export const applyResultSchema = z.object({
   missingDials: z.array(z.string()),
   /** Shapes the figure already had. They stay on and add up. */
   otherShapes: z.array(z.object({ label: z.string(), value: z.number() })),
+  /** File name of the geograft that was fitted, '' when none was asked for. */
+  graft: z.string().default(''),
+  /** Why the asked-for geograft is not on the figure; the shape is on it anyway. */
+  graftProblem: z.string().default(''),
 })
 export type ApplyResult = z.infer<typeof applyResultSchema>

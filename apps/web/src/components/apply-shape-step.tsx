@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react'
 
 import {
   Button,
+  Checkbox,
   Field,
   Notice,
   Select,
@@ -15,9 +16,10 @@ import {
 import { ScenePreview } from '#/components/scene-preview.tsx'
 import { useTransferDazOpen } from '#/components/use-transfer-daz-open.ts'
 import { applyShape } from '#/lib/rom/api.ts'
-import { appliedDials } from '#/lib/rom/apply-shape.ts'
+import { GENITALIA_GRAFT, appliedDials } from '#/lib/rom/apply-shape.ts'
 import { transferName } from '#/lib/rom/shape-transfer.ts'
 
+import type { Gender } from '@dth/rom'
 import type { AppliedDial, ApplyResult } from '#/lib/rom/apply-shape.ts'
 import type { ShapeTransfer } from '#/lib/rom/shape-transfer.ts'
 import type { DazAsset } from '#/lib/rom/storage.ts'
@@ -33,28 +35,36 @@ const sceneName = (path: string) =>
   path.slice(path.replaceAll('\\', '/').lastIndexOf('/') + 1).replace(/\.duf$/i, '')
 
 /**
- * Put a transferred shape on one of the character's Genesis 9 scenes: pick the
- * scene, see which value goes where, start Daz Studio. The scene stays open
- * there, unsaved.
+ * Put a transferred shape on one of the character's Genesis 9 scenes, or, with
+ * no scenes, on a fresh Genesis 9 in a new one: pick the scene, see which value
+ * goes where, start Daz Studio. The scene stays open there, unsaved.
  */
 export function ApplyShapeStep({
   projectId,
   shape,
   transfer,
   scenes,
+  addGraft,
+  onAddGraft,
   onRunning,
   onClose,
 }: {
   projectId: string
   shape: DazAsset & Required<Pick<DazAsset, 'shape'>>
   transfer: Omit<ShapeTransfer, 'at'>
-  /** The character's scenes, the primary first; at least one. */
+  /** The character's scenes, the primary first; none for a new scene with a
+   *  fresh Genesis 9. */
   scenes: Array<string>
+  /** A fresh Genesis 9 only: fit the shape's genital geograft too. */
+  addGraft: boolean
+  onAddGraft: (add: boolean) => void
   /** A run started or ended; the dialog around this must stay up meanwhile. */
   onRunning: (running: boolean) => void
   onClose: () => void
 }) {
-  const [scene, setScene] = useState(scenes[0])
+  // '' is the new scene.
+  const [scene, setScene] = useState(scenes[0] ?? '')
+  const target = scene ? sceneName(scene) : 'a new Genesis 9'
   const [phase, setPhase] = useState<Phase>({ name: 'form' })
   const dazOpen = useTransferDazOpen(phase.name === 'form')
   const stop = useRef<AbortController | null>(null)
@@ -73,6 +83,7 @@ export function ApplyShapeStep({
           assetId: shape.id,
           transfer: transferName(transfer),
           scenePath: scene,
+          addGraft: !scene && addGraft,
         },
         signal: controller.signal,
       })
@@ -91,7 +102,9 @@ export function ApplyShapeStep({
       <>
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
-          Daz Studio is opening {sceneName(scene)} and applying the shape…
+          {scene
+            ? `Daz Studio is opening ${target} and applying the shape…`
+            : 'Daz Studio is loading a fresh Genesis 9 and applying the shape…'}
         </p>
         <div className="flex justify-end">
           <Button variant="outline" onClick={onClose}>
@@ -120,16 +133,26 @@ export function ApplyShapeStep({
     return (
       <>
         <StatusIndicator tone="success" className="flex">
-          {transferName(transfer)} is on {sceneName(scene)}
+          {transferName(transfer)} is on {target}
         </StatusIndicator>
+        {phase.result.graft && (
+          <StatusIndicator tone="success" className="flex">
+            {GENITALIA_GRAFT[shape.shape.gender]} is fitted too ({phase.result.graft}).
+          </StatusIndicator>
+        )}
+        {phase.result.graftProblem && (
+          <StatusIndicator tone="warning" className="flex">
+            {phase.result.graftProblem} The shape is on the figure without it.
+          </StatusIndicator>
+        )}
         <ApplyNotes result={phase.result} dials={dials} />
         <p className="text-sm text-muted-foreground">
           The scene is open in Daz Studio and <strong>not saved</strong>. Check the figure, then save
-          the scene there.
+          the scene there{scene ? '' : ', for example as the scene of a new character'}.
         </p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => setPhase({ name: 'form' })}>
-            Another scene
+            {scene ? 'Another scene' : 'Once more'}
           </Button>
           <Button onClick={onClose}>Done</Button>
         </div>
@@ -139,32 +162,43 @@ export function ApplyShapeStep({
   return (
     <>
       <div className="flex flex-wrap items-start gap-4">
-        <ScenePreview scenePath={scene} />
+        {scene && <ScenePreview scenePath={scene} />}
         <div className="min-w-[20rem] flex-1 space-y-3">
-          <Field label="Apply to scene" controlId="apply-shape-scene">
-            <Select value={scene} onValueChange={setScene}>
-              <SelectTrigger id="apply-shape-scene" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {scenes.map((path, i) => (
-                  <SelectItem key={path} value={path}>
-                    {sceneName(path)}
-                    {i === 0 && ' (Primary)'}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+          {scene ? (
+            <Field label="Apply to scene" controlId="apply-shape-scene">
+              <Select value={scene} onValueChange={setScene}>
+                <SelectTrigger id="apply-shape-scene" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {scenes.map((path, i) => (
+                    <SelectItem key={path} value={path}>
+                      {sceneName(path)}
+                      {i === 0 && ' (Primary)'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : (
+            <>
+              <p className="text-sm">
+                Applied to a <strong>fresh Genesis 9</strong> in a new scene.
+              </p>
+              <GraftChoice gender={shape.shape.gender} checked={addGraft} onChange={onAddGraft} />
+            </>
+          )}
           <ValuesTable transfer={transfer} dials={dials} genesis={shape.shape.genesis} />
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        The scene opens in Daz Studio and stays unsaved, so you can check it first.
+        {scene
+          ? 'The scene opens in Daz Studio and stays unsaved, so you can check it first.'
+          : 'Daz Studio opens with it and leaves the scene unsaved, so you can check it first.'}
       </p>
       {dazOpen && (
         <StatusIndicator tone="warning" className="flex">
-          Close Daz Studio to continue. The scene opens in a new one.
+          Close Daz Studio to continue. {scene ? 'The scene opens' : 'It runs'} in a new one.
         </StatusIndicator>
       )}
       <div className="flex justify-end gap-2">
@@ -176,6 +210,24 @@ export function ApplyShapeStep({
         </Button>
       </div>
     </>
+  )
+}
+
+/** "Add Golden Palace" / "Add Dicktator", by the shape's gender. */
+export function GraftChoice({
+  gender,
+  checked,
+  onChange,
+}: {
+  gender: Gender
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <Checkbox checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      Add {GENITALIA_GRAFT[gender]}
+    </label>
   )
 }
 

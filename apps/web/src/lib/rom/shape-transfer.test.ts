@@ -1,4 +1,7 @@
+import { runInNewContext } from 'node:vm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import graftPicker from './runtime/DthScanMorphs.dsa?raw'
 
 // A Shape Transfer run through the real api, with Daz Studio played by the test:
 // what it is started with, how the run ends, and what stays with the shape.
@@ -51,7 +54,7 @@ const {
   listAssets,
   runShapeTransfer,
 } = await import('./api')
-const { appliedDials, applyShapeScript, dialValues } = await import('./apply-shape.ts')
+const { GENITALIA_GRAFT, appliedDials, applyShapeScript, dialValues } = await import('./apply-shape.ts')
 const {
   morphNameProblem,
   parseRunResult,
@@ -164,7 +167,7 @@ describe('the script of one run', () => {
     const script = shapeTransferScript(job)
     expect(script).toMatch(/^[\n\t\x20-\x7e]*$/)
     expect(jobIn(script)).toMatchObject(job)
-    const apply = applyShapeScript({ ...job, shape: [], dials: [] })
+    const apply = applyShapeScript({ ...job, shape: [], dials: [], graft: 'Golden Palace' })
     for (const text of [script, apply]) {
       // A broken template would otherwise only show in Daz.
       // oxlint-disable-next-line no-implied-eval -- parsed, never run
@@ -172,6 +175,19 @@ describe('the script of one run', () => {
       expect(text).toContain('function report(')
       expect(text.replace(/\/\/.*/g, '')).not.toContain('__DTH_')
     }
+  })
+
+  it('knows every geograft it can be asked for', () => {
+    // The plan of the runtime file the apply script inlines names the grafts;
+    // a rename there would leave the checkbox finding nothing, in Daz only.
+    const context: { dthGenesisBuildPlan?: () => Array<{ genesis: string; figures: Array<{ graft?: { name: string; rel: Array<string> } }> }> } = {}
+    runInNewContext(graftPicker, context)
+    const g9 = context.dthGenesisBuildPlan!().find((p) => p.genesis === 'G9')!
+    const names = g9.figures.flatMap((f) => (f.graft ? [f.graft.name] : []))
+    expect(names).toEqual(expect.arrayContaining(Object.values(GENITALIA_GRAFT)))
+    const apply = applyShapeScript({ runId: 'r', resultPath: '/r', scenePath: '', shape: [], dials: [], graft: 'Dicktator' })
+    expect(apply).toContain('function dthResolveAsset(')
+    expect(apply).toContain('"graft":"Dicktator"')
   })
 
   it('reads only a complete result of its own run', () => {
@@ -342,6 +358,22 @@ describe('applying a transfer', () => {
       ],
       dials: [{ name: 'body_bs_ProportionLegsLength', value: 0.415 }],
     })
+  })
+
+  it('needs no scene file for a fresh Genesis 9', async () => {
+    let started: unknown
+    onLaunch = (job) => {
+      started = job
+      files.set(
+        job.resultPath,
+        JSON.stringify({ runId: job.runId, stage: 'done', error: '', missingDials: [], otherShapes: [] }),
+      )
+    }
+    files.delete(SCENE)
+    const done = run({ scenePath: '' })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect((await done).stage).toBe('done')
+    expect(started).toMatchObject({ scenePath: '' })
   })
 
   it('starts nothing without the scene, the morph or a closed Daz Studio', async () => {

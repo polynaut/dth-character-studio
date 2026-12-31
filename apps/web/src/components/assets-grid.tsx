@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ExternalLink, Plus, Trash2 } from 'lucide-react'
+import { ExternalLink, PersonStanding, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button, StatusIndicator } from '@dth/ui'
 import { Portrait } from '#/components/portrait.tsx'
 import { BulkDeleteDialog } from '#/components/bulk-delete-dialog.tsx'
+import { ShapeTransferDialog } from '#/components/shape-transfer-dialog.tsx'
 import houdiniLogo from '#/assets/houdini-logo.svg'
-import { deleteAsset, listAssets, openScene } from '#/lib/rom/api.ts'
+import { deleteAsset, fetchShapeTransferSetup, listAssets, openScene } from '#/lib/rom/api.ts'
 import { transferName } from '#/lib/rom/shape-transfer.ts'
 import { shapeLabel } from '#/lib/shape-scene.ts'
+import type { ShapeTransferSetup } from '#/lib/rom/api.ts'
 import type { DazAsset } from '#/lib/rom/storage.ts'
 
 /** The two tabs over the project's one asset registry. */
@@ -29,7 +31,8 @@ const SHELVES = {
 
 /**
  * One tab of a project's (`projectId`) assets, picked by `shelf`: a toolbar (Add
- * + count) over a grid of cards, each with open and delete. Reloads when
+ * + count) over a grid of cards, each with open and delete; a shape card also
+ * transfers to a fresh Genesis 9. Reloads when
  * `refreshKey` changes (bumped by the create panel after it adds one). `onAdd`
  * opens the panel that adds to this shelf.
  */
@@ -51,17 +54,24 @@ export function AssetsGrid({
   const [pendingDelete, setPendingDelete] = useState<DazAsset | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+  const [transferSetup, setTransferSetup] = useState<ShapeTransferSetup | null>(null)
+  const [transferring, setTransferring] = useState<DazAsset | null>(null)
 
   const reload = useCallback(async () => {
     setLoading(true)
     try {
-      setAll(await listAssets({ data: { projectId } }))
+      const [loaded, setup] = await Promise.all([
+        listAssets({ data: { projectId } }),
+        shelfKey === 'assets' ? fetchShapeTransferSetup() : null,
+      ])
+      setAll(loaded)
+      setTransferSetup(setup)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
       setLoading(false)
     }
-  }, [projectId])
+  }, [projectId, shelfKey])
 
   useEffect(() => {
     // Load-on-mount (re-run on refreshKey): the flagged setState is the async
@@ -134,6 +144,21 @@ export function AssetsGrid({
                     Transferred to Genesis 9: {asset.transfers.map(transferName).join(', ')}
                   </StatusIndicator>
                 )}
+                {asset.shape && transferSetup && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-2 self-start"
+                    disabled={transferSetup.problem !== ''}
+                    title={
+                      transferSetup.problem ||
+                      'Turn this shape into a Genesis 9 morph and put it on a fresh Genesis 9'
+                    }
+                    onClick={() => setTransferring(asset)}
+                  >
+                    <PersonStanding /> Transfer to G9
+                  </Button>
+                )}
                 {asset.description && (
                   <div className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
                     {asset.description}
@@ -176,6 +201,19 @@ export function AssetsGrid({
             </div>
           ))}
         </div>
+      )}
+
+      {transferring && transferSetup && (
+        <ShapeTransferDialog
+          projectId={projectId}
+          shapes={[transferring]}
+          settingsMorphs={transferSetup.resetMorphs}
+          scenes={[]}
+          onClose={() => {
+            setTransferring(null)
+            void reload()
+          }}
+        />
       )}
 
       {pendingDelete && (

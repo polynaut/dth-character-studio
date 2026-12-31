@@ -73,6 +73,73 @@ function morphFile(sName){
 	return oJob.libraryDir + "/data/Daz 3D/Genesis 9/Base/Morphs/" + oJob.vendor + "/" + oJob.product + "/" + sName + ".dsf";
 }
 
+// The utility leaves the morph without a region, and the Shaping pane of
+// Genesis 9 did not list it. With a region it shows under Actor (or Head) >
+// Shape Transfer: the group the utility gives it, and the one scenes saved
+// with an older transfer keep for it. Region and group are saved with the morph.
+function placeMorph(oFigure, oProp, sKind){
+	var oActor = oFigure.getObject().getCurrentShape().getGeometryRegion();
+	if(!oActor) return;
+	var oHead = sKind == "Head" ? oActor.findRegionByLabel("Head") : null;
+	oProp.setRegion(oHead || oActor);
+	oProp.setPath("/Shape Transfer");
+}
+
+// The bones of Genesis 9 stay where they are when the morph is dialed, so a
+// joint bends in the wrong place (an elbow above the arm's own elbow) until
+// Adjust Rigging to Shape runs in that scene. Daz's own shapes move the bones
+// with the dial instead: a formula per joint point. The fit is measured here
+// with the morph at 1, the bones are put back, and fileRigging writes the
+// formulas into the saved file: the morph save leaves out links set from script.
+var BONE_POINTS = [["Origin", "center_point"], ["End", "end_point"]];
+var AXES = ["X", "Y", "Z"];
+function rigPoints(oFigure){
+	var aPoints = [], aBones = oFigure.getAllBones();
+	for(var b = 0; b < aBones.length; b++)
+		for(var p = 0; p < BONE_POINTS.length; p++)
+			for(var a = 0; a < AXES.length; a++)
+				aPoints.push({ bone: String(aBones[b].getName()), point: BONE_POINTS[p][1], axis: AXES[a].toLowerCase(),
+					prop: aBones[b]["get" + BONE_POINTS[p][0] + AXES[a] + "Control"]() });
+	return aPoints;
+}
+function fitRigging(oFigure, oDial){
+	var aPoints = rigPoints(oFigure);
+	oDial.setValue(1);
+	Scene.update();
+	oFigure.update();
+	for(var i = 0; i < aPoints.length; i++) aPoints[i].before = aPoints[i].prop.getValue();
+	var oAdjuster = new DzShapeRiggingAdjuster();
+	oAdjuster.setFigure(oFigure);
+	var bAdjusted = oAdjuster.doAdjustments();
+	var aFit = [];
+	for(var j = 0; j < aPoints.length; j++){
+		var nDelta = aPoints[j].prop.getValue() - aPoints[j].before;
+		aPoints[j].prop.setValue(aPoints[j].before);
+		if(Math.abs(nDelta) > 0.001) aFit.push({ bone: aPoints[j].bone, point: aPoints[j].point, axis: aPoints[j].axis, delta: nDelta });
+	}
+	oDial.setValue(0);
+	return bAdjusted ? aFit : null;
+}
+function fileRigging(sFile, aFit){
+	var oFile = new DzFile(sFile);
+	if(!oFile.open(DzFile.ReadOnly)) return false;
+	var oAsset = JSON.parse(String(oFile.read()));
+	oFile.close();
+	var oMod = oAsset.modifier_library[0];
+	// By the library id ("<name>-0x..."): with the scene id Daz finds no dial.
+	var sDial = "Genesis9:#" + encodeURIComponent(oMod.id) + "?value";
+	var sBase = "/data/Daz%203D/Genesis%209/Base/Genesis9.dsf#";
+	oMod.formulas = [];
+	for(var i = 0; i < aFit.length; i++){
+		oMod.formulas.push({ output: aFit[i].bone + ":" + sBase + aFit[i].bone + "?" + aFit[i].point + "/" + aFit[i].axis,
+			operations: [{ op: "push", url: sDial }, { op: "push", val: Math.round(aFit[i].delta * 1e6) / 1e6 }, { op: "mult" }] });
+	}
+	if(!oFile.open(DzFile.WriteOnly | DzFile.Truncate)) return false;
+	oFile.write(JSON.stringify(oAsset, null, "\t"));
+	oFile.close();
+	return true;
+}
+
 function saveMorph(oFigure, sName){
 	var oIo = App.getAssetIOMgr();
 	var oFilter = oIo.getAssetFilter(oIo.findAssetFilterIndex("DzMorphSupportAssetFilter"));
@@ -181,7 +248,11 @@ function run(){
 		var sName = oJob.morphName + " " + aKinds[k];
 		oMorph.setName(sName);
 		oMorph.getValueControl().setLabel(sName);
+		placeMorph(oTarget, oMorph.getValueControl(), aKinds[k]);
+		var aFit = fitRigging(oTarget, oMorph.getValueControl());
+		if(!aFit) return "Daz Studio could not fit the rigging to the morph " + sName + ".";
 		if(!saveMorph(oTarget, sName)) return "Daz Studio could not save the morph " + sName + ".";
+		if(!fileRigging(morphFile(sName), aFit)) return "The rigging could not be written into the morph " + sName + ".";
 		oResult.morphs.push({ kind: aKinds[k].toLowerCase(), name: sName, file: morphFile(sName) });
 	}
 	// Dialed by the utility on the figure, not stored in the morph.

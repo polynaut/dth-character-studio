@@ -82,7 +82,9 @@ This uses Daz's own **Shape Transfer** utility. It comes with Daz Premier and ne
 Daz Studio 6 as the active installation (**Settings › General**).
 
 1. Open a Genesis 9 character of the same gender and press **Shape Transfer**, next to
-   **Add scene**. The button appears once the project has a matching shape.
+   **Add scene**. The button appears once the project has a matching shape. To make a
+   **new** Genesis 9 character from a shape instead, press **Transfer to G9** on the shape's
+   card in the Assets tab.
 2. Choose the shape and name the morph. **Create a head morph too** is off, so you get the
    body alone.
 3. Check **Reset before the transfer**. Genesis 9 has these dials itself, so they are set
@@ -93,8 +95,10 @@ Daz Studio 6 as the active installation (**Settings › General**).
 
 The studio removes clothing, hair and geografts and sets the pose to zero before the
 transfer, all in memory: your shape scene is never saved. The new morph is on Genesis 9
-under **Shape Transfer**, and the shape's card names it. Transferring again under the same
-name replaces the morph; if you cancel, the earlier one stays.
+under **Actor › Shape Transfer** in the Shaping pane (a head morph under **Head › Shape
+Transfer**), and the shape's card names it. The morph moves the joints with it, as Daz's
+own shapes do, so a figure bends at its own elbows and knees at any dial value. Transferring
+again under the same name replaces the morph; if you cancel, the earlier one stays.
 
 ### Applying the shape to a scene
 
@@ -107,6 +111,12 @@ entry per morph name.
 2. Close Daz Studio 6 if it is open, then press **Apply shape**.
 3. Daz opens the scene with the shape on it and the rigging adjusted. **The scene is not
    saved**: check the figure, then save it yourself. Do this for each outfit scene.
+
+From **Transfer to G9** on a shape card there is no scene to pick: Daz opens a new scene
+with a fresh Genesis 9 and puts the shape on it. Tick **Add Golden Palace** (a female
+shape) or **Add Dicktator** (a male one) to have the geograft fitted as well; it needs the
+Genesis 9 version of that product in your library. Save the scene where the new character
+should live, then create the character from it.
 
 - The same dial moves Genesis 9 by another amount than Genesis 8, so the values are scaled:
   **Legs Length** × 0.83, **Breasts Up-Down** × 2, and so on. The table names each factor,

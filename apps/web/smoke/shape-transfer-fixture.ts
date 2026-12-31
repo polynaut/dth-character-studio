@@ -69,14 +69,16 @@ const RUN = {
   },
 } as const
 
-/** The arguments for {@link playDaz}. */
-export const applyReport = () => ({
+/** The arguments for {@link playDaz}; `graft`: the file a fitted geograft came from. */
+export const applyReport = (graft = '') => ({
   path: `${P.appData}/apply-shape.json`,
   result: {
     stage: 'done',
     error: '',
     missingDials: ['SS_body_bs_Pelvic Length'],
     otherShapes: [{ label: 'Body Strong', value: 0.5 }],
+    graft,
+    graftProblem: '',
   },
 })
 export const dazReport = (stage: keyof typeof RUN) => ({

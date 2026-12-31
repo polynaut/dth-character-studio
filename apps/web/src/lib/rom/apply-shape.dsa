@@ -1,5 +1,6 @@
 // DAZ Studio version 6.0.0+ filetype DAZ Script
-// DTH Character Studio - put a transferred shape on the Genesis 9 of one scene.
+// DTH Character Studio - put a transferred shape on the Genesis 9 of one scene,
+// or on a fresh Genesis 9 in a new one.
 // Written per run by the studio (lib/rom/apply-shape.ts), which starts Daz
 // Studio with it. It leaves the scene open and UNSAVED: the user checks the
 // figure and saves it, or doesn't.
@@ -7,9 +8,30 @@
 
 var oJob = __DTH_APPLY_SHAPE_JOB__;
 
-var oResult = { runId: oJob.runId, stage: "preparing", error: "", missingDials: [], otherShapes: [] };
+var oResult = { runId: oJob.runId, stage: "preparing", error: "", missingDials: [], otherShapes: [], graft: "", graftProblem: "" };
 
 // __DTH_SHAPE_COMMON__
+
+// __DTH_GRAFT_PICKER__
+
+// Fit the Genesis 9 version of a genital geograft, found the way the Genesis
+// index build finds it. Returns why it isn't on the figure, or "".
+function addGraft(oFigure, sName){
+	var aPlan = dthGenesisBuildPlan(), oSpec = null;
+	for(var i = 0; i < aPlan.length; i++){
+		if(aPlan[i].genesis != "G9") continue;
+		for(var j = 0; j < aPlan[i].figures.length; j++){
+			var oGraft = aPlan[i].figures[j].graft;
+			if(oGraft && oGraft.name == sName) oSpec = oGraft;
+		}
+	}
+	if(!oSpec) return "The studio does not know a geograft called " + sName + ".";
+	var sPath = dthResolveAsset(dthContentRoots(""), oSpec);
+	if(!sPath) return sName + " for Genesis 9 was not found in your Daz libraries.";
+	if(!dthLoadGraft(sPath, oFigure)) return "Daz Studio could not load " + dthBaseName(sPath) + ".";
+	oResult.graft = dthBaseName(sPath);
+	return "";
+}
 
 function findDial(oFigure, sName){
 	var oMod = oFigure.getObject().findModifier(sName);
@@ -27,8 +49,25 @@ function listOtherShapes(oFigure, oSet){
 	});
 }
 
+// No scene: a fresh Genesis 9 in the empty scene Daz Studio started with.
+function openTarget(){
+	var oContent = App.getContentMgr();
+	if(oJob.scenePath) return oContent.openFile(oJob.scenePath, false) ? "" : "Daz Studio could not open the scene.";
+	var sGenesis9 = oContent.findFile("People/Genesis 9/Genesis 9.duf", DzContentMgr.AllDirsAndCloud);
+	if(!sGenesis9) return "The Genesis 9 base figure was not found in your Daz libraries.";
+	// Merged into an EMPTY scene, a file gives the scene its name, and a reflexive
+	// Ctrl+S would overwrite Daz's own Genesis 9.duf. The placeholder keeps the
+	// scene non-empty, so it stays untitled.
+	var oPlaceholder = new DzNode();
+	Scene.addNode(oPlaceholder);
+	var bLoaded = oContent.openFile(sGenesis9, true);
+	Scene.removeNode(oPlaceholder);
+	return bLoaded ? "" : "Daz Studio could not load Genesis 9.";
+}
+
 function run(){
-	if(!App.getContentMgr().openFile(oJob.scenePath, false)) return "Daz Studio could not open the scene.";
+	var sOpened = openTarget();
+	if(sOpened) return sOpened;
 	var oFigure = findFigure(/^Genesis9/);
 	if(!oFigure) return "The scene does not hold exactly one Genesis 9 character.";
 
@@ -57,6 +96,8 @@ function run(){
 		oSet[oJob.dials[j].name] = true;
 	}
 	listOtherShapes(oFigure, oSet);
+	// Last, onto the finished figure: the graft follows its shape and bones.
+	if(oJob.graft) oResult.graftProblem = addGraft(oFigure, oJob.graft);
 
 	Scene.selectAllNodes(false);
 	oFigure.select(true);

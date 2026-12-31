@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { newId } from '@dth/rom'
 import * as storage from '../storage'
 import {
+  GENITALIA_GRAFT,
   appliedDials,
   applyResultSchema,
   applyShapeScript,
@@ -220,14 +221,16 @@ const applyInput = z.object({
   assetId: z.string().min(1),
   /** Which of the shape's transfers, by its name. */
   transfer: z.string(),
-  /** The Genesis 9 scene to put it on. */
-  scenePath: z.string().min(1),
+  /** The Genesis 9 scene to put it on; '' for a fresh Genesis 9 in a new scene. */
+  scenePath: z.string(),
+  /** A fresh Genesis 9 only: fit the shape's gender's genital geograft too. */
+  addGraft: z.boolean().default(false),
 })
 
 /**
- * Open a scene in Daz Studio and put a transferred shape on its Genesis 9. The
- * scene stays open there and is NOT saved. Errors and `signal` as in
- * {@link runShapeTransfer}.
+ * Open a scene in Daz Studio, or a new one with a fresh Genesis 9, and put a
+ * transferred shape on its Genesis 9. The scene stays open there and is NOT
+ * saved. Errors and `signal` as in {@link runShapeTransfer}.
  */
 export async function applyShape({
   data,
@@ -245,11 +248,13 @@ export async function applyShape({
   )
   const transfer = asset?.transfers?.find((t) => transferName(t) === input.transfer)
   if (!asset?.shape || !transfer) throw new Error('This shape is not in the project any more.')
-  for (const file of [input.scenePath, ...transfer.morphs.map((m) => m.file)])
+  const scene = input.scenePath ? [input.scenePath] : []
+  for (const file of [...scene, ...transfer.morphs.map((m) => m.file)])
     if (!(await exists(file))) throw new Error(`${file} is missing.`)
   if (await transferDazRunning()) throw new Error('Close Daz Studio first.')
 
-  const dials = appliedDials(transfer, asset.shape.gender)
+  const { gender } = asset.shape
+  const dials = appliedDials(transfer, gender)
   return runInDaz({
     name: 'apply-shape',
     schema: applyResultSchema,
@@ -261,6 +266,7 @@ export async function applyShape({
         scenePath: input.scenePath.replaceAll('\\', '/'),
         shape: shapeDials(transfer),
         dials: dialValues(dials),
+        graft: input.addGraft && !input.scenePath ? GENITALIA_GRAFT[gender] : '',
       }),
     signal,
   })
