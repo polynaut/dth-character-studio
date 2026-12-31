@@ -70,6 +70,9 @@ export const UNREAL_INTERACT_UPLUGIN = `${UNREAL_INTERACT_NAME}.uplugin`
  *   still guides a crossing canal, but not a reversed one. A hand-added
  *   component takes only its own mesh, so a second figure on the same actor
  *   still gets the auto component. Missing openings are named in the log.
+ * - 16 — anal guidance stays on through the doggystyle stroke, where the
+ *   base passes behind the opening plane. A reversed canal and the vaginal
+ *   facing check stay rejected.
  */
 export const UNREAL_INTERACT_VERSION = bridgeVersionFrom(manifest)
 

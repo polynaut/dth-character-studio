@@ -94,6 +94,13 @@ bool FDTHInteractGuideTest::RunTest(const FString&)
 	TestEqual(TEXT("vaginal ignores an opening below the shaft"), GuideWeight(P, FVec(16, 0, -8), FVec(0, 0, 1), S), 0.0);
 	TestEqual(TEXT("anal ignores an opening below the shaft"), GuideWeight(P, FVec(16, 0, -8), FVec(0, 0, 1), S, true), 0.0);
 	TestEqual(TEXT("anal ignores a canal pointing back at the shaft"), GuideWeight(P, CrossO, FVec(-1, 0, 0), S, true), 0.0);
+	// Playground animation 06, Play, guide off, 24 samples: Dot(Dir, Axis)
+	// reached -0.185 and the base reached 3.71 cm behind the opening plane.
+	// The earlier anal fades closed there and the shaft fell back to the
+	// vaginal path. This pose is that deep end of the stroke.
+	const FVec DeepO(20.21, 0, 0), DeepA = Normalize(FVec(-0.185, 0, 0.983));
+	TestEqual(TEXT("anal holds the deep end of the measured stroke"), GuideWeight(P, DeepO, DeepA, S, true), 1.0);
+	TestEqual(TEXT("vaginal still ignores that deep stroke"), GuideWeight(P, DeepO, DeepA, S), 0.0);
 
 	const auto CheckSolve = [this](const std::vector<FVec>& Chain, const FVec& Opening, const FVec& Axis, double MaxBend, const TCHAR* Label)
 	{

@@ -203,10 +203,11 @@ namespace DTHInteract
 
 	// How strongly the animated chain should be guided, 0..1. Vaginal keeps
 	// the earlier rule: the opening has to face the shaft and the base has to
-	// sit outside it. Anal still lets the canal cross the approach, because
-	// the doggystyle clip measured Dot(Dir, Axis) about 0.13 and the base
-	// only 1.6 cm outside, but a reversed canal or a shaft on the wrong side
-	// stays at 0.
+	// sit outside it. Anal still lets the canal cross the approach. On the
+	// doggystyle clip, guide off, the animated chain reached Dot(Dir, Axis)
+	// -0.185 and the base 3.71 cm behind the opening plane, so those fades
+	// stay open through that stroke. A reversed canal or a shaft on the
+	// wrong side stays at 0.
 	inline double GuideWeight(const std::vector<FVec>& P, const FVec& Opening, const FVec& Inward, const FGuideSettings& S, bool bAnal = false)
 	{
 		if (P.size() < 2) return 0;
@@ -229,8 +230,11 @@ namespace DTHInteract
 			return Reach * Miss * Facing * Outside;
 		}
 		const double Ahead = SmoothStep(0.2, 0.5, Dot(Dir, Shaft));
-		const double Facing = SmoothStep(-0.2, 0.1, Dot(Dir, Axis));
-		const double Outside = SmoothStep(-1.0, 1.6, -Dot(P[0] - Opening, Axis));
+		// Full weight through the measured stroke (Dot -0.185, base 3.71 cm
+		// behind the plane). A canal pointing back, or an opening on the
+		// far side of the shaft, stays outside these fades.
+		const double Facing = SmoothStep(-0.50, -0.28, Dot(Dir, Axis));
+		const double Outside = SmoothStep(-6.5, -4.5, -Dot(P[0] - Opening, Axis));
 		return Reach * Miss * Ahead * Facing * Outside;
 	}
 

@@ -1061,7 +1061,24 @@ Measured on the FBX exports of one Golden Palace and one Dicktator figure:
   over -1..1.6 cm, so the measured clip pose (Dot about 0.13, base 1.6 cm
   outside) still weighs 1 on that chain while a reversed canal weighs 0.
   The crossed pose still bends one joint of that chain by about 42 degrees.
-  The live clip has not been re-sampled on 2.15.
+- Plugin 2.15, same clip, Play, UE 5.8, 2026-12-31, Target Opening Anal:
+  Active Opening stayed Anal and `genVaginaOpen` stayed 0, but guide weight
+  fell between 0 and 0.67 and the tip sat 5.2–10.4 cm off the anal axis.
+  With the guide off, 24 samples of the animated chain: `Dot(Dir, Axis)`
+  -0.185..0.155, base -3.71..1.73 cm outside the opening plane, miss
+  4.04–6.20 cm, `Dot(Dir, Shaft)` 0.80–0.98. The 2.15 anal outside fade
+  ends at -1 cm and the facing fade at Dot -0.2, so the deep half of the
+  stroke weighed 0 and the shaft returned to the animated path. Plugin
+  2.16 keeps the vaginal rule and fades anal facing over Dot -0.50..-0.28
+  and outside over -6.5..-4.5 cm, past that measured stroke. The straight
+  chain still weighs 0 for a canal pointing back (Dot about -0.97) and for
+  an opening 8 cm below the shaft.
+- Plugin 2.16, same clip, Play, UE 5.8, 2026-12-31, Target Opening Anal on
+  `MattNaked_Interact_006`, 20 samples: Active Opening Anal, guide 1,
+  `genVaginaOpen` 0, `genAnusOpen` 1, tip on the anal axis (lateral 0),
+  anal depth 5.75–17.17 cm. The guided base still reached 3.71 cm behind
+  the opening plane. Pair 012 stayed Vaginal with guide 1, `genVaginaOpen`
+  1 and tip lateral 0. The level was not saved.
 
 ## `RunUAT BuildPlugin` rewrites the `.uplugin` (measured 2026-12-30, UE 5.7)
 

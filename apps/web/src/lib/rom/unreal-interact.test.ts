@@ -30,7 +30,7 @@ import {
  * 3. replace this entry with the new version and the hash the failure prints.
  */
 const PINNED_SOURCES: Record<number, string> = {
-  15: '1a99e923cccad65f',
+  16: '1d3173743544e1ea',
 }
 
 function sourcesHash(files: Record<string, string>): string {
