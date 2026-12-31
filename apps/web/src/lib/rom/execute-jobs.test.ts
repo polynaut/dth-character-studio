@@ -855,6 +855,7 @@ describe('executeSceneSignature', () => {
       updatedAt: '2026-07-29T12:00:00.000Z',
       studioVersion: '9.9.9',
       generatedDthVersion: '2.4.3',
+      generatedCsvFingerprint: 'abc12345',
     })
     expect(executeSceneSignature(b, PRIMARY)).toBe(executeSceneSignature(a, PRIMARY))
     expect(executeSceneSignature(b, EXTRA)).toBe(executeSceneSignature(a, EXTRA))

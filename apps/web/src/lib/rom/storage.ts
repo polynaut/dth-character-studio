@@ -71,7 +71,7 @@ export {
   resetDefinitionToCurrentVersion,
   saveCharacter,
   scanCharacterLibrary,
-  setGeneratedDthVersion,
+  setCsvProvenance,
 } from './storage/characters'
 export type {
   CharacterLocation,

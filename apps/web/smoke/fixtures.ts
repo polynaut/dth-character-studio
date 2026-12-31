@@ -12,6 +12,7 @@ import {
   RUNTIME_VERSION,
   characterSchema,
 } from '../../../packages/rom/src/types.ts'
+import { csvFingerprint } from '../../../packages/rom/src/csv-fingerprint.ts'
 
 // Same reason as the schema above: the specs that seed a Houdini scan store
 // must build the CURRENT freshness key, and three of them used to hard-code its
@@ -28,7 +29,7 @@ export { P }
 import type { TauriMockSeed } from './tauri-mock.ts'
 import type { Page } from '@playwright/test'
 
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join as joinNodePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -288,6 +289,16 @@ export interface SeedOptions {
   emptyProject?: boolean
 }
 
+/** The app's `poseAssetCsvFingerprint()`, from the template files themselves (its
+ *  own copy is a Vite-only `?raw` import). */
+export function currentCsvFingerprint(): string {
+  const dir = new URL('../../../packages/rom/src/templates/', import.meta.url)
+  const names = readdirSync(dir).filter((name) => name.endsWith('.csv'))
+  return csvFingerprint(
+    Object.fromEntries(names.map((name) => [name, readFileSync(new URL(name, dir), 'utf8')])),
+  )
+}
+
 export function buildSeed(opts: SeedOptions = {}): TauriMockSeed {
   const character = characterSchema.parse({
     schemaVersion: CHARACTER_SCHEMA_VERSION,
@@ -300,6 +311,7 @@ export function buildSeed(opts: SeedOptions = {}): TauriMockSeed {
     // CSV provenance matches the active release's era — keeps the startup
     // staleness probe from redirecting the whole window to /tools.
     generatedDthVersion: DTH_VERSION,
+    generatedCsvFingerprint: currentCsvFingerprint(),
     // ALWAYS linked (the scene file + tip are seeded unconditionally below): a
     // scene-less character locks the whole editor now, which would freeze every
     // smoke that edits ROM/identity. The sceneless state has its own spec

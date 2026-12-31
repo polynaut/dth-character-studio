@@ -852,7 +852,7 @@ export function jcmMorphModForRuntime(mod: JcmMorphMod): {
  * step — is `.ai/schema-history.md`. Bumping this means adding the entry there,
  * in the same commit.
  */
-export const CHARACTER_SCHEMA_VERSION = 38
+export const CHARACTER_SCHEMA_VERSION = 39
 
 /**
  * Version of the generated **script runtime** — the bundled DTH `.dsa` runtime
@@ -1138,6 +1138,12 @@ export const characterSchema = z.object({
    * {@link poseAssetCsvEra} to the active release's; Refresh re-stamps it.
    */
   generatedDthVersion: z.string().max(MAX_NAME_LENGTH).default(''),
+  /**
+   * `poseAssetCsvFingerprint` of the build that generated this character's CSV;
+   * '' when unknown. A mismatch makes the CSV stale, so a template fix reaches
+   * existing characters through Refresh.
+   */
+  generatedCsvFingerprint: z.string().max(MAX_NAME_LENGTH).default(''),
   // NOTE: the Daz-product scan results used to live here (`products` /
   // `productsUnmatched` / `productsScannedAt`, v8–v29). They were machine-derived
   // provenance that never affected generation, and a few hundred rows of it in a

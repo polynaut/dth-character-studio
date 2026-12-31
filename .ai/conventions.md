@@ -574,7 +574,8 @@ working (`dth-export.tsx`, `houdini-utils-panel.tsx`) pass `dismissible={!busy}`
 - Generated `.dsa`/CSV output changes must be intentional: the rom tests pin
   output **byte-identically**. Any change to what the generators EMIT bumps the
   matching version — `RUNTIME_VERSION` for script content (even when the
-  runtime files' API is untouched), the CSV era for CSV format, the character
+  runtime files' API is untouched), the CSV era for CSV format,
+  `POSE_ASSET_CSV_REVISION` for other CSV row changes (templates need none), the character
   schema for definition shape. The bump is not bookkeeping: it is what makes
   the Refresh-assets detection table fire on existing installs — without it
   nothing reads as stale, no pulse shows, and a migration that "ships" never
