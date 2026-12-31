@@ -1,6 +1,6 @@
-// Runtime side of DTH Character Studio Interact: pairs a Golden Palace figure
-// with a Dicktator figure, drives genVaginaOpen and hands the opening to the
-// DTH Shaft Guide anim node.
+// Runtime side of DTH Character Studio Interact: pairs a Dicktator figure
+// with a receiving figure, drives the morph of the vaginal or anal opening
+// and hands that opening to the DTH Shaft Guide anim node.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -19,11 +19,22 @@ DECLARE_LOG_CATEGORY_EXTERN(LogDTHInteract, Log, All);
 
 namespace DTHInteract
 {
-	DTHINTERACT_API extern const FName OpeningBone;
 	DTHINTERACT_API extern const FName TipBone;
-	DTHINTERACT_API extern const FName OpenMorph;
 	DTHINTERACT_API extern const TCHAR* GuideFolder;
 
+	// The bones and the morph of one opening. The inward axis runs from Bone
+	// to EndBone, or along Bone's local +Z when EndBone is none.
+	struct FOpeningDef
+	{
+		FName Bone;
+		FName EndBone;
+		FName Morph;
+		bool bAnal = false;
+	};
+	// The openings a mesh has, vaginal first.
+	DTHINTERACT_API TArray<FOpeningDef> FindOpenings(const USkeletalMesh* Mesh);
+	// A receiving figure: a vaginal opening, or an anal opening on a mesh
+	// without a shaft. A Dicktator figure receives only with Dicktator Receives.
 	DTHINTERACT_API bool HasOpening(const USkeletalMesh* Mesh);
 	DTHINTERACT_API bool HasShaft(const USkeletalMesh* Mesh);
 
@@ -44,6 +55,24 @@ namespace DTHInteract
 	DTHINTERACT_API FDTHShaftCalibration FindCalibration(const UAnimInstance* Instance);
 }
 
+// Which opening of the receiving figure a pair uses.
+UENUM(BlueprintType)
+enum class EDTHTargetOpening : uint8
+{
+	// The other figure's choice, else the project setting.
+	ProjectDefault UMETA(DisplayName = "Project Default"),
+	Vaginal,
+	Anal,
+};
+
+UENUM(BlueprintType)
+enum class EDTHOpening : uint8
+{
+	None,
+	Vaginal,
+	Anal,
+};
+
 UCLASS(config = Game, defaultconfig, meta = (DisplayName = "DTH Character Studio Interact"))
 class DTHINTERACT_API UDTHInteractSettings : public UDeveloperSettings
 {
@@ -62,11 +91,17 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Setup")
 	bool bAutoPrepare = true;
 
+	// Which opening a pair uses unless a DTH Interact component of either
+	// figure says otherwise. Vaginal unless you set it. An anal animation
+	// needs Anal here or on one of the two figures.
+	UPROPERTY(config, EditAnywhere, Category = "Contact", meta = (InvalidEnumValues = "ProjectDefault"))
+	EDTHTargetOpening DefaultTargetOpening = EDTHTargetOpening::Vaginal;
+
 	// Tip farther than this from the opening is not a pair.
 	UPROPERTY(config, EditAnywhere, Category = "Contact", meta = (ClampMin = "1", Units = "cm"))
 	float PairDistance = 40.f;
 
-	// Outside the opening, genVaginaOpen rises across this distance.
+	// Outside the opening, its morph rises across this distance.
 	UPROPERTY(config, EditAnywhere, Category = "Contact", meta = (ClampMin = "0", Units = "cm"))
 	float ApproachDistance = 8.f;
 
@@ -75,7 +110,12 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Contact", meta = (ClampMin = "0.1", Units = "cm"))
 	float FullOpenCircumference = 19.24f;
 
-	// How fast genVaginaOpen moves, in weight per second.
+	// Shaft circumference at which full contact opens genAnusOpen or
+	// dk9AnusOpen to 1. A thinner shaft opens it proportionally less.
+	UPROPERTY(config, EditAnywhere, Category = "Contact", meta = (ClampMin = "0.1", Units = "cm"))
+	float AnalFullOpenCircumference = 19.24f;
+
+	// How fast the opening morph moves, in weight per second.
 	UPROPERTY(config, EditAnywhere, Category = "Contact", meta = (ClampMin = "0.1"))
 	float OpenSpeed = 10.f;
 
@@ -134,10 +174,22 @@ public:
 struct FDTHGuideInput
 {
 	bool bHasTarget = false;
+	// Changes when the target moves to another opening of the same figure.
+	int32 TargetId = 0;
 	FVector Opening = FVector::ZeroVector;
 	FVector Inward = FVector::UpVector;
 	float Speed = 4.f;
 	float Tolerance = 10.f;
+	// Anal guidance lets the canal cross the approach. Vaginal keeps the
+	// facing and outside checks.
+	bool bAnal = false;
+};
+
+struct FDTHOpeningState
+{
+	DTHInteract::FOpeningDef Def;
+	bool bOwnsMorph = false;
+	float WrittenMorph = 0.f;
 };
 
 UCLASS(ClassGroup = (DTH), meta = (BlueprintSpawnableComponent, DisplayName = "DTH Interact"))
@@ -154,6 +206,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DTH Interact")
 	bool bGuideShaft = true;
 
+	// Which opening this figure's pair uses. Project Default follows the
+	// project setting, which is Vaginal. Set Anal on either figure of an
+	// anal animation; when both name one, the receiving figure wins.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DTH Interact")
+	EDTHTargetOpening TargetOpening = EDTHTargetOpening::ProjectDefault;
+
+	// This Dicktator figure takes the receiving part, with its anal opening.
+	// Has no effect on a Golden Palace figure.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DTH Interact", meta = (DisplayName = "Dicktator Receives"))
+	bool bDicktatorReceives = false;
+
 	// Only pair with this actor. Empty: the nearest figure.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DTH Interact")
 	TObjectPtr<AActor> FixedPartner;
@@ -165,6 +228,10 @@ public:
 
 	UPROPERTY(Transient, VisibleInstanceOnly, BlueprintReadOnly, Category = "DTH Interact|State")
 	TObjectPtr<UDTHInteractComponent> Partner;
+
+	// The opening the pair uses.
+	UPROPERTY(Transient, VisibleInstanceOnly, BlueprintReadOnly, Category = "DTH Interact|State")
+	EDTHOpening ActiveOpening = EDTHOpening::None;
 
 	UPROPERTY(Transient, VisibleInstanceOnly, BlueprintReadOnly, Category = "DTH Interact|State")
 	float OpenWeight = 0.f;
@@ -188,13 +255,27 @@ public:
 
 	bool IsOpening() const { return bOpening; }
 	bool IsShaft() const { return bShaft; }
+	void WarnBindFailure();
+	void WarnMissingOpening(const UDTHInteractComponent* Shaft);
+	// Set on the component Auto Attach creates. A component added by hand
+	// takes the mesh from it, so the Details panel edits the one that runs.
+	bool bAutoAttached = false;
+	bool bRetired = false;
 	bool Bind();
+	void RetireAuto();
 	void AttachGuide();
 	void DetachGuide();
 	void SetPartner(UDTHInteractComponent* InPartner);
 	// Shaft only: tick after the partner's mesh, unless that closes a cycle.
 	void OrderAfterPartner();
 	FVector AnchorLocation() const;
+	// Receiving side: distance from Tip to the nearest opening this pair may
+	// use. Negative when there is none.
+	double PairGap(const UDTHInteractComponent* Shaft, const FVector& Tip) const;
+	// Tip is within Limit of an opening this mesh has, including one the
+	// current Target Opening does not use.
+	bool HasOpeningNear(const FVector& Tip, double Limit) const;
+	void ChooseOpening();
 	void GetOpening(FVector& OutLocation, FVector& OutInward) const;
 	void UpdateContact(float DeltaSeconds);
 	// From the subsystem tick only: it may swap the post-process anim instance.
@@ -211,7 +292,11 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	void ReleaseMorph();
+	void ReleaseMorph(FDTHOpeningState& Opening);
+	void ReleaseMorphs();
+	EDTHTargetOpening WantedOpening(const UDTHInteractComponent* Shaft) const;
+	bool Allows(int32 Index, EDTHTargetOpening Wanted) const;
+	void GetOpeningAt(int32 Index, FVector& OutLocation, FVector& OutInward) const;
 
 	TWeakObjectPtr<USkeletalMeshComponent> Mesh;
 	TWeakObjectPtr<USkeletalMesh> BoundAsset;
@@ -219,14 +304,17 @@ private:
 	TSubclassOf<UAnimInstance> GuideClass;
 	bool bOpening = false;
 	bool bShaft = false;
-	bool bOwnsMorph = false;
+	bool bBoundReceives = false;
+	TArray<FDTHOpeningState> Openings;
+	int32 Active = INDEX_NONE;
 	bool bGuideAttached = false;
 	bool bGuideTried = false;
 	bool bHasAnimatedTip = false;
 	// This shaft made its mesh tick after the partner's, and takes that back.
 	bool bOrdered = false;
+	bool bWarnedBind = false;
+	bool bWarnedOpening = false;
 	uint64 ReportFrame = 0;
-	float WrittenMorph = 0.f;
 	float GuideCircumference = 0.f;
 	FVector AnimatedTip = FVector::ZeroVector;
 	FDTHGuideInput GuideInput;

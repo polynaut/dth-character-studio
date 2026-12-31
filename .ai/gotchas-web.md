@@ -995,13 +995,90 @@ to any opening.
 
 `AutoAttach` creates `UDTHInteractComponent` with `NewObject` +
 `RegisterComponent`. It runs, but the Details panel of a `SkeletalMeshActor`
-in UE 5.8 Simulate does not list it. One added through **+ Add** is listed and
-reused by the plugin.
+in UE 5.8 Simulate does not list it. One added through **+ Add** is listed.
+
+Measured 2026-12-31, plugin 2.12, Play in the playground project: a
+component added during Play stayed unbound (`GetFigureMesh` none, partner
+none). The hidden auto component kept the mesh, stayed on Vaginal and kept
+guide weight 1. Changing Target Opening or Enabled on the visible component
+did nothing. Plugin 2.13, same project, Play: a component added during
+Play took the mesh, the auto component was gone, and the pair stayed
+vaginal with guide weight 1. Setting Target Opening to Anal on that
+component switched the pair to Anal and `genVaginaOpen` to 0. Enabled off
+dropped guide weight from 1 to 0 and `genVaginaOpen` from 1 to 0. Enabled
+on brought both back. A component already on the figure before Play was
+the only one, with Anal active.
 
 `Partner` is a `TObjectPtr<UDTHInteractComponent>`, and the Details panel
 expands it inline: once paired, the partner's state rows come first, then the
 selected component's own, followed by a second set of editable rows. The
 **State** subcategory starts collapsed.
+
+## The anal path runs along the rectum chain (measured 2026-12-30)
+
+Measured on the FBX exports of one Golden Palace and one Dicktator figure:
+
+- `rectum_01` sits within 0.03 cm of `anus_01`, at the entrance. `anus_02`
+  lies about 1.2 cm outside it. `rectum_01..07` is a straight 9.3 / 9.9 cm
+  chain, and the open canal stays within 0.2 cm of it.
+- The local bone axes differ: the chain runs along +Z on Golden Palace and
+  along +X on Dicktator. Hence the axis is taken from `rectum_01` to
+  `rectum_07`.
+- The morphs are `genAnusOpen` and `dk9AnusOpen`. `GP_Anus_Open` 0.9 gave
+  22.1 cm around at weight 1 and 19.5 cm at 0.8. `DK_Anus_Open1` 0.9 only
+  widened the entrance to about 1.5 cm.
+- The openings lie 4.9 cm and 45 degrees apart (up to 62 in a clip), and
+  their axes cross. On two vaginal clips a tip inside was at times
+  nearer the anal axis than the vaginal one, while the miss of the whole
+  shaft and its angle to the axis favoured the vaginal opening in every
+  sampled frame. On the doggystyle clip meant for anal (playground
+  animation 06, Simulate, UE 5.8, 2026-12-31, guide off, 8 samples) the
+  same score chose Vaginal every time: vaginal cost 1.61–7.22, anal
+  15.12–21.77; miss 1.55–1.94 cm against 4.04–6.20 cm. A score from the
+  animated shaft is not a choice of opening. The plugin leaves that
+  choice to the user and defaults to Vaginal.
+- Same clip, plugin 2.12, Simulate, Target Opening Anal on the receiving
+  figure, 8 samples over about 12 s: Active Opening Anal, `genVaginaOpen` 0,
+  `genAnusOpen` 0–0.58, guide weight at most 0.09, lateral 8.9–12.6 cm.
+  The vaginal pair in the same level stayed Vaginal with open 1 and guide 1.
+  The miss was inside the 10 cm tolerance. Guidance stayed near 0 because
+  the anal canal crosses the approach: `Dot(Dir, Axis)` was about 0.13 and
+  the shaft base sat only about 1.6 cm outside the opening plane.
+- Plugin 2.14, same clip, Play, UE 5.8, 2026-12-31. Guidance keeps the
+  shaft pointing at the opening and no longer drops the weight when that
+  canal crosses the approach. Target Opening Anal on `MattNaked_Interact_006`,
+  8 samples: Active Opening Anal, guide 1, `genVaginaOpen` 0, `genAnusOpen` 1,
+  tip on the anal axis (lateral 0), anal depth 6.5–17.0 cm, vaginal lateral
+  1.8–7.6 cm. A hand-added component took the mesh and stayed on that anal
+  guide. Switching the same component back to Project Default returned the
+  tip to the vaginal axis (lateral 0, `genVaginaOpen` 1, anal lateral
+  7.5–11.1 cm). Pair 012 stayed Vaginal with guide 1.
+- Plugin 2.14 reached that anal guide by taking `max(Aligned, Miss)`, which
+  also dropped the facing and outside checks for Vaginal. On the test's
+  straight 28.6 cm chain a canal pointing back at the shaft then weighed 1
+  and bent one joint by 140 degrees. Plugin 2.15 restores the earlier
+  vaginal rule and, for Anal, fades facing over Dot -0.2..0.1 and outside
+  over -1..1.6 cm, so the measured clip pose (Dot about 0.13, base 1.6 cm
+  outside) still weighs 1 on that chain while a reversed canal weighs 0.
+  The crossed pose still bends one joint of that chain by about 42 degrees.
+- Plugin 2.15, same clip, Play, UE 5.8, 2026-12-31, Target Opening Anal:
+  Active Opening stayed Anal and `genVaginaOpen` stayed 0, but guide weight
+  fell between 0 and 0.67 and the tip sat 5.2–10.4 cm off the anal axis.
+  With the guide off, 24 samples of the animated chain: `Dot(Dir, Axis)`
+  -0.185..0.155, base -3.71..1.73 cm outside the opening plane, miss
+  4.04–6.20 cm, `Dot(Dir, Shaft)` 0.80–0.98. The 2.15 anal outside fade
+  ends at -1 cm and the facing fade at Dot -0.2, so the deep half of the
+  stroke weighed 0 and the shaft returned to the animated path. Plugin
+  2.16 keeps the vaginal rule and fades anal facing over Dot -0.50..-0.28
+  and outside over -6.5..-4.5 cm, past that measured stroke. The straight
+  chain still weighs 0 for a canal pointing back (Dot about -0.97) and for
+  an opening 8 cm below the shaft.
+- Plugin 2.16, same clip, Play, UE 5.8, 2026-12-31, Target Opening Anal on
+  `MattNaked_Interact_006`, 20 samples: Active Opening Anal, guide 1,
+  `genVaginaOpen` 0, `genAnusOpen` 1, tip on the anal axis (lateral 0),
+  anal depth 5.75–17.17 cm. The guided base still reached 3.71 cm behind
+  the opening plane. Pair 012 stayed Vaginal with guide 1, `genVaginaOpen`
+  1 and tip lateral 0. The level was not saved.
 
 ## `RunUAT BuildPlugin` rewrites the `.uplugin` (measured 2026-12-30, UE 5.7)
 

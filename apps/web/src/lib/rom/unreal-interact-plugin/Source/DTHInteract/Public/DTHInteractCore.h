@@ -52,6 +52,8 @@ namespace DTHInteract
 		double LateralLimit = 10.0;
 		// Median shaft circumference measured on one Dicktator mesh in UE 5.8.
 		double FullOpenCircumference = 19.24;
+		// The same reference shaft for the anal opening.
+		double AnalFullOpenCircumference = 19.24;
 	};
 
 	struct FContact
@@ -78,10 +80,11 @@ namespace DTHInteract
 	}
 
 	// A thinner shaft opens less. An unknown circumference leaves the weight alone.
-	inline double ScaleByCircumference(double Open, double Circumference, const FContactSettings& S)
+	inline double ScaleByCircumference(double Open, double Circumference, const FContactSettings& S, bool bAnal = false)
 	{
-		if (Circumference <= 0 || S.FullOpenCircumference <= 0) return Open;
-		return Open * Clamp(Circumference / S.FullOpenCircumference, 0.0, 1.0);
+		const double Full = bAnal ? S.AnalFullOpenCircumference : S.FullOpenCircumference;
+		if (Circumference <= 0 || Full <= 0) return Open;
+		return Open * Clamp(Circumference / Full, 0.0, 1.0);
 	}
 
 	inline FVec Cross(const FVec& A, const FVec& B) { return {A.Y * B.Z - A.Z * B.Y, A.Z * B.X - A.X * B.Z, A.X * B.Y - A.Y * B.X}; }
@@ -163,8 +166,49 @@ namespace DTHInteract
 		return Sum;
 	}
 
-	// How strongly the animated chain should be guided, 0..1.
-	inline double GuideWeight(const std::vector<FVec>& P, const FVec& Opening, const FVec& Inward, const FGuideSettings& S)
+	// Receiver's choice, else the shaft's, else the project default. Project
+	// Default on every side is Vaginal.
+	enum class ETargetOpening : unsigned char
+	{
+		ProjectDefault,
+		Vaginal,
+		Anal,
+	};
+
+	inline ETargetOpening ResolveTargetOpening(ETargetOpening Receiver, ETargetOpening Shaft, ETargetOpening Project)
+	{
+		if (Receiver != ETargetOpening::ProjectDefault) return Receiver == ETargetOpening::Anal ? ETargetOpening::Anal : ETargetOpening::Vaginal;
+		if (Shaft != ETargetOpening::ProjectDefault) return Shaft == ETargetOpening::Anal ? ETargetOpening::Anal : ETargetOpening::Vaginal;
+		return Project == ETargetOpening::Anal ? ETargetOpening::Anal : ETargetOpening::Vaginal;
+	}
+
+	// Which part a mesh takes. A vaginal opening receives even when the same
+	// mesh also has a shaft. A shaft mesh with only an anal opening stays a
+	// shaft unless Dicktator Receives is on.
+	enum class EFigureRole : unsigned char
+	{
+		None,
+		Shaft,
+		Opening,
+	};
+
+	inline EFigureRole FigureRole(bool bHasShaft, bool bHasVaginal, bool bHasAnal, bool bDicktatorReceives)
+	{
+		if (bDicktatorReceives && bHasShaft) return (bHasVaginal || bHasAnal) ? EFigureRole::Opening : EFigureRole::None;
+		if (bHasVaginal) return EFigureRole::Opening;
+		if (bHasShaft) return EFigureRole::Shaft;
+		if (bHasAnal) return EFigureRole::Opening;
+		return EFigureRole::None;
+	}
+
+	// How strongly the animated chain should be guided, 0..1. Vaginal keeps
+	// the earlier rule: the opening has to face the shaft and the base has to
+	// sit outside it. Anal still lets the canal cross the approach. On the
+	// doggystyle clip, guide off, the animated chain reached Dot(Dir, Axis)
+	// -0.185 and the base 3.71 cm behind the opening plane, so those fades
+	// stay open through that stroke. A reversed canal or a shaft on the
+	// wrong side stays at 0.
+	inline double GuideWeight(const std::vector<FVec>& P, const FVec& Opening, const FVec& Inward, const FGuideSettings& S, bool bAnal = false)
 	{
 		if (P.size() < 2) return 0;
 		const FVec Axis = Normalize(Inward);
@@ -178,10 +222,20 @@ namespace DTHInteract
 		const double Reach = 1.0 - SmoothStep(Total, Total + S.EngageDistance, Dist);
 		const double Along = Clamp(Dot(ToOpening, Shaft), 0.0, Total + S.EngageDistance);
 		const double Miss = 1.0 - SmoothStep(S.MissFull, S.MissLimit, Length(Opening - (P[0] + Shaft * Along)));
-		// The opening lies ahead of the shaft and faces it.
-		const double Facing = SmoothStep(0.2, 0.5, Dot(Dir, Shaft)) * SmoothStep(0.0, 0.4, Dot(Dir, Axis));
-		const double Outside = SmoothStep(0.0, 0.15 * Total, -Dot(P[0] - Opening, Axis));
-		return Reach * Miss * Facing * Outside;
+		if (!bAnal)
+		{
+			// The opening lies ahead of the shaft and faces it.
+			const double Facing = SmoothStep(0.2, 0.5, Dot(Dir, Shaft)) * SmoothStep(0.0, 0.4, Dot(Dir, Axis));
+			const double Outside = SmoothStep(0.0, 0.15 * Total, -Dot(P[0] - Opening, Axis));
+			return Reach * Miss * Facing * Outside;
+		}
+		const double Ahead = SmoothStep(0.2, 0.5, Dot(Dir, Shaft));
+		// Full weight through the measured stroke (Dot -0.185, base 3.71 cm
+		// behind the plane). A canal pointing back, or an opening on the
+		// far side of the shaft, stays outside these fades.
+		const double Facing = SmoothStep(-0.50, -0.28, Dot(Dir, Axis));
+		const double Outside = SmoothStep(-6.5, -4.5, -Dot(P[0] - Opening, Axis));
+		return Reach * Miss * Ahead * Facing * Outside;
 	}
 
 	inline FVec Bezier(const FVec& A, const FVec& B, const FVec& C, const FVec& D, double T)

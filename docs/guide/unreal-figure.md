@@ -81,20 +81,22 @@ control rig* section sets one up.
 
 The optional **DTH Character Studio Interact** plugin handles the contact
 between a Genesis 9 woman with Golden Palace and a Genesis 9 man with
-Dicktator. You bring the paired body animation, and the plugin takes care of
-two things while it plays:
+Dicktator, vaginal or anal. You bring the paired body animation, and the
+plugin takes care of two things while it plays:
 
-- **Opening.** It opens `genVaginaOpen` as the tip of the shaft approaches.
-  A thinner shaft opens it less.
+- **Opening.** It opens `genVaginaOpen` or `genAnusOpen` as the tip of the
+  shaft approaches. A thinner shaft opens it less.
 - **Guidance.** It bends the shaft in a smooth curve into the opening and
-  along the vaginal path. The base stays with the body, so the hips don't have
+  along the path behind it. The base stays with the body, so the hips don't have
   to line up perfectly.
 
 > [!NOTE]
 > So far the plugin has only been tested in the editor (Simulate, Unreal
 > Engine 5.8) with the male figure set to **Use Animation Asset**. It is
 > written in C++ to also run in a packaged game, but neither that nor a figure
-> driven by its own anim blueprint has been tested.
+> driven by its own anim blueprint has been tested. On the doggystyle clip
+> of playground animation 06, Play in Unreal Engine 5.8, **Anal** guided the
+> tip onto the anal axis.
 
 ### Install the plugin
 
@@ -139,7 +141,9 @@ add a node or change a mesh.
    roughly hits the opening. By default the plugin fully makes up for a
    sideways offset of up to 10 cm.
 5. Start **Play** or **Simulate** (**Alt+S**). The plugin pairs each Golden
-   Palace figure with the nearest Dicktator figure. To see what it is doing,
+   Palace figure with the nearest Dicktator figure. It uses the vaginal
+   opening unless you [choose anal](#choose-vaginal-or-anal) for that
+   animation. To see what it is doing,
    [check the live values](#check-the-live-values).
 
 The studio neither ships nor retargets paired animations. Daz couple
@@ -163,28 +167,61 @@ assets and the `DG_DTH_DQS` deformer stay untouched.
 > so the asset exists before you package.
 
 <details>
+<summary><strong>Choose vaginal or anal</strong></summary>
+<table><tr><td>
+
+The plugin never reads the clip for this. The two openings lie only about
+5 cm apart, so the animation cannot say which one is meant. The default is
+vaginal. For an anal animation you set **Anal** yourself on one of the two
+figures:
+
+1. Select one of the two figures, click **+ Add** in the **Details** panel and
+   choose **DTH Interact**.
+2. Set **Target Opening** to **Anal**. If both figures name one, the
+   receiving figure wins. Leave it on **Project Default** for a vaginal
+   animation.
+
+**Default Target Opening** in the [project settings](#settings-and-manual-setup)
+is **Vaginal**. Change it only if every figure left on **Project Default**
+should use the anal opening.
+
+**Two Dicktator figures.** Add the component to the receiving figure, tick
+**Dicktator Receives** and set **Target Opening** to **Anal**. It then offers
+its anal opening and drives `dk9AnusOpen`. Without the receive tick,
+Dicktator figures never pair with each other. The default opening is
+vaginal, which that figure does not have, so without **Anal** they do not
+pair either. How far it opens depends on that figure's `AnusOpen` art
+direction frame.
+
+</td></tr></table>
+</details>
+
+<details>
 <summary><strong>Check the live values</strong></summary>
 <table><tr><td>
 
-Unreal hides the component the plugin adds on its own. To watch the values,
-add the component yourself. The plugin then uses yours.
+Unreal hides the component the plugin adds on its own. To watch the values
+or to set **Target Opening**, add the component yourself. The plugin then
+uses yours, also when you add it while play is already running. A second
+figure on the same actor keeps its own component.
 
-1. Before you start, select one of the two figures, click **+ Add** in the
-   **Details** panel and choose **DTH Interact**.
+1. Select one of the two figures, click **+ Add** in the **Details** panel
+   and choose **DTH Interact**.
 2. Start **Simulate**, select that figure and then its **DTHInteract**
    component.
 3. Expand **State** under **DTH Interact**.
 
 - **Partner** stays `None` until the figures are paired. After that it shows
   the path of the other figure's component.
+- **Active Opening** names the opening the pair uses.
 - **Guide Weight** rises toward 1 while the shaft is guided.
 - **Open Weight** rises as the opening reacts. **Depth** and **Lateral
   Offset** give the tip's position in cm.
 
 Once paired, Unreal lists these values twice: first the partner's, then those
-of the selected figure. **Guide Weight** only moves on the male side, the
-opening values only on the female side, so one component is enough to watch
-both.
+of the selected figure. **Guide Weight** only moves on the side with the
+shaft, the opening values only on the receiving side, so one component is
+enough to watch both.
 
 </td></tr></table>
 </details>
@@ -207,14 +244,16 @@ section.
 | **Recalibrate** | Measures the shaft again. Use it after you reimport a changed mesh. |
 | **Override Circumference** | Uses your own value. Recalibrating keeps it, and unticking returns to the measured one. |
 | **Resulting Opening** | Shows how far this value opens `genVaginaOpen` at full contact. |
+| **Resulting Anal Opening** | The same for the anal opening. |
 
 Save the asset afterwards. You don't need to compile it.
 
 By default the opening reaches 1 at a circumference of 19.24 cm. That number
 comes from one test figure. If the opening looks too wide or too tight for
-your characters, change **Full Open Circumference** in the
-[project settings](#settings-and-manual-setup): a higher value opens less. The shape of the opening itself comes from the
-`VaginaOpen` art direction frame in
+your characters, change **Full Open Circumference** or **Anal Full Open
+Circumference** in the [project settings](#settings-and-manual-setup): a
+higher value opens less. The shape of the opening itself comes from the
+`VaginaOpen` or `AnusOpen` art direction frame in
 [the ROM definition](./04-first-character.md#the-rom-definition).
 
 <details>
@@ -228,11 +267,13 @@ Character Studio Interact**:
   when play starts. Turn it off to include only figures you added the
   component to.
 - **Auto Prepare** creates the guide assets automatically.
+- **Default Target Opening** (**Vaginal**) decides [which opening](#choose-vaginal-or-anal)
+  a pair uses until a figure says otherwise.
 - **Pair Distance** (40 cm) is how close the tip and the opening must be to
   form a pair.
 - **Approach Distance** (8 cm) is where the opening starts to react.
-- **Full Open Circumference** (19.24 cm) is the circumference at which the
-  opening reaches 1.
+- **Full Open Circumference** and **Anal Full Open Circumference** (both
+  19.24 cm) are the circumferences at which each opening reaches 1.
 - **Guide Tolerance** (10 cm) is how far the animated shaft may miss the
   opening and still be fully guided.
 - **Open Speed** and **Guide Speed** set how quickly both effects fade in and
@@ -269,16 +310,29 @@ Unreal's delete dialog, and nothing is deleted until you confirm there.
 <table><tr><td>
 
 - **No guide asset appears.** Both figures must be in the open level. The
-  female mesh needs the bone `gp9_vagina` and the morph `genVaginaOpen`, the
-  male mesh the bone `dk9_glans_tip`. Also check that **Auto Prepare** is on.
+  female mesh needs the bone `gp9_vagina` and the morph `genVaginaOpen`, or
+  `gp9_rectum_01`, `gp9_rectum_07` and `genAnusOpen`. The male mesh needs the
+  bone `dk9_glans_tip`. With two Dicktator figures, one needs **Dicktator
+  Receives**. Also check that **Auto Prepare** is on.
 - **The figures don't pair.** Move them closer or raise **Pair Distance**.
+  A **Target Opening** the receiving mesh lacks also prevents a pair, and
+  the default **Vaginal** is such a choice for a receiving Dicktator
+  figure. A receiving Dicktator figure needs `dk9_rectum_01`,
+  `dk9_rectum_07` and `dk9AnusOpen`, plus **Target Opening** set to
+  **Anal**.
+- **The wrong opening reacts.** Set **Target Opening** to **Anal** on one of
+  the two figures of that animation.
 - **The shaft isn't guided.** The shaft has to point roughly at the opening
-  and reach it. Move the figures closer or raise **Guide Tolerance**. Guidance
-  also stays off when the post-process is disabled or replaced on that figure.
-  The Output Log names a missing or mismatched guide.
+  and pass within **Guide Tolerance**. For a vaginal opening it also has to
+  face the shaft, with the shaft base outside the opening. An anal opening
+  may cross that approach, but guidance stays off when the canal points back
+  at the shaft. Move the figures closer or raise that tolerance. Guidance
+  also stays off when the post-process is disabled or replaced on that
+  figure. The Output Log names a missing or mismatched guide, and a
+  **Target Opening** or **Dicktator Receives** that the mesh cannot use.
 - **The opening doesn't react.** The tip has to be within 10 cm of the
-  opening's axis. The plugin only drives `genVaginaOpen` and leaves
-  `genVaginaStretch` alone.
+  opening's axis. The plugin only drives the opening morphs and leaves
+  others, such as `genVaginaStretch`, alone.
 
 </td></tr></table>
 </details>

@@ -174,6 +174,25 @@ namespace
 				return FText::Format(LOCTEXT("ResultValue", "genVaginaOpen {0}"), FText::AsNumber(DTHInteract::ScaleByCircumference(1.0, Read().Effective(), Settings), &Options));
 			})
 		];
+
+		const FText AnalLabel = LOCTEXT("AnalResult", "Resulting Anal Opening");
+		const FText AnalTip = LOCTEXT("AnalResultTip", "How far this circumference opens genAnusOpen or dk9AnusOpen at full contact. Anal Full Open Circumference under Project Settings > Plugins > DTH Character Studio Interact sets where it reaches 1.");
+		Category.AddCustomRow(AnalLabel)
+		.NameContent()[Label(AnalLabel, AnalTip)]
+		.ValueContent().MinDesiredWidth(240.f)
+		[
+			SNew(STextBlock)
+			.Font(IDetailLayoutBuilder::GetDetailFont())
+			.ToolTipText(AnalTip)
+			.Text_Lambda([Read]()
+			{
+				DTHInteract::FContactSettings Settings;
+				Settings.AnalFullOpenCircumference = GetDefault<UDTHInteractSettings>()->AnalFullOpenCircumference;
+				FNumberFormattingOptions Options;
+				Options.SetMinimumFractionalDigits(2).SetMaximumFractionalDigits(2);
+				return FText::Format(LOCTEXT("AnalResultValue", "AnusOpen {0}"), FText::AsNumber(DTHInteract::ScaleByCircumference(1.0, Read().Effective(), Settings, true), &Options));
+			})
+		];
 	}
 
 	// The same rows in the Class Defaults of a generated guide.

@@ -53,14 +53,17 @@ void FAnimNode_DTHShaftGuide::PreUpdate(const UAnimInstance* InAnimInstance)
 	// runs while an anim instance of the same mesh updates.
 	Component->RefreshGuideInput();
 	const FDTHGuideInput& Next = Component->GetGuideInput();
-	// Keep the last target while fading out.
-	Input.bHasTarget = Next.bHasTarget;
+	// Keep the last target while fading out, also on the way to another
+	// opening, so the shaft does not jump across.
+	Input.bHasTarget = Next.bHasTarget && (Weight <= 1e-4 || Next.TargetId == Input.TargetId);
 	Input.Speed = Next.Speed;
 	Input.Tolerance = Next.Tolerance;
-	if (Next.bHasTarget)
+	if (Input.bHasTarget)
 	{
+		Input.TargetId = Next.TargetId;
 		Input.Opening = Next.Opening;
 		Input.Inward = Next.Inward;
+		Input.bAnal = Next.bAnal;
 	}
 }
 
@@ -94,7 +97,7 @@ void FAnimNode_DTHShaftGuide::Evaluate_AnyThread(FPoseContext& Output)
 	Settings.MissFull = Input.Tolerance;
 	const DTHInteract::FVec Opening = GuideVec(Input.Opening);
 	const DTHInteract::FVec Inward = GuideVec(Input.Inward);
-	const double Target = Input.bHasTarget ? DTHInteract::GuideWeight(Animated, Opening, Inward, Settings) : 0.0;
+	const double Target = Input.bHasTarget ? DTHInteract::GuideWeight(Animated, Opening, Inward, Settings, Input.bAnal) : 0.0;
 	Weight = DTHInteract::MoveToward(Weight, Target, double(Input.Speed) * PendingTime);
 	PendingTime = 0.f;
 	if (Weight <= 1e-4) return;

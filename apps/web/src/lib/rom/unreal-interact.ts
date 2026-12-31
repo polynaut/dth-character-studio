@@ -1,7 +1,7 @@
 /**
- * The studio's Unreal contact plugin: Golden Palace opening morphs from the
- * live distance between `gp9_vagina` and `dk9_glans_tip`, and the Dicktator
- * shaft guided onto that posed axis.
+ * The studio's Unreal contact plugin: vaginal and anal opening morphs from the
+ * live distance between an opening and `dk9_glans_tip`, and the Dicktator
+ * shaft guided onto that opening's posed axis.
  *
  * Separate from the Runner on purpose. The Runner imports exports and is
  * versioned by {@link UNREAL_BRIDGE_VERSION}; this plugin only watches a level
@@ -55,6 +55,24 @@ export const UNREAL_INTERACT_UPLUGIN = `${UNREAL_INTERACT_NAME}.uplugin`
  *   circumference, measured around cross-sections. The DTH Shaft Guide node
  *   holds that value, measures it again on request (Recalibrate) and takes
  *   an override that survives measuring and rebuilding.
+ * - 11 — never released. Anal contact, with the opening guessed from the
+ *   animated shaft.
+ * - 12 — never released. Anal contact. The opening is Vaginal unless a
+ *   figure or the project says Anal.
+ * - 13 — anal contact. A DTH Interact component added by hand is the one
+ *   that runs, including when it is added during play. The opening is
+ *   Vaginal unless a figure or the project says Anal. The clip does not
+ *   choose. A Dicktator figure can take the receiving part.
+ * - 14 — guidance still starts when the chosen opening's
+ *   canal crosses the shaft's approach. On the doggystyle clip that crossing
+ *   left Anal chosen and the shaft on the vaginal path.
+ * - 15 — vaginal guidance keeps the earlier facing and outside checks. Anal
+ *   still guides a crossing canal, but not a reversed one. A hand-added
+ *   component takes only its own mesh, so a second figure on the same actor
+ *   still gets the auto component. Missing openings are named in the log.
+ * - 16 — anal guidance stays on through the doggystyle stroke, where the
+ *   base passes behind the opening plane. A reversed canal and the vaginal
+ *   facing check stay rejected.
  */
 export const UNREAL_INTERACT_VERSION = bridgeVersionFrom(manifest)
 

@@ -19,9 +19,7 @@ DEFINE_LOG_CATEGORY(LogDTHInteract);
 
 namespace DTHInteract
 {
-	const FName OpeningBone(TEXT("gp9_vagina"));
 	const FName TipBone(TEXT("dk9_glans_tip"));
-	const FName OpenMorph(TEXT("genVaginaOpen"));
 	const TCHAR* GuideFolder = TEXT("/Game/DTHCharacterStudioInteract");
 	static const FName ScaleBone(TEXT("dk9_shaft_07"));
 
@@ -34,12 +32,49 @@ namespace DTHInteract
 		C.PairDistance = S->PairDistance;
 		C.ApproachDistance = S->ApproachDistance;
 		C.FullOpenCircumference = S->FullOpenCircumference;
+		C.AnalFullOpenCircumference = S->AnalFullOpenCircumference;
 		return C;
+	}
+
+	static DTHInteract::ETargetOpening ToCoreOpening(EDTHTargetOpening Opening)
+	{
+		if (Opening == EDTHTargetOpening::Anal) return DTHInteract::ETargetOpening::Anal;
+		if (Opening == EDTHTargetOpening::Vaginal) return DTHInteract::ETargetOpening::Vaginal;
+		return DTHInteract::ETargetOpening::ProjectDefault;
+	}
+
+	TArray<FOpeningDef> FindOpenings(const USkeletalMesh* Mesh)
+	{
+		// Measured on one Golden Palace and one Dicktator export: rectum_01
+		// sits at the entrance and the canal follows the straight chain to
+		// rectum_07. The local axes of those bones differ between the two.
+		static const FOpeningDef Known[] = {
+			{FName(TEXT("gp9_vagina")), NAME_None, FName(TEXT("genVaginaOpen")), false},
+			{FName(TEXT("gp9_rectum_01")), FName(TEXT("gp9_rectum_07")), FName(TEXT("genAnusOpen")), true},
+			{FName(TEXT("dk9_rectum_01")), FName(TEXT("dk9_rectum_07")), FName(TEXT("dk9AnusOpen")), true},
+		};
+		TArray<FOpeningDef> Found;
+		if (!Mesh) return Found;
+		const FReferenceSkeleton& Skeleton = Mesh->GetRefSkeleton();
+		for (const FOpeningDef& Def : Known)
+		{
+			if (Skeleton.FindBoneIndex(Def.Bone) == INDEX_NONE) continue;
+			if (!Def.EndBone.IsNone() && Skeleton.FindBoneIndex(Def.EndBone) == INDEX_NONE) continue;
+			if (Mesh->FindMorphTarget(Def.Morph)) Found.Add(Def);
+		}
+		return Found;
 	}
 
 	bool HasOpening(const USkeletalMesh* Mesh)
 	{
-		return Mesh && Mesh->GetRefSkeleton().FindBoneIndex(OpeningBone) != INDEX_NONE && Mesh->FindMorphTarget(OpenMorph) != nullptr;
+		if (!Mesh) return false;
+		bool bHasVaginal = false, bHasAnal = false;
+		for (const FOpeningDef& Def : FindOpenings(Mesh))
+		{
+			if (Def.bAnal) bHasAnal = true;
+			else bHasVaginal = true;
+		}
+		return FigureRole(HasShaft(Mesh), bHasVaginal, bHasAnal, false) == EFigureRole::Opening;
 	}
 
 	bool HasShaft(const USkeletalMesh* Mesh)
@@ -186,12 +221,29 @@ UDTHInteractComponent* UDTHInteractComponent::FindFor(const USkeletalMeshCompone
 {
 	const AActor* Owner = InMesh ? InMesh->GetOwner() : nullptr;
 	if (!Owner) return nullptr;
+	UDTHInteractComponent* Auto = nullptr;
 	TInlineComponentArray<UDTHInteractComponent*> Found(Owner);
 	for (UDTHInteractComponent* C : Found)
 	{
-		if (C->Mesh.Get() == InMesh) return C;
+		if (C->bRetired || C->Mesh.Get() != InMesh) continue;
+		// A component the user can see in Details wins over the hidden one.
+		if (!C->bAutoAttached) return C;
+		Auto = C;
 	}
-	return nullptr;
+	return Auto;
+}
+
+void UDTHInteractComponent::RetireAuto()
+{
+	if (!bAutoAttached || bRetired) return;
+	bRetired = true;
+	SetPartner(nullptr);
+	ReleaseMorphs();
+	DetachGuide();
+	Mesh.Reset();
+	BoundAsset.Reset();
+	bOpening = bShaft = false;
+	DestroyComponent();
 }
 
 void UDTHInteractComponent::BeginPlay()
@@ -205,18 +257,24 @@ void UDTHInteractComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (UDTHInteractSubsystem* Sub = GetWorld()->GetSubsystem<UDTHInteractSubsystem>()) Sub->Unregister(this);
 	SetPartner(nullptr);
-	ReleaseMorph();
+	ReleaseMorphs();
 	if (Reason == EEndPlayReason::Destroyed || Reason == EEndPlayReason::RemovedFromWorld) DetachGuide();
 	Super::EndPlay(Reason);
 }
 
 bool UDTHInteractComponent::Bind()
 {
-	if (Mesh.IsValid() && BoundAsset.IsValid() && Mesh->GetSkeletalMeshAsset() == BoundAsset.Get()) return true;
+	if (bRetired) return false;
+	if (Mesh.IsValid() && BoundAsset.IsValid() && Mesh->GetSkeletalMeshAsset() == BoundAsset.Get() && bBoundReceives == bDicktatorReceives) return true;
 
 	SetPartner(nullptr);
-	ReleaseMorph();
+	ReleaseMorphs();
 	DetachGuide();
+	Openings.Reset();
+	Active = INDEX_NONE;
+	ActiveOpening = EDTHOpening::None;
+	bBoundReceives = bDicktatorReceives;
+	GuideWeight = Depth = LateralOffset = ShaftCircumference = 0.f;
 	Mesh.Reset();
 	BoundAsset.Reset();
 	GuideClass = nullptr;
@@ -229,11 +287,30 @@ bool UDTHInteractComponent::Bind()
 	TInlineComponentArray<USkeletalMeshComponent*> Meshes(Owner);
 	for (USkeletalMeshComponent* Candidate : Meshes)
 	{
-		if (Candidate->LeaderPoseComponent.IsValid() || FindFor(Candidate)) continue;
+		if (Candidate->LeaderPoseComponent.IsValid()) continue;
+		if (UDTHInteractComponent* Holder = FindFor(Candidate))
+		{
+			if (Holder == this) return true;
+			// The hidden auto component gives the mesh to one added by hand.
+			if (bAutoAttached || !Holder->bAutoAttached) continue;
+			Holder->RetireAuto();
+		}
 		USkeletalMesh* Asset = Candidate->GetSkeletalMeshAsset();
-		const bool bIsOpening = DTHInteract::HasOpening(Asset);
-		const bool bIsShaft = !bIsOpening && DTHInteract::HasShaft(Asset);
+		TArray<DTHInteract::FOpeningDef> Found = DTHInteract::FindOpenings(Asset);
+		bool bHasVaginal = false, bHasAnal = false;
+		for (const DTHInteract::FOpeningDef& Def : Found)
+		{
+			if (Def.bAnal) bHasAnal = true;
+			else bHasVaginal = true;
+		}
+		const DTHInteract::EFigureRole Role = DTHInteract::FigureRole(DTHInteract::HasShaft(Asset), bHasVaginal, bHasAnal, bDicktatorReceives);
+		const bool bIsShaft = Role == DTHInteract::EFigureRole::Shaft;
+		const bool bIsOpening = Role == DTHInteract::EFigureRole::Opening;
 		if (!bIsOpening && !bIsShaft) continue;
+		if (bIsOpening)
+		{
+			for (const DTHInteract::FOpeningDef& Def : Found) Openings.AddDefaulted_GetRef().Def = Def;
+		}
 		Mesh = Candidate;
 		BoundAsset = Asset;
 		bOpening = bIsOpening;
@@ -252,7 +329,38 @@ bool UDTHInteractComponent::Bind()
 				UE_LOG(LogDTHInteract, Warning, TEXT("No shaft guide for %s. Open a level with this figure in the editor once, or add the DTH Shaft Guide node to its anim blueprint."), *Asset->GetName());
 			}
 		}
+		bWarnedBind = false;
 		return true;
+	}
+	return false;
+}
+
+void UDTHInteractComponent::WarnBindFailure()
+{
+	if (bWarnedBind || Mesh.IsValid()) return;
+	bWarnedBind = true;
+	if (bDicktatorReceives)
+	{
+		UE_LOG(LogDTHInteract, Warning, TEXT("%s has Dicktator Receives on, but no mesh on that actor has dk9_rectum_01, dk9_rectum_07 and dk9AnusOpen."), *GetNameSafe(GetOwner()));
+		return;
+	}
+	UE_LOG(LogDTHInteract, Warning, TEXT("%s has a DTH Interact component that found no shaft or opening to bind."), *GetNameSafe(GetOwner()));
+}
+
+void UDTHInteractComponent::WarnMissingOpening(const UDTHInteractComponent* Shaft)
+{
+	if (bWarnedOpening || !bOpening) return;
+	bWarnedOpening = true;
+	const EDTHTargetOpening Wanted = WantedOpening(Shaft);
+	UE_LOG(LogDTHInteract, Warning, TEXT("%s has no %s opening, so it does not pair. Set Target Opening to one this mesh has."), *GetNameSafe(GetOwner()), Wanted == EDTHTargetOpening::Anal ? TEXT("anal") : TEXT("vaginal"));
+}
+
+bool UDTHInteractComponent::HasOpeningNear(const FVector& Tip, double Limit) const
+{
+	if (!Mesh.IsValid()) return false;
+	for (const FDTHOpeningState& Opening : Openings)
+	{
+		if (FVector::Dist(Mesh->GetSocketLocation(Opening.Def.Bone), Tip) <= Limit) return true;
 	}
 	return false;
 }
@@ -297,6 +405,8 @@ void UDTHInteractComponent::SetPartner(UDTHInteractComponent* InPartner)
 		UDTHInteractComponent* Old = Partner;
 		Partner = nullptr;
 		Old->Partner = nullptr;
+		Active = Old->Active = INDEX_NONE;
+		ActiveOpening = Old->ActiveOpening = EDTHOpening::None;
 		UDTHInteractComponent* Shaft = bShaft ? this : Old;
 		UDTHInteractComponent* Opening = bShaft ? Old : this;
 		// Only an order this pair set up is taken back, never one the level has.
@@ -308,6 +418,8 @@ void UDTHInteractComponent::SetPartner(UDTHInteractComponent* InPartner)
 		InPartner->SetPartner(nullptr);
 		Partner = InPartner;
 		InPartner->Partner = this;
+		UDTHInteractComponent* Receiver = bShaft ? InPartner : this;
+		Receiver->ChooseOpening();
 		UDTHInteractComponent* Shaft = bShaft ? this : InPartner;
 		Shaft->OrderAfterPartner();
 	}
@@ -340,20 +452,73 @@ void UDTHInteractComponent::OrderAfterPartner()
 	}
 }
 
-void UDTHInteractComponent::GetOpening(FVector& OutLocation, FVector& OutInward) const
+void UDTHInteractComponent::GetOpeningAt(int32 Index, FVector& OutLocation, FVector& OutInward) const
 {
-	const FTransform T = Mesh->GetSocketTransform(DTHInteract::OpeningBone, RTS_World);
+	const DTHInteract::FOpeningDef& Def = Openings[Index].Def;
+	const FTransform T = Mesh->GetSocketTransform(Def.Bone, RTS_World);
 	OutLocation = T.GetLocation();
 	// Local +Z is the inward axis of the posed gp9_vagina bone (measured in UE 5.8).
-	OutInward = T.GetRotation().GetAxisZ();
+	OutInward = Def.EndBone.IsNone() ? T.GetRotation().GetAxisZ() : (Mesh->GetSocketLocation(Def.EndBone) - OutLocation).GetSafeNormal();
+}
+
+void UDTHInteractComponent::GetOpening(FVector& OutLocation, FVector& OutInward) const
+{
+	if (Openings.IsValidIndex(Active)) GetOpeningAt(Active, OutLocation, OutInward);
 }
 
 FVector UDTHInteractComponent::AnchorLocation() const
 {
-	if (bOpening) return Mesh->GetSocketLocation(DTHInteract::OpeningBone);
 	// Pair on the animated tip, so guidance cannot hold a pair together by itself.
 	if (bHasAnimatedTip) return Mesh->GetComponentTransform().TransformPosition(AnimatedTip);
 	return Mesh->GetSocketLocation(DTHInteract::TipBone);
+}
+
+EDTHTargetOpening UDTHInteractComponent::WantedOpening(const UDTHInteractComponent* Shaft) const
+{
+	const DTHInteract::ETargetOpening Resolved = DTHInteract::ResolveTargetOpening(
+		DTHInteract::ToCoreOpening(TargetOpening),
+		DTHInteract::ToCoreOpening(Shaft ? Shaft->TargetOpening : EDTHTargetOpening::ProjectDefault),
+		DTHInteract::ToCoreOpening(GetDefault<UDTHInteractSettings>()->DefaultTargetOpening));
+	return Resolved == DTHInteract::ETargetOpening::Anal ? EDTHTargetOpening::Anal : EDTHTargetOpening::Vaginal;
+}
+
+bool UDTHInteractComponent::Allows(int32 Index, EDTHTargetOpening Wanted) const
+{
+	if (!Openings.IsValidIndex(Index)) return false;
+	if (Wanted == EDTHTargetOpening::Anal) return Openings[Index].Def.bAnal;
+	return !Openings[Index].Def.bAnal;
+}
+
+double UDTHInteractComponent::PairGap(const UDTHInteractComponent* Shaft, const FVector& Tip) const
+{
+	const EDTHTargetOpening Wanted = WantedOpening(Shaft);
+	double Best = -1.0;
+	for (int32 I = 0; I < Openings.Num(); ++I)
+	{
+		if (!Allows(I, Wanted)) continue;
+		const double Gap = FVector::Dist(Mesh->GetSocketLocation(Openings[I].Def.Bone), Tip);
+		if (Best < 0.0 || Gap < Best) Best = Gap;
+	}
+	return Best;
+}
+
+void UDTHInteractComponent::ChooseOpening()
+{
+	if (!bOpening || !Mesh.IsValid() || !IsValid(Partner) || !Partner->Mesh.IsValid()) return;
+	const EDTHTargetOpening Wanted = WantedOpening(Partner);
+	// The clip does not decide. Vaginal unless a figure or the project says Anal.
+	Active = INDEX_NONE;
+	for (int32 I = 0; I < Openings.Num(); ++I)
+	{
+		if (Allows(I, Wanted))
+		{
+			Active = I;
+			break;
+		}
+	}
+	ActiveOpening = Active == INDEX_NONE ? EDTHOpening::None : (Openings[Active].Def.bAnal ? EDTHOpening::Anal : EDTHOpening::Vaginal);
+	Partner->ActiveOpening = ActiveOpening;
+	if (Active != INDEX_NONE) bWarnedOpening = false;
 }
 
 float UDTHInteractComponent::CurrentCircumference() const
@@ -395,22 +560,36 @@ void UDTHInteractComponent::RefreshGuideInput()
 	const UDTHInteractSettings* S = GetDefault<UDTHInteractSettings>();
 	GuideInput.Speed = S->GuideSpeed;
 	GuideInput.Tolerance = S->GuideTolerance;
-	GuideInput.bHasTarget = bEnabled && bGuideShaft && IsValid(Partner) && Partner->Mesh.IsValid();
-	if (GuideInput.bHasTarget) Partner->GetOpening(GuideInput.Opening, GuideInput.Inward);
+	GuideInput.bHasTarget = bEnabled && bGuideShaft && IsValid(Partner) && Partner->Mesh.IsValid() && Partner->Openings.IsValidIndex(Partner->Active);
+	if (GuideInput.bHasTarget)
+	{
+		Partner->GetOpening(GuideInput.Opening, GuideInput.Inward);
+		GuideInput.TargetId = Partner->Active;
+		GuideInput.bAnal = Partner->ActiveOpening == EDTHOpening::Anal;
+	}
+	else
+	{
+		GuideInput.bAnal = false;
+	}
 	ShaftCircumference = CurrentCircumference();
 }
 
-void UDTHInteractComponent::ReleaseMorph()
+void UDTHInteractComponent::ReleaseMorph(FDTHOpeningState& Opening)
 {
-	if (!bOwnsMorph) return;
-	bOwnsMorph = false;
-	OpenWeight = 0.f;
+	if (!Opening.bOwnsMorph) return;
+	Opening.bOwnsMorph = false;
 	USkeletalMeshComponent* M = Mesh.Get();
 	// Only unwind a value this component wrote last.
-	if (M && FMath::IsNearlyEqual(M->GetMorphTarget(DTHInteract::OpenMorph), WrittenMorph, 1e-3f))
+	if (M && FMath::IsNearlyEqual(M->GetMorphTarget(Opening.Def.Morph), Opening.WrittenMorph, 1e-3f))
 	{
-		M->SetMorphTarget(DTHInteract::OpenMorph, 0.f, true);
+		M->SetMorphTarget(Opening.Def.Morph, 0.f, true);
 	}
+}
+
+void UDTHInteractComponent::ReleaseMorphs()
+{
+	for (FDTHOpeningState& Opening : Openings) ReleaseMorph(Opening);
+	OpenWeight = 0.f;
 }
 
 void UDTHInteractComponent::UpdateContact(float DeltaSeconds)
@@ -419,40 +598,48 @@ void UDTHInteractComponent::UpdateContact(float DeltaSeconds)
 	if (!M) return;
 	double Target = 0.0;
 	bool bInContact = false;
-	Depth = LateralOffset = ShaftCircumference = 0.f;
-	if (bEnabled && IsValid(Partner) && Partner->Mesh.IsValid())
+	Depth = LateralOffset = ShaftCircumference = OpenWeight = 0.f;
+	if (bEnabled && IsValid(Partner) && Partner->Mesh.IsValid() && Openings.IsValidIndex(Active))
 	{
-		FVector Opening, Inward;
-		GetOpening(Opening, Inward);
+		FVector Location, Inward;
+		GetOpening(Location, Inward);
 		const FVector Tip = Partner->Mesh->GetSocketLocation(DTHInteract::TipBone);
+		const bool bAnal = Openings[Active].Def.bAnal;
 		const DTHInteract::FContactSettings C = DTHInteract::ContactSettings();
-		const DTHInteract::FContact Contact = DTHInteract::EvaluateContact(DTHInteract::ToCore(Opening), DTHInteract::ToCore(Inward), DTHInteract::ToCore(Tip), C);
+		const DTHInteract::FContact Contact = DTHInteract::EvaluateContact(DTHInteract::ToCore(Location), DTHInteract::ToCore(Inward), DTHInteract::ToCore(Tip), C);
 		Depth = float(Contact.Depth);
 		LateralOffset = float(Contact.Lateral);
 		ShaftCircumference = Partner->CurrentCircumference();
 		bInContact = Contact.bInContact;
-		Target = DTHInteract::ScaleByCircumference(Contact.Open, ShaftCircumference, C);
+		Target = DTHInteract::ScaleByCircumference(Contact.Open, ShaftCircumference, C, bAnal);
 	}
-	if (!bInContact && !bOwnsMorph) return;
 
-	const float Current = M->GetMorphTarget(DTHInteract::OpenMorph);
-	if (!bInContact && !FMath::IsNearlyEqual(Current, WrittenMorph, 1e-3f))
-	{
-		ReleaseMorph();
-		return;
-	}
 	const double Step = double(GetDefault<UDTHInteractSettings>()->OpenSpeed) * DeltaSeconds;
-	WrittenMorph = float(DTHInteract::MoveToward(Current, Target, Step));
-	if (!bInContact && WrittenMorph <= 0.f)
+	for (int32 I = 0; I < Openings.Num(); ++I)
 	{
-		M->SetMorphTarget(DTHInteract::OpenMorph, 0.f, true);
-		bOwnsMorph = false;
-		OpenWeight = 0.f;
-		return;
+		FDTHOpeningState& Opening = Openings[I];
+		const FName Morph = Opening.Def.Morph;
+		// An opening the pair left closes like one out of contact.
+		const bool bTouched = bInContact && I == Active;
+		if (!bTouched && !Opening.bOwnsMorph) continue;
+
+		const float Current = M->GetMorphTarget(Morph);
+		if (!bTouched && !FMath::IsNearlyEqual(Current, Opening.WrittenMorph, 1e-3f))
+		{
+			ReleaseMorph(Opening);
+			continue;
+		}
+		Opening.WrittenMorph = float(DTHInteract::MoveToward(Current, bTouched ? Target : 0.0, Step));
+		if (!bTouched && Opening.WrittenMorph <= 0.f)
+		{
+			M->SetMorphTarget(Morph, 0.f, true);
+			Opening.bOwnsMorph = false;
+			continue;
+		}
+		M->SetMorphTarget(Morph, Opening.WrittenMorph, false);
+		Opening.bOwnsMorph = true;
+		if (I == Active || Active == INDEX_NONE) OpenWeight = FMath::Max(OpenWeight, Opening.WrittenMorph);
 	}
-	M->SetMorphTarget(DTHInteract::OpenMorph, WrittenMorph, false);
-	bOwnsMorph = true;
-	OpenWeight = WrittenMorph;
 }
 
 bool UDTHInteractSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -474,18 +661,42 @@ void UDTHInteractSubsystem::AutoAttach()
 		const USkeletalMesh* Asset = M->GetSkeletalMeshAsset();
 		if (!DTHInteract::HasShaft(Asset) && !DTHInteract::HasOpening(Asset)) continue;
 		AActor* Owner = M->GetOwner();
-		if (!Owner || !Owner->HasActorBegunPlay() || UDTHInteractComponent::FindFor(M)) continue;
+		if (!Owner || !Owner->HasActorBegunPlay()) continue;
 
-		// A component placed by hand may not have bound yet.
-		bool bBound = false;
+		// A component placed by hand is the one Details shows. Bind every
+		// hand-added component on this actor, including one added after play
+		// had already started, then retire only the auto component of a mesh
+		// a hand-added one now holds. Other meshes of the same actor still
+		// get their own auto component.
 		TInlineComponentArray<UDTHInteractComponent*> Existing(Owner);
 		for (UDTHInteractComponent* C : Existing)
 		{
-			if (!C->GetFigureMesh() && C->Bind() && C->GetFigureMesh() == M) bBound = true;
+			if (C->bAutoAttached || C->bRetired) continue;
+			if (!C->IsRegistered()) C->RegisterComponent();
+			else
+			{
+				Register(C);
+				if (!C->GetFigureMesh()) C->Bind();
+			}
 		}
-		if (bBound) continue;
+		TInlineComponentArray<UDTHInteractComponent*> Bound(Owner);
+		bool bUserHolds = false;
+		for (UDTHInteractComponent* C : Bound)
+		{
+			if (!C->bAutoAttached && !C->bRetired && C->GetFigureMesh() == M) bUserHolds = true;
+		}
+		if (bUserHolds)
+		{
+			for (UDTHInteractComponent* C : Bound)
+			{
+				if (C->bAutoAttached && C->GetFigureMesh() == M) C->RetireAuto();
+			}
+			continue;
+		}
+		if (UDTHInteractComponent::FindFor(M)) continue;
 
 		UDTHInteractComponent* C = NewObject<UDTHInteractComponent>(Owner, NAME_None, RF_Transient);
+		C->bAutoAttached = true;
 		C->RegisterComponent();
 	}
 }
@@ -500,8 +711,10 @@ void UDTHInteractSubsystem::Pair()
 	{
 		UDTHInteractComponent* C = Weak.Get();
 		if (!C) continue;
-		if (!C->Bind() || !C->bEnabled)
+		const bool bBound = C->Bind();
+		if (!bBound || !C->bEnabled)
 		{
+			if (!bBound) C->WarnBindFailure();
 			C->SetPartner(nullptr);
 			continue;
 		}
@@ -513,7 +726,12 @@ void UDTHInteractSubsystem::Pair()
 		{
 			if (O->FixedPartner && O->FixedPartner != S->GetOwner()) continue;
 			if (S->FixedPartner && S->FixedPartner != O->GetOwner()) continue;
-			double Gap = FVector::Dist(O->AnchorLocation(), S->AnchorLocation());
+			double Gap = O->PairGap(S, S->AnchorLocation());
+			if (Gap < 0.0)
+			{
+				if (O->HasOpeningNear(S->AnchorLocation(), Limit)) O->WarnMissingOpening(S);
+				continue;
+			}
 			// A little hysteresis keeps two close figures from trading partners.
 			if (O->Partner == S) Gap -= 5.0;
 			if (Gap <= Limit) Candidates.Add({Gap, O, S});
@@ -553,6 +771,10 @@ void UDTHInteractSubsystem::Tick(float DeltaTime)
 		UDTHInteractComponent* C = Weak.Get();
 		if (!C || !C->GetFigureMesh()) continue;
 		if (C->IsShaft()) C->UpdateGuide();
-		else C->UpdateContact(DeltaTime);
+		else
+		{
+			C->ChooseOpening();
+			C->UpdateContact(DeltaTime);
+		}
 	}
 }
